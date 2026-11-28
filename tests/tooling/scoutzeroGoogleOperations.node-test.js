@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { deployRules, createIndexes, client } from '../../ops/scoutzero-google/operations.mjs';
+import { readFileSync } from 'node:fs';
+import { deployRules, createIndexes, client, printStatus } from '../../ops/scoutzero-google/operations.mjs';
 import { fetchApprovedArchive } from '../../ops/scoutzero-google/intake.mjs';
 
 const pr='projects/scoutzero-bf1ae';
@@ -131,21 +132,89 @@ test('protection requires live sole owner approval, main only and no admin bypas
   const env={
     id:12,name,can_admins_bypass:false,
     deployment_branch_policy:{ protected_branches:false,custom_branch_policies:true },
-    protection_rules:[{type:'required_reviewers',reviewers:[{type:'User',reviewer:{id:205859440}}]}],
+    protection_rules:[{type:'required_reviewers',prevent_self_review:false,reviewers:[{type:'User',reviewer:{id:205859440}}]}],
   };
   const branch={total_count:1,branch_policies:[{name:'main',type:'branch'}]};
   const approval=[{state:'approved',user:{id:205859440},environments:[{name,id:12}]}];
+  const governance=[
+    {type:'pull_request'},{type:'non_fast_forward'},{type:'deletion'},
+    {type:'required_status_checks',parameters:{required_status_checks:[{context:'PR Validation (Diff-based)',integration_id:15368}]}},
+  ];
   const adapter=(...responses)=>{
+    responses.unshift(governance);
     let i=0;
-    return async path=>{ assert.equal(path,['/environments/'+name,'/environments/'+name+'/deployment-branch-policies','/actions/runs/1234/approvals'][i]);return responses[i++]; };
+    return async path=>{ assert.equal(path,['/rules/branches/main','/environments/'+name,'/environments/'+name+'/deployment-branch-policies','/actions/runs/1234/approvals'][i]);return responses[i++]; };
   };
   assert.equal(await checkProtection('rules','1234','1',adapter(env,branch,approval)),name);
   for(const invalid of [
     [{...env,can_admins_bypass:true},branch,approval],
     [{...env,can_admins_bypass:undefined},branch,approval],
+    [{...env,protection_rules:[{...env.protection_rules[0],prevent_self_review:true}]},branch,approval],
     [env,{...branch,branch_policies:[{name:'main',type:'tag'}]},approval],
     [env,branch,[]],
     [env,branch,[{...approval[0],user:{id:2}}]],
   ]) await assert.rejects(checkProtection('rules','1234','1',adapter(...invalid)));
+  await assert.rejects(checkProtection('rules','1234','1',async path=>{
+    assert.equal(path,'/rules/branches/main');
+    return governance.map(r=>r.type!=='required_status_checks'?r:{...r,parameters:{required_status_checks:[{context:'PR Validation (Diff-based)',integration_id:999}]}});
+  }),/Trusted main/);
+  const readName='scoutzero-google-read';
+  const readEnvironment={...env,name:readName,can_admins_bypass:undefined,protection_rules:[]};
+  const readGate=async path=>{
+    if(path==='/rules/branches/main')return governance;
+    if(path==='/environments/'+readName)return readEnvironment;
+    if(path==='/environments/'+readName+'/deployment-branch-policies') return branch;
+    assert.fail('read lane must not request an approval');
+  };
+  assert.equal(await checkProtection('status','1234','1',readGate),readName);
   await assert.rejects(checkProtection('rules','1234','2',async()=>assert.fail('repeat must not check old reviews')));
+});
+
+
+test('status uses fixed GETs, verifies ready/missing and never emits Google names or source',async()=>{
+  const out=[];
+  await printStatus(async (base,path,method,body)=>{
+    assert.equal(method,undefined);
+    assert.equal(body,undefined);
+    if (base==='https://firebaserules.googleapis.com/v1/') {
+      if(path===releaseName)return {name:releaseName,rulesetName:previous};
+      assert.equal(path,previous);
+      return rules(previous,baseline);
+    }
+    assert.equal(base,'https://firestore.googleapis.com/v1/');
+    assert.ok(path.startsWith(idxParent+'?pageSize='));
+    return {indexes:[{name:idxParent+'/private-name',queryScope:'COLLECTION',fields,state:'READY'}]};
+  },readManifest,line=>out.push(line));
+  assert.equal(out.length,1);
+  assert.deepEqual(JSON.parse(out[0]),{rules:'different',indexes:{teamCodes:'ready',teamsAffected:'missing'}});
+});
+
+test('strict owner request scope covers GitHub and native Codex, not automated review bot or edits',async()=>{
+  const {selectOperation}=await import('../../ops/scoutzero-google/request.mjs');
+  const owner={id:205859440,type:'User'};
+  const fixture=(body='/scoutzero-google status', overrides={})=>({
+    eventName:'issue_comment',ref:'refs/heads/main',requestThread:'693',
+    event:{action:'created',repository:{id:997820257,default_branch:'main',owner},sender:owner,
+      issue:{number:693,pull_request:{}},comment:{id:1234,body,user:owner},...overrides},
+  });
+  assert.equal(selectOperation(fixture()),'status');
+  assert.equal(selectOperation(fixture('/scoutzero-google packages',{comment:{id:956,body:'/scoutzero-google packages',user:owner,performed_via_github_app:{id:1144995}}})),'packages');
+  assert.equal(selectOperation(fixture('/scoutzero-google index-affected',{issue:{number:693}})),'index-affected');
+  for(const invalid of [
+    fixture('/scoutzero-google status ') ,fixture('/scoutzero-google status\n'),fixture('/scoutzero-google rules $(unsafe)'),
+    fixture('/scoutzero-google rules',{action:'edited'}),fixture('/scoutzero-google rules',{issue:{number:688}}),
+    fixture('/scoutzero-google rules',{sender:{id:199175422,type:'Bot'}}),
+    fixture('/scoutzero-google rules',{comment:{id:1222,body:'/scoutzero-google rules',user:owner,performed_via_github_app:{id:99}}}),
+    {...fixture(),ref:'refs/heads/other'}, {...fixture(),requestThread:''},
+    {...fixture('/scoutzero-google status',{issue:{number:695}}),requestThread:' 695'},
+  ]) assert.equal(selectOperation(invalid),'');
+  assert.equal(selectOperation({...fixture('/scoutzero-google status',{issue:{number:695}}),requestThread:''}),'status');
+  assert.equal(selectOperation({...fixture('',{inputs:{operation:'rules'}}),eventName:'workflow_dispatch'}),'rules');
+});
+
+test('status workflow can read deployment policy but has no GitHub write permission other than OIDC',()=>{
+  const yaml=readFileSync(new URL('../../.github/workflows/scoutzero-google-operations-worker.yml',import.meta.url),'utf8');
+  const permissions=yaml.split('\n  status:\n')[1].split('\n  rules:')[0].match(/\n    permissions:\n((?: {6}[^\n]+\n)+)/)[1];
+  assert.deepEqual(permissions.trim().split('\n').map(line=>line.trim()).sort(),
+    ['actions: read','contents: read','id-token: write']);
 });
