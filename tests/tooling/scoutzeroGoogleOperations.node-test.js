@@ -1,19 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { deployRules, createIndexes, client, pinnedCandidate } from './operations.mjs';
-const expectedRulesSha256='1ac1bcea447d13e59ab74d62555df9339c3ecb031327de92c4d336ac4dc722a1';
-import { fetchApprovedArchive } from './intake.mjs';
+import { deployRules, createIndexes, client } from '../../ops/scoutzero-google/operations.mjs';
+import { fetchApprovedArchive } from '../../ops/scoutzero-google/intake.mjs';
 
 const pr='projects/scoutzero-bf1ae';
 const releaseName=pr+'/releases/cloud.firestore';
 const previous=pr+'/rulesets/existing-abcdef';
 const next=pr+'/rulesets/new-foobar';
-const baseline=readFileSync(new URL('../../approved-installer/tests/fixtures/architect/normalWorldProductionBaseline.rules', import.meta.url),'utf8');
+const baseline='// synthetic old Rules\n';
+const approvedCandidate='// synthetic exact candidate\n';
+const sha=data=>createHash('sha256').update(data).digest('hex');
+const expectedRulesSha256=sha(approvedCandidate);
+const syntheticOptions={
+  loadCandidate:()=>approvedCandidate,
+  pins:{baselineSha256:sha(baseline),rulesSha256:expectedRulesSha256},
+};
 const rules=(name,content)=>({name,source:{files:[{name:'firestore.rules',content}]}});
 function rulesFake({ drift=false, lateDrift=false, already=false, uploadBad=false, oldFilename=false }={}) {
-  let state=already?next:previous, candidate=already?pinnedCandidate():undefined, gets=0;
+  let state=already?next:previous, candidate=already?approvedCandidate:undefined, gets=0;
   const writes=[];
   return {writes, call:async (base, path, method='GET', body)=>{
     assert.equal(base,'https://firebaserules.googleapis.com/v1/');
@@ -41,23 +46,28 @@ function rulesFake({ drift=false, lateDrift=false, already=false, uploadBad=fals
 }
 test('Rules worker checks both hashes and writes only pinned candidate and release', async ()=>{
   const f=rulesFake({oldFilename:true});
-  assert.deepEqual(await deployRules(f.call,previous),{status:'activated-and-verified',ruleset:next,rollbackRuleset:previous});
+  assert.deepEqual(await deployRules(f.call,previous,syntheticOptions),{status:'activated-and-verified',ruleset:next,rollbackRuleset:previous});
   assert.deepEqual(f.writes,['POST','PATCH']);
 });
 test('Rules no-op, early drift, immutable stage mismatch and late drift', async ()=>{
   for (const [mode,writes] of [['already',[]],['drift',[]],['uploadBad',['POST']],['lateDrift',['POST']]]) {
     const f=rulesFake({[mode]:true});
-    if(mode==='already') assert.equal((await deployRules(f.call,previous)).status,'already-active-exact-candidate');
-    else await assert.rejects(deployRules(f.call,previous));
+    if(mode==='already') assert.equal((await deployRules(f.call,previous,syntheticOptions)).status,'already-active-exact-candidate');
+    else await assert.rejects(deployRules(f.call,previous,syntheticOptions));
     assert.deepEqual(f.writes,writes);
   }
   const f=rulesFake();
-  await assert.rejects(deployRules(f.call,'projects/other/rulesets/go'));
+  await assert.rejects(deployRules(f.call,'projects/other/rulesets/go',syntheticOptions));
   assert.deepEqual(f.writes,[]);
 });
 const idxParent=pr+'/databases/(default)/collectionGroups/events/indexes';
 const idxOp=pr+'/databases/(default)/operations/mock';
 const fields=[{fieldPath:'teamCodes',arrayConfig:'CONTAINS'},{fieldPath:'occurredAt',order:'DESCENDING'},{fieldPath:'__name__',order:'DESCENDING'}];
+const readManifest=()=>JSON.stringify({indexes:[
+  {collectionGroup:'events',queryScope:'COLLECTION',fields:fields.slice(0,2)},
+  {collectionGroup:'events',queryScope:'COLLECTION',fields:[{fieldPath:'teamsAffected',arrayConfig:'CONTAINS'},{fieldPath:'timestamp',order:'DESCENDING'}]},
+],fieldOverrides:[]});
+
 test('index worker handles READY no-op, CREATING wait, and exact missing index',async()=>{
   for(const initial of ['READY','CREATING','MISSING']){
     let gets=0,posts=0;
@@ -73,7 +83,7 @@ test('index worker handles READY no-op, CREATING wait, and exact missing index',
       assert.ok(path.startsWith(idxParent+'?pageSize='));
       if(++gets===1 && initial==='MISSING') return {};
       return {indexes:[{name:idxParent+'/mock',queryScope:'COLLECTION',fields,state:gets===1?initial:'READY'}]};
-    },'teamCodes',{sleep:async()=>{}});
+    },'teamCodes',{sleep:async()=>{},readManifest});
     assert.equal(posts,initial==='MISSING'?1:0);
     assert.ok(result.status.includes('ready'));
   }
@@ -84,8 +94,8 @@ test('index worker does not replace failed indexes or accept arbitrary selectors
     if(method!=='GET') writes++;
     return {indexes:[{name:idxParent+'/mock',queryScope:'COLLECTION',fields,state:'NEEDS_REPAIR'}]};
   };
-  await assert.rejects(createIndexes(call,'teamCodes'),/not READY/);
-  await assert.rejects(createIndexes(call,'another-index'),/unsupported/i);
+  await assert.rejects(createIndexes(call,'teamCodes',{readManifest}),/not READY/);
+  await assert.rejects(createIndexes(call,'another-index',{readManifest}),/unsupported/i);
   assert.equal(writes,0);
 });
 test('client never follows redirects or exposes response bodies',async()=>{
@@ -116,7 +126,7 @@ test('Linear intake pins issue/attachment/unsigned same-host and rejects wrong a
 });
 
 test('protection requires live sole owner approval, main only and no admin bypass',async()=>{
-  const {checkProtection}=await import('./protection.mjs');
+  const {checkProtection}=await import('../../ops/scoutzero-google/protection.mjs');
   const name='scoutzero-google-rules';
   const env={
     id:12,name,can_admins_bypass:false,

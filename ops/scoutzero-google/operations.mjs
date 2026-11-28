@@ -15,7 +15,7 @@ const indexFields = [
   ['teamsAffected', 'timestamp'],
 ];
 
-function pinnedIndexes() {
+function pinnedIndexes(readManifest = () => readFileSync(new URL('firestore.indexes.json',checkedOut))) {
   const expected = indexFields.map(([array, descending]) => ({
     collectionGroup: 'events',
     queryScope: 'COLLECTION',
@@ -24,7 +24,7 @@ function pinnedIndexes() {
       { fieldPath:descending, order:'DESCENDING' },
     ],
   }));
-  const manifest = JSON.parse(readFileSync(new URL('firestore.indexes.json',checkedOut)));
+  const manifest = JSON.parse(readManifest());
   if (JSON.stringify(manifest) !== JSON.stringify({indexes:expected,fieldOverrides:[]}))
     throw Error('Exact approved index definitions differ.');
   return expected;
@@ -66,9 +66,10 @@ export function pinnedCandidate() {
   if (sha(out) !== release.rulesSha256) throw Error('Candidate digest mismatch.');
   return out.toString('utf8');
 }
-export async function deployRules(call, expectedRuleset) {
+export async function deployRules(call, expectedRuleset, { loadCandidate=pinnedCandidate, pins=release }={}) {
   if (!isRuleset(expectedRuleset)) throw Error('No approved current Ruleset identifier.');
-  const candidate = pinnedCandidate();
+  const candidate = loadCandidate();
+  if (sha(candidate) !== pins.rulesSha256) throw Error('Candidate digest mismatch.');
   async function readActive() {
     const active = await call(rulesOrigin, releaseName);
     if (active.name !== releaseName || !isRuleset(active.rulesetName)) throw Error('Unexpected live Rules release.');
@@ -79,21 +80,21 @@ export async function deployRules(call, expectedRuleset) {
     return { name: active.rulesetName, filename: files[0].name, digest: sha(files[0].content) };
   }
   const old = await readActive();
-  if (old.digest === release.rulesSha256 && old.filename === 'firestore.rules') return { status:'already-active-exact-candidate', ruleset:old.name };
-  if (old.name !== expectedRuleset || old.digest !== release.baselineSha256) throw Error('Live Rules drifted; no release written.');
+  if (old.digest === pins.rulesSha256 && old.filename === 'firestore.rules') return { status:'already-active-exact-candidate', ruleset:old.name };
+  if (old.name !== expectedRuleset || old.digest !== pins.baselineSha256) throw Error('Live Rules drifted; no release written.');
   const next = await call(rulesOrigin, 'projects/' + release.project + '/rulesets', 'POST', { source:{ files:[{ name:'firestore.rules', content:candidate }] } });
   if (!isRuleset(next.name) || next.name === old.name) throw Error('Ruleset create result unverifiable; live release not changed by this worker.');
   const staged = await call(rulesOrigin, next.name);
   const stagedFiles = staged.source?.files;
   if (staged.name !== next.name || stagedFiles?.length !== 1 || stagedFiles[0].name !== 'firestore.rules' ||
-      typeof stagedFiles[0].content !== 'string' || sha(stagedFiles[0].content) !== release.rulesSha256)
+      typeof stagedFiles[0].content !== 'string' || sha(stagedFiles[0].content) !== pins.rulesSha256)
     throw Error('Staged Ruleset digest could not be verified; live release not changed by this worker.');
   const beforePatch = await readActive();
   if (beforePatch.name !== old.name || beforePatch.digest !== old.digest) throw Error('Live Rules changed before activation. An unattached Ruleset may exist.');
   // Firebase offers no CAS today. The approved exclusive maintenance interval must rule out manual editors.
   const changed = await call(rulesOrigin, releaseName, 'PATCH', { release:{ name:releaseName, rulesetName:next.name }, updateMask:'rulesetName' });
   const confirmed = await readActive();
-  if (changed.name !== releaseName || changed.rulesetName !== next.name || confirmed.name !== next.name || confirmed.filename !== 'firestore.rules' || confirmed.digest !== release.rulesSha256)
+  if (changed.name !== releaseName || changed.rulesetName !== next.name || confirmed.name !== next.name || confirmed.filename !== 'firestore.rules' || confirmed.digest !== pins.rulesSha256)
     throw Error('Rules activation could not be verified; inspect live state before any retry.');
   return { status:'activated-and-verified', ruleset:next.name, rollbackRuleset:old.name };
 }
@@ -113,9 +114,9 @@ function equivalent(actual, target) {
   return JSON.stringify(expectedFields({fields})) === JSON.stringify(expectedFields(target));
 }
 export async function createIndexes(call, selection, {
-  sleep=ms=>new Promise(r=>setTimeout(r,ms)), maxPolls=20,
+  sleep=ms=>new Promise(r=>setTimeout(r,ms)), maxPolls=20, readManifest,
 }={}) {
-  const options = pinnedIndexes();
+  const options = pinnedIndexes(readManifest);
   const target = options.find(x=>x.fields[0].fieldPath===selection);
   if (!target) throw Error('Unsupported index selector.');
   async function find() {
