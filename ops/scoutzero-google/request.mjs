@@ -6,6 +6,7 @@ const REPOSITORY_ID = 997820257;
 const OWNER_ID = 205859440;
 const CODEX_APP_ID = 1144995;
 const PREFIX = '/scoutzero-google ';
+const DEFAULT_REQUEST_THREAD = '695';
 
 function trusted(actor) { return actor?.id===OWNER_ID && actor.type==='User'; }
 
@@ -14,10 +15,11 @@ export function selectOperation({ event, eventName, ref, requestThread }) {
       event.repository.id !== REPOSITORY_ID || event.repository.owner?.id !== OWNER_ID ||
       !trusted(event.sender)) return '';
   if (eventName === 'workflow_dispatch')
-    return event.sender.id===OWNER_ID && OPERATIONS.has(event.inputs?.operation) ? event.inputs.operation : '';
+    return OPERATIONS.has(event.inputs?.operation) ? event.inputs.operation : '';
+  const thread = requestThread===undefined || requestThread==='' ? DEFAULT_REQUEST_THREAD : requestThread;
   if (eventName !== 'issue_comment' || event.action !== 'created' ||
-      typeof requestThread !== 'string' || !/^[1-9][0-9]{0,8}$/.test(requestThread) ||
-      event.issue?.number !== Number(requestThread) || !trusted(event.comment?.user) ||
+      typeof thread !== 'string' || !/^[1-9][0-9]{0,8}$/.test(thread) ||
+      event.issue?.number !== Number(thread) || !trusted(event.comment?.user) ||
       (event.comment.performed_via_github_app != null && event.comment.performed_via_github_app.id!==CODEX_APP_ID) ||
       event.comment.user.id !== event.sender.id || !Number.isSafeInteger(event.comment.id) ||
       typeof event.comment.body !== 'string' || !event.comment.body.startsWith(PREFIX)) return '';

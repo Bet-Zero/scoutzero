@@ -26,11 +26,11 @@ export async function checkProtection(operation, runId, attempt, request) {
   const path='/environments/'+env;
   const info=await request(path);
   const required=info?.protection_rules?.filter(r=>r.type==='required_reviewers');
-  if (info?.name!==env || !Number.isSafeInteger(info.id) || info.can_admins_bypass!==false ||
+  if (info?.name!==env || !Number.isSafeInteger(info.id) || (operation!=='status' && info.can_admins_bypass!==false) ||
       info.deployment_branch_policy?.custom_branch_policies!==true ||
       info.deployment_branch_policy?.protected_branches!==false ||
       !Array.isArray(required) ||
-      (operation==='status' ? required.length!==0 :
+      (operation==='status' ? required.length!==0 || info.protection_rules.some(r=>r.type==='wait_timer') :
         (required.length!==1 || required[0].reviewers?.length!==1 || required[0].reviewers[0].type!=='User' ||
          required[0].reviewers[0].reviewer?.id!==owner)))
     throw Error('Protected GitHub environment policy is missing or changed.');

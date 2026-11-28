@@ -6,9 +6,10 @@ reviewed and verified. A merged workflow is not evidence of live access.
 
 ## Request one operation
 
-Use the same repository thread for GitHub and Codex. Set the repository
-variable `SCOUTZERO_GOOGLE_COMMAND_ISSUE` to exactly one Issue or PR number
-(e.g. `693` for the first transport check). From that thread, a new comment
+Use the [operations issue](https://github.com/Bet-Zero/scoutzero/issues/695)
+from either GitHub or Codex. An optional repository variable
+`SCOUTZERO_GOOGLE_COMMAND_ISSUE` can override it with exactly one Issue or PR
+number; an invalid value disables the comment route. From that thread, a new comment
 from the repository owner, directly or through the verified Codex GitHub app,
 must contain exactly one of these commands:
 
@@ -35,10 +36,10 @@ the executor must be skipped. This tests transport only.
    is not required. Independently review security workflow changes before
    merging. Verify the empty bypass list with an authorized GitHub admin
    view; the public effective-rules API cannot attest bypass identities.
-2. Create four environments, exact branch `main` only, no admin bypass:
+2. Create four environments restricted to exact branch `main`:
    `scoutzero-google-read`, `scoutzero-google-rules`,
    `scoutzero-google-indexes`, and `scoutzero-google-packages`. Leave
-   the first free of reviewers and delay gates; require the sole owner
+   the first free of reviewers and delay gates; require the sole owner and disable admin bypass
    on each write environment. Keep code agents unable to approve as the
    owner; verify the actual connector and CLI credential scope before
    enabling writes. If not separable, leave writes disabled.

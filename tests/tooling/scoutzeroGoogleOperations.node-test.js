@@ -157,7 +157,7 @@ test('protection requires live sole owner approval, main only and no admin bypas
     return governance.map(r=>r.type!=='required_status_checks'?r:{...r,parameters:{required_status_checks:[{context:'PR Validation (Diff-based)',integration_id:999}]}}); 
   }),/Trusted main/);
   const readName='scoutzero-google-read';
-  const readEnvironment={...env,name:readName,protection_rules:[]};
+  const readEnvironment={...env,name:readName,can_admins_bypass:undefined,protection_rules:[]};
   const readGate=async path=>{
     if(path==='/rules/branches/main')return governance;
     if(path==='/environments/'+readName)return readEnvironment;
@@ -204,6 +204,8 @@ test('strict owner request scope covers GitHub and native Codex, not automated r
     fixture('/scoutzero-google rules',{sender:{id:199175422,type:'Bot'}}),
     fixture('/scoutzero-google rules',{comment:{id:1222,body:'/scoutzero-google rules',user:owner,performed_via_github_app:{id:99}}}),
     {...fixture(),ref:'refs/heads/other'}, {...fixture(),requestThread:''},
+    {...fixture('/scoutzero-google status',{issue:{number:695}}),requestThread:' 695'},
   ]) assert.equal(selectOperation(invalid),'');
+  assert.equal(selectOperation({...fixture('/scoutzero-google status',{issue:{number:695}}),requestThread:''}),'status');
   assert.equal(selectOperation({...fixture('',{inputs:{operation:'rules'}}),eventName:'workflow_dispatch'}),'rules');
 });
