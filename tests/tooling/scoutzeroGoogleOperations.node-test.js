@@ -154,7 +154,7 @@ test('protection requires live sole owner approval, main only and no admin bypas
   ]) await assert.rejects(checkProtection('rules','1234','1',adapter(...invalid)));
   await assert.rejects(checkProtection('rules','1234','1',async path=>{
     assert.equal(path,'/rules/branches/main');
-    return governance.map(r=>r.type!=='required_status_checks'?r:{...r,parameters:{required_status_checks:[{context:'PR Validation (Diff-based)',integration_id:999}]}}); 
+    return governance.map(r=>r.type!=='required_status_checks'?r:{...r,parameters:{required_status_checks:[{context:'PR Validation (Diff-based)',integration_id:999}]}});
   }),/Trusted main/);
   const readName='scoutzero-google-read';
   const readEnvironment={...env,name:readName,can_admins_bypass:undefined,protection_rules:[]};
