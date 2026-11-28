@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { deployRules, createIndexes, client, printStatus } from '../../ops/scoutzero-google/operations.mjs';
 import { fetchApprovedArchive } from '../../ops/scoutzero-google/intake.mjs';
 
@@ -209,4 +210,11 @@ test('strict owner request scope covers GitHub and native Codex, not automated r
   ]) assert.equal(selectOperation(invalid),'');
   assert.equal(selectOperation({...fixture('/scoutzero-google status',{issue:{number:695}}),requestThread:''}),'status');
   assert.equal(selectOperation({...fixture('',{inputs:{operation:'rules'}}),eventName:'workflow_dispatch'}),'rules');
+});
+
+test('status workflow can read deployment policy but has no GitHub write permission other than OIDC',()=>{
+  const yaml=readFileSync(new URL('../../.github/workflows/scoutzero-google-operations-worker.yml',import.meta.url),'utf8');
+  const permissions=yaml.split('\n  status:\n')[1].split('\n  rules:')[0].match(/\n    permissions:\n((?: {6}[^\n]+\n)+)/)[1];
+  assert.deepEqual(permissions.trim().split('\n').map(line=>line.trim()).sort(),
+    ['actions: read','contents: read','id-token: write']);
 });
