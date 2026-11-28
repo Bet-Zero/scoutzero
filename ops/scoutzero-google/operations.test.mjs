@@ -1,0 +1,141 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { deployRules, createIndexes, client, pinnedCandidate } from './operations.mjs';
+const expectedRulesSha256='1ac1bcea447d13e59ab74d62555df9339c3ecb031327de92c4d336ac4dc722a1';
+import { fetchApprovedArchive } from './intake.mjs';
+
+const pr='projects/scoutzero-bf1ae';
+const releaseName=pr+'/releases/cloud.firestore';
+const previous=pr+'/rulesets/existing-abcdef';
+const next=pr+'/rulesets/new-foobar';
+const baseline=readFileSync(new URL('../../approved-installer/tests/fixtures/architect/normalWorldProductionBaseline.rules', import.meta.url),'utf8');
+const rules=(name,content)=>({name,source:{files:[{name:'firestore.rules',content}]}});
+function rulesFake({ drift=false, lateDrift=false, already=false, uploadBad=false, oldFilename=false }={}) {
+  let state=already?next:previous, candidate=already?pinnedCandidate():undefined, gets=0;
+  const writes=[];
+  return {writes, call:async (base, path, method='GET', body)=>{
+    assert.equal(base,'https://firebaserules.googleapis.com/v1/');
+    if (method==='GET' && path===releaseName) {
+      if (lateDrift && ++gets===2) state=pr+'/rulesets/drifted';
+      return {name:releaseName,rulesetName:state};
+    }
+    if (method==='GET') {
+      const result=rules(path,path===next?candidate:(drift||path!==previous?'bad':baseline));
+      if(oldFilename && path!==next) result.source.files[0].name='firestore.owner-preview.rules';
+      return result;
+    }
+    writes.push(method);
+    if (method==='POST') {
+      assert.equal(path,pr+'/rulesets');
+      assert.equal(createHash('sha256').update(body.source.files[0].content).digest('hex'), expectedRulesSha256);
+      candidate=uploadBad?'bad':body.source.files[0].content;
+      return {name:next};
+    }
+    assert.equal(path,releaseName);
+    assert.equal(body.updateMask,'rulesetName');
+    state=body.release.rulesetName;
+    return {name:path,rulesetName:state};
+  }};
+}
+test('Rules worker checks both hashes and writes only pinned candidate and release', async ()=>{
+  const f=rulesFake({oldFilename:true});
+  assert.deepEqual(await deployRules(f.call,previous),{status:'activated-and-verified',ruleset:next,rollbackRuleset:previous});
+  assert.deepEqual(f.writes,['POST','PATCH']);
+});
+test('Rules no-op, early drift, immutable stage mismatch and late drift', async ()=>{
+  for (const [mode,writes] of [['already',[]],['drift',[]],['uploadBad',['POST']],['lateDrift',['POST']]]) {
+    const f=rulesFake({[mode]:true});
+    if(mode==='already') assert.equal((await deployRules(f.call,previous)).status,'already-active-exact-candidate');
+    else await assert.rejects(deployRules(f.call,previous));
+    assert.deepEqual(f.writes,writes);
+  }
+  const f=rulesFake();
+  await assert.rejects(deployRules(f.call,'projects/other/rulesets/go'));
+  assert.deepEqual(f.writes,[]);
+});
+const idxParent=pr+'/databases/(default)/collectionGroups/events/indexes';
+const idxOp=pr+'/databases/(default)/operations/mock';
+const fields=[{fieldPath:'teamCodes',arrayConfig:'CONTAINS'},{fieldPath:'occurredAt',order:'DESCENDING'},{fieldPath:'__name__',order:'DESCENDING'}];
+test('index worker handles READY no-op, CREATING wait, and exact missing index',async()=>{
+  for(const initial of ['READY','CREATING','MISSING']){
+    let gets=0,posts=0;
+    const result=await createIndexes(async (base,path,method='GET',body)=>{
+      assert.equal(base,'https://firestore.googleapis.com/v1/');
+      if(path===idxOp) return {name:idxOp,done:true};
+      if(method==='POST'){
+        posts++;
+        assert.equal(path,idxParent);
+        assert.deepEqual(body,{queryScope:'COLLECTION',fields:fields.slice(0,2)});
+        return {name:idxOp};
+      }
+      assert.ok(path.startsWith(idxParent+'?pageSize='));
+      if(++gets===1 && initial==='MISSING') return {};
+      return {indexes:[{name:idxParent+'/mock',queryScope:'COLLECTION',fields,state:gets===1?initial:'READY'}]};
+    },'teamCodes',{sleep:async()=>{}});
+    assert.equal(posts,initial==='MISSING'?1:0);
+    assert.ok(result.status.includes('ready'));
+  }
+});
+test('index worker does not replace failed indexes or accept arbitrary selectors',async()=>{
+  let writes=0;
+  const call=async (base,path,method='GET')=>{
+    if(method!=='GET') writes++;
+    return {indexes:[{name:idxParent+'/mock',queryScope:'COLLECTION',fields,state:'NEEDS_REPAIR'}]};
+  };
+  await assert.rejects(createIndexes(call,'teamCodes'),/not READY/);
+  await assert.rejects(createIndexes(call,'another-index'),/unsupported/i);
+  assert.equal(writes,0);
+});
+test('client never follows redirects or exposes response bodies',async()=>{
+  const call=client('mock-key',async (url,opts)=>{
+    assert.equal(opts.redirect,'error'); assert.equal(opts.headers.Authorization,'Bearer mock-key');
+    return new Response('do not print these bytes',{status:403});
+  });
+  await assert.rejects(call('https://firebaserules.googleapis.com/v1/',releaseName),err=>err.message.includes('403')&&!err.message.includes('these bytes'));
+});
+test('Linear intake pins issue/attachment/unsigned same-host and rejects wrong archive',async()=>{
+  const id='11111111-0000-0000-0000-000000000001';
+  await assert.rejects(fetchApprovedArchive('mock-key','not-a-guid',async()=>assert.fail('invalid ID must not use network')));
+  for(const url of ['https://attacker.test/upload','https://uploads.linear.app/item?signature=secret','https://uploads.linear.app/item']) {
+    let hits=0;
+    await assert.rejects(fetchApprovedArchive('mock-key',id,async (address,opts)=>{
+      assert.equal(opts.redirect,'error');
+      assert.equal(opts.headers.Authorization,'mock-key');
+      if(++hits===1){
+        assert.equal(address,'https://api.linear.app/graphql');
+        assert.equal(JSON.parse(opts.body).variables.id,id);
+        return Response.json({data:{attachment:{id,url,issue:{identifier:'BZE-243'}}}});
+      }
+      assert.equal(address.href,'https://uploads.linear.app/item');
+      return new Response('wrong-bytes');
+    }));
+    assert.equal(hits,url==='https://uploads.linear.app/item'?2:1);
+  }
+});
+
+test('protection requires live sole owner approval, main only and no admin bypass',async()=>{
+  const {checkProtection}=await import('./protection.mjs');
+  const name='scoutzero-google-rules';
+  const env={
+    id:12,name,can_admins_bypass:false,
+    deployment_branch_policy:{ protected_branches:false,custom_branch_policies:true },
+    protection_rules:[{type:'required_reviewers',reviewers:[{type:'User',reviewer:{id:205859440}}]}],
+  };
+  const branch={total_count:1,branch_policies:[{name:'main',type:'branch'}]};
+  const approval=[{state:'approved',user:{id:205859440},environments:[{name,id:12}]}];
+  const adapter=(...responses)=>{
+    let i=0;
+    return async path=>{ assert.equal(path,['/environments/'+name,'/environments/'+name+'/deployment-branch-policies','/actions/runs/1234/approvals'][i]);return responses[i++]; };
+  };
+  assert.equal(await checkProtection('rules','1234','1',adapter(env,branch,approval)),name);
+  for(const invalid of [
+    [{...env,can_admins_bypass:true},branch,approval],
+    [{...env,can_admins_bypass:undefined},branch,approval],
+    [env,{...branch,branch_policies:[{name:'main',type:'tag'}]},approval],
+    [env,branch,[]],
+    [env,branch,[{...approval[0],user:{id:2}}]],
+  ]) await assert.rejects(checkProtection('rules','1234','1',adapter(...invalid)));
+  await assert.rejects(checkProtection('rules','1234','2',async()=>assert.fail('repeat must not check old reviews')));
+});
