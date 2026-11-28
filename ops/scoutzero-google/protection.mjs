@@ -31,7 +31,7 @@ export async function checkProtection(operation, runId, attempt, request) {
       info.deployment_branch_policy?.protected_branches!==false ||
       !Array.isArray(required) ||
       (operation==='status' ? required.length!==0 || info.protection_rules.some(r=>r.type==='wait_timer') :
-        (required.length!==1 || required[0].reviewers?.length!==1 || required[0].reviewers[0].type!=='User' ||
+        (required.length!==1 || required[0].prevent_self_review!==false || required[0].reviewers?.length!==1 || required[0].reviewers[0].type!=='User' ||
          required[0].reviewers[0].reviewer?.id!==owner)))
     throw Error('Protected GitHub environment policy is missing or changed.');
   const list=await request(path+'/deployment-branch-policies');

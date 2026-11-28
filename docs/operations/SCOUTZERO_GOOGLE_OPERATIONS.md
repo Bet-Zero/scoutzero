@@ -32,7 +32,8 @@ the executor must be skipped. This tests transport only.
 
 1. Protect `main` with an active no-bypass branch ruleset: require a pull
    request and `PR Validation (Diff-based)` from GitHub Actions (app 15368);
-   prohibit force-push and branch deletion. A second human PR reviewer
+   prohibit force-push and branch deletion. Use explicit branch pattern
+   `main`, not the default-branch alias. A second human PR reviewer
    is not required. Independently review security workflow changes before
    merging. Verify the empty bypass list with an authorized GitHub admin
    view; the public effective-rules API cannot attest bypass identities.
@@ -40,7 +41,8 @@ the executor must be skipped. This tests transport only.
    `scoutzero-google-read`, `scoutzero-google-rules`,
    `scoutzero-google-indexes`, and `scoutzero-google-packages`. Leave
    the first free of reviewers and delay gates; require the sole owner and disable admin bypass
-   on each write environment. Keep code agents unable to approve as the
+   on each write environment. Leave **Prevent self-review** off: the approved
+   owner account is also the identity used by the request tool. Keep code agents unable to approve as the
    owner; verify the actual connector and CLI credential scope before
    enabling writes. If not separable, leave writes disabled.
 3. Use the separately reviewed one-time Google setup to give these four

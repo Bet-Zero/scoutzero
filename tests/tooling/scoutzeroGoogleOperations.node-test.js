@@ -131,7 +131,7 @@ test('protection requires live sole owner approval, main only and no admin bypas
   const env={
     id:12,name,can_admins_bypass:false,
     deployment_branch_policy:{ protected_branches:false,custom_branch_policies:true },
-    protection_rules:[{type:'required_reviewers',reviewers:[{type:'User',reviewer:{id:205859440}}]}],
+    protection_rules:[{type:'required_reviewers',prevent_self_review:false,reviewers:[{type:'User',reviewer:{id:205859440}}]}],
   };
   const branch={total_count:1,branch_policies:[{name:'main',type:'branch'}]};
   const approval=[{state:'approved',user:{id:205859440},environments:[{name,id:12}]}];
@@ -148,6 +148,7 @@ test('protection requires live sole owner approval, main only and no admin bypas
   for(const invalid of [
     [{...env,can_admins_bypass:true},branch,approval],
     [{...env,can_admins_bypass:undefined},branch,approval],
+    [{...env,protection_rules:[{...env.protection_rules[0],prevent_self_review:true}]},branch,approval],
     [env,{...branch,branch_policies:[{name:'main',type:'tag'}]},approval],
     [env,branch,[]],
     [env,branch,[{...approval[0],user:{id:2}}]],
