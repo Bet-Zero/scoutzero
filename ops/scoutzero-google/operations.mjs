@@ -66,20 +66,21 @@ export function pinnedCandidate() {
   if (sha(out) !== release.rulesSha256) throw Error('Candidate digest mismatch.');
   return out.toString('utf8');
 }
+async function readActive(call) {
+  const active = await call(rulesOrigin, releaseName);
+  if (active.name !== releaseName || !isRuleset(active.rulesetName)) throw Error('Unexpected live Rules release.');
+  const src = await call(rulesOrigin, active.rulesetName);
+  const files = src.source?.files;
+  if (src.name !== active.rulesetName || files?.length !== 1 || !['firestore.rules','firestore.owner-preview.rules'].includes(files[0].name) || typeof files[0].content !== 'string')
+    throw Error('Unexpected live Rules source format.');
+  return { name: active.rulesetName, filename: files[0].name, digest: sha(files[0].content) };
+}
+
 export async function deployRules(call, expectedRuleset, { loadCandidate=pinnedCandidate, pins=release }={}) {
   if (!isRuleset(expectedRuleset)) throw Error('No approved current Ruleset identifier.');
   const candidate = loadCandidate();
   if (sha(candidate) !== pins.rulesSha256) throw Error('Candidate digest mismatch.');
-  async function readActive() {
-    const active = await call(rulesOrigin, releaseName);
-    if (active.name !== releaseName || !isRuleset(active.rulesetName)) throw Error('Unexpected live Rules release.');
-    const src = await call(rulesOrigin, active.rulesetName);
-    const files = src.source?.files;
-    if (src.name !== active.rulesetName || files?.length !== 1 || !['firestore.rules','firestore.owner-preview.rules'].includes(files[0].name) || typeof files[0].content !== 'string')
-      throw Error('Unexpected live Rules source format.');
-    return { name: active.rulesetName, filename: files[0].name, digest: sha(files[0].content) };
-  }
-  const old = await readActive();
+  const old = await readActive(call);
   if (old.digest === pins.rulesSha256 && old.filename === 'firestore.rules') return { status:'already-active-exact-candidate', ruleset:old.name };
   if (old.name !== expectedRuleset || old.digest !== pins.baselineSha256) throw Error('Live Rules drifted; no release written.');
   const next = await call(rulesOrigin, 'projects/' + release.project + '/rulesets', 'POST', { source:{ files:[{ name:'firestore.rules', content:candidate }] } });
@@ -89,11 +90,11 @@ export async function deployRules(call, expectedRuleset, { loadCandidate=pinnedC
   if (staged.name !== next.name || stagedFiles?.length !== 1 || stagedFiles[0].name !== 'firestore.rules' ||
       typeof stagedFiles[0].content !== 'string' || sha(stagedFiles[0].content) !== pins.rulesSha256)
     throw Error('Staged Ruleset digest could not be verified; live release not changed by this worker.');
-  const beforePatch = await readActive();
+  const beforePatch = await readActive(call);
   if (beforePatch.name !== old.name || beforePatch.digest !== old.digest) throw Error('Live Rules changed before activation. An unattached Ruleset may exist.');
   // Firebase offers no CAS today. The approved exclusive maintenance interval must rule out manual editors.
   const changed = await call(rulesOrigin, releaseName, 'PATCH', { release:{ name:releaseName, rulesetName:next.name }, updateMask:'rulesetName' });
-  const confirmed = await readActive();
+  const confirmed = await readActive(call);
   if (changed.name !== releaseName || changed.rulesetName !== next.name || confirmed.name !== next.name || confirmed.filename !== 'firestore.rules' || confirmed.digest !== pins.rulesSha256)
     throw Error('Rules activation could not be verified; inspect live state before any retry.');
   return { status:'activated-and-verified', ruleset:next.name, rollbackRuleset:old.name };
@@ -113,36 +114,60 @@ function equivalent(actual, target) {
   if (fields.some(f=>f.vectorConfig !== undefined || (f.order !== undefined && f.arrayConfig !== undefined))) return false;
   return JSON.stringify(expectedFields({fields})) === JSON.stringify(expectedFields(target));
 }
+async function findIndexes(call, target) {
+  const matches = [];
+  let next = '';
+  for (let page=0; page<25;page++) {
+    const result = await call(fsOrigin, indexParent + '/indexes?pageSize=100' + (next ? '&pageToken=' + encodeURIComponent(next) : ''));
+    if (!result || result.indexes !== undefined && !Array.isArray(result.indexes)) throw Error('Invalid index inventory.');
+    for (const existing of result.indexes ?? []) {
+      if (equivalent(existing, target)) {
+        if (typeof existing.name !== 'string' || !existing.name.startsWith(indexParent + '/indexes/')) throw Error('Unexpected index name.');
+        matches.push(existing);
+      }
+    }
+    next = result.nextPageToken;
+    if (!next) return matches;
+}
+  throw Error('Index inventory exceeds verification bound.');
+}
+
+export async function readStatus(call, readManifest) {
+  // Apply a GET-only guard even if a shared metadata helper is later changed.
+  const read = (origin, path, method='GET', body) => {
+    if (method !== 'GET' || body !== undefined) throw Error('Status is GET only.');
+    return call(origin, path);
+  };
+  const active = await readActive(read);
+  const rules = active.digest === release.rulesSha256 && active.filename==='firestore.rules'
+    ? 'reviewed-candidate' : active.digest === release.baselineSha256 ? 'known-baseline' : 'different';
+  const indexes = {};
+  const definitions = pinnedIndexes(readManifest);
+  for (const target of definitions) {
+    const matches = await findIndexes(read, target);
+    const state = matches[0]?.state;
+    indexes[target.fields[0].fieldPath] = matches.length===0 ? 'missing' :
+      matches.length>1 ? 'ambiguous' : state==='READY' ? 'ready' : state==='CREATING' ? 'creating' : 'not-ready';
+  }
+  const recheck = await readActive(read);
+  if (recheck.name !== active.name || recheck.digest !== active.digest || recheck.filename !== active.filename)
+    throw Error('Rules changed during status inspection; repeat the read.');
+  return {rules,indexes};
+}
+
 export async function createIndexes(call, selection, {
   sleep=ms=>new Promise(r=>setTimeout(r,ms)), maxPolls=20, readManifest,
 }={}) {
   const options = pinnedIndexes(readManifest);
   const target = options.find(x=>x.fields[0].fieldPath===selection);
   if (!target) throw Error('Unsupported index selector.');
-  async function find() {
-    const matches = [];
-    let next = '';
-    for (let page=0; page<25;page++) {
-      const result = await call(fsOrigin, indexParent + '/indexes?pageSize=100' + (next ? '&pageToken=' + encodeURIComponent(next) : ''));
-      if (!result || result.indexes !== undefined && !Array.isArray(result.indexes)) throw Error('Invalid index inventory.');
-      for (const existing of result.indexes ?? []) {
-        if (equivalent(existing, target)) {
-          if (typeof existing.name !== 'string' || !existing.name.startsWith(indexParent + '/indexes/')) throw Error('Unexpected index name.');
-          matches.push(existing);
-        }
-      }
-      next = result.nextPageToken;
-      if (!next) return matches;
-    }
-    throw Error('Index inventory exceeds verification bound.');
-  }
   function check(matches) {
     if (matches.length > 1) throw Error('Multiple matching indexes; no changes attempted.');
     const match = matches[0];
     if (match && !['READY','CREATING'].includes(match.state)) throw Error('Matching index not READY or CREATING; use separate review.');
     return match;
   }
-  const status = check(await find());
+  const status = check(await findIndexes(call, target));
   if (status?.state === 'READY') return { status:'already-ready', index:status.name };
   let op;
   if (!status) {
@@ -151,7 +176,7 @@ export async function createIndexes(call, selection, {
   }
   for(let i=0;i<maxPolls;i++) {
     if (op?.error) throw Error('Firestore index build operation failed; inspect live state.');
-    const match = check(await find());
+    const match = check(await findIndexes(call, target));
     if (match?.state === 'READY') return { status:'ready-verified', index:match.name };
     await sleep(8000);
     if (op && !op.done) op=await call(fsOrigin, op.name);
@@ -161,10 +186,14 @@ export async function createIndexes(call, selection, {
 
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   try {
-    if(process.env.SCOUTZERO_WRITES_ENABLED!=='yes' || process.env.GITHUB_ACTIONS!=='true' || process.env.GITHUB_REPOSITORY_ID!=='997820257' || process.env.GITHUB_REF!=='refs/heads/main')
-      throw Error('Production operation must run inside the approved ScoutZero main workflow.');
     const args=process.argv.slice(2);
-    if(args.join(' ')==='verify rules') {
+    const status=args.join(' ')==='status';
+    if((status ? process.env.SCOUTZERO_READS_ENABLED : process.env.SCOUTZERO_WRITES_ENABLED)!=='yes' || process.env.GITHUB_ACTIONS!=='true' || process.env.GITHUB_REPOSITORY_ID!=='997820257' || process.env.GITHUB_REF!=='refs/heads/main')
+      throw Error('Production operation must run inside the approved ScoutZero main workflow.');
+    if(status) {
+      const result=await readStatus(client(process.env.GOOGLE_ACCESS_TOKEN));
+      console.log(JSON.stringify({status:result.status}));
+    } else if(args.join(' ')==='verify rules') {
       pinnedCandidate();
       console.log('Exact reviewed Rules reproduce.');
     } else if(args.join(' ')==='verify indexes') {
@@ -176,10 +205,11 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
     if(args.join(' ')==='rules') result=await deployRules(call,process.env.SCOUTZERO_APPROVED_LIVE_RULESET);
     else if(args.length===2 && args[0]==='index') result=await createIndexes(call,args[1]);
     else throw Error('Unsupported operation.');
-    console.log(JSON.stringify(result));
+    console.log(JSON.stringify({status:result.status}));
     }
   } catch (e) {
-    console.error(e.stderr ? 'Cannot reproduce the pinned Rules candidate.' : e.message);
+    console.error(process.argv[2]==='status' ? 'ScoutZero status could not be verified.' :
+      e.stderr ? 'Cannot reproduce the pinned Rules candidate.' : e.message);
     process.exitCode=1;
   }
 }

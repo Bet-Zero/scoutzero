@@ -10,6 +10,48 @@ on:
         required: false
 permissions: {}
 jobs:
+  status:
+    if: github.repository_id == '997820257' && github.repository_owner_id == '205859440' && github.ref == 'refs/heads/main' && inputs.operation == 'status'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    environment: scoutzero-google-read
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - name: Verify the dedicated read environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCOUTZERO_READS_ENABLED: ${{ vars.SCOUTZERO_READS_ENABLED }}
+        run: |
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          node ops/scoutzero-google/protection.mjs status
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 655def839a5f96b7effb69cb9449ee12cdc16e91
+          persist-credentials: false
+          path: approved-installer
+      - name: Obtain status-only Google access
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: ${{ vars.SCOUTZERO_GOOGLE_WIF_PROVIDER }}
+          service_account: ${{ vars.SCOUTZERO_GOOGLE_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 300s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Check Rules and History index status
+        env:
+          SCOUTZERO_READS_ENABLED: ${{ vars.SCOUTZERO_READS_ENABLED }}
+          GOOGLE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: node ops/scoutzero-google/operations.mjs status
+
   rules:
     if: github.repository_id == '997820257' && github.repository_owner_id == '205859440' && github.ref == 'refs/heads/main' && inputs.operation == 'rules'
     runs-on: ubuntu-24.04
