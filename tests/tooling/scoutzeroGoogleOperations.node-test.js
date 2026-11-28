@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { deployRules, createIndexes, client, readStatus } from '../../ops/scoutzero-google/operations.mjs';
+import { deployRules, createIndexes, client, printStatus } from '../../ops/scoutzero-google/operations.mjs';
 import { fetchApprovedArchive } from '../../ops/scoutzero-google/intake.mjs';
 
 const pr='projects/scoutzero-bf1ae';
@@ -170,7 +170,8 @@ test('protection requires live sole owner approval, main only and no admin bypas
 
 
 test('status uses fixed GETs, verifies ready/missing and never emits Google names or source',async()=>{
-  const result=await readStatus(async (base,path,method,body)=>{
+  const out=[];
+  await printStatus(async (base,path,method,body)=>{
     assert.equal(method,undefined);
     assert.equal(body,undefined);
     if (base==='https://firebaserules.googleapis.com/v1/') {
@@ -181,8 +182,9 @@ test('status uses fixed GETs, verifies ready/missing and never emits Google name
     assert.equal(base,'https://firestore.googleapis.com/v1/');
     assert.ok(path.startsWith(idxParent+'?pageSize='));
     return {indexes:[{name:idxParent+'/private-name',queryScope:'COLLECTION',fields,state:'READY'}]};
-  },readManifest);
-  assert.deepEqual(result,{rules:'different',indexes:{teamCodes:'ready',teamsAffected:'missing'}});
+  },readManifest,line=>out.push(line));
+  assert.equal(out.length,1);
+  assert.deepEqual(JSON.parse(out[0]),{rules:'different',indexes:{teamCodes:'ready',teamsAffected:'missing'}});
 });
 
 test('strict owner request scope covers GitHub and native Codex, not automated review bot or edits',async()=>{

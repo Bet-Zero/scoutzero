@@ -10,7 +10,32 @@ on:
         required: false
 permissions: {}
 jobs:
+  announce:
+    if: github.repository_id == '997820257' && github.repository_owner_id == '205859440' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Announce exact operation before any approval
+        env:
+          OPERATION: ${{ inputs.operation }}
+          WORKER_SHA: ${{ job.workflow_sha }}
+          CANDIDATE_SHA: 655def839a5f96b7effb69cb9449ee12cdc16e91
+        run: |
+          [[ "$WORKER_SHA" =~ ^[0-9a-f]{40}$ && "$WORKER_SHA" == "$GITHUB_SHA" ]]
+          case "$OPERATION" in
+            status|rules|index-team|index-affected|packages) ;;
+            *) exit 1 ;;
+          esac
+          {
+            printf '%s\n' '### ScoutZero Google operation'
+            printf 'Operation: `%s`\n\n' "$OPERATION"
+            printf 'Worker commit: `%s`\n\n' "$WORKER_SHA"
+            printf 'Exact reviewed source commit: `%s`\n' "$CANDIDATE_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   status:
+    needs: announce
     if: github.repository_id == '997820257' && github.repository_owner_id == '205859440' && github.ref == 'refs/heads/main' && inputs.operation == 'status'
     runs-on: ubuntu-24.04
     timeout-minutes: 4
@@ -26,10 +51,12 @@ jobs:
           persist-credentials: false
       - name: Verify the dedicated read environment
         env:
+          WORKER_SHA: ${{ job.workflow_sha }}
           GH_TOKEN: ${{ github.token }}
           SCOUTZERO_READS_ENABLED: ${{ vars.SCOUTZERO_READS_ENABLED }}
         run: |
           unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          [[ "$WORKER_SHA" == "$GITHUB_SHA" ]]
           node ops/scoutzero-google/protection.mjs status
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -53,6 +80,7 @@ jobs:
         run: node ops/scoutzero-google/operations.mjs status
 
   rules:
+    needs: announce
     if: github.repository_id == '997820257' && github.repository_owner_id == '205859440' && github.ref == 'refs/heads/main' && inputs.operation == 'rules'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -69,11 +97,13 @@ jobs:
           persist-credentials: false
       - name: Verify live GitHub protection and this run's approval
         env:
+          WORKER_SHA: ${{ job.workflow_sha }}
           GH_TOKEN: ${{ github.token }}
           OPERATION: ${{ inputs.operation }}
           SCOUTZERO_WRITES_ENABLED: ${{ vars.SCOUTZERO_WRITES_ENABLED }}
         run: |
           unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          [[ "$WORKER_SHA" == "$GITHUB_SHA" ]]
           node ops/scoutzero-google/protection.mjs "$OPERATION"
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -106,6 +136,7 @@ jobs:
         run: node ops/scoutzero-google/operations.mjs rules
 
   indexes:
+    needs: announce
     if: github.repository_id == '997820257' && github.repository_owner_id == '205859440' && github.ref == 'refs/heads/main' && (inputs.operation == 'index-team' || inputs.operation == 'index-affected')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -122,11 +153,13 @@ jobs:
           persist-credentials: false
       - name: Verify live GitHub protection and this run's approval
         env:
+          WORKER_SHA: ${{ job.workflow_sha }}
           GH_TOKEN: ${{ github.token }}
           OPERATION: ${{ inputs.operation }}
           SCOUTZERO_WRITES_ENABLED: ${{ vars.SCOUTZERO_WRITES_ENABLED }}
         run: |
           unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          [[ "$WORKER_SHA" == "$GITHUB_SHA" ]]
           node ops/scoutzero-google/protection.mjs "$OPERATION"
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -162,6 +195,7 @@ jobs:
           esac
 
   packages:
+    needs: announce
     if: github.repository_id == '997820257' && github.repository_owner_id == '205859440' && github.ref == 'refs/heads/main' && inputs.operation == 'packages'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -178,11 +212,13 @@ jobs:
           persist-credentials: false
       - name: Verify live GitHub protection and this run's approval
         env:
+          WORKER_SHA: ${{ job.workflow_sha }}
           GH_TOKEN: ${{ github.token }}
           OPERATION: ${{ inputs.operation }}
           SCOUTZERO_WRITES_ENABLED: ${{ vars.SCOUTZERO_WRITES_ENABLED }}
         run: |
           unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          [[ "$WORKER_SHA" == "$GITHUB_SHA" ]]
           node ops/scoutzero-google/protection.mjs "$OPERATION"
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

@@ -155,6 +155,10 @@ export async function readStatus(call, readManifest) {
   return {rules,indexes};
 }
 
+export async function printStatus(call, readManifest, print=console.log) {
+  print(JSON.stringify(await readStatus(call, readManifest)));
+}
+
 export async function createIndexes(call, selection, {
   sleep=ms=>new Promise(r=>setTimeout(r,ms)), maxPolls=20, readManifest,
 }={}) {
@@ -191,8 +195,7 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
     if((status ? process.env.SCOUTZERO_READS_ENABLED : process.env.SCOUTZERO_WRITES_ENABLED)!=='yes' || process.env.GITHUB_ACTIONS!=='true' || process.env.GITHUB_REPOSITORY_ID!=='997820257' || process.env.GITHUB_REF!=='refs/heads/main')
       throw Error('Production operation must run inside the approved ScoutZero main workflow.');
     if(status) {
-      const result=await readStatus(client(process.env.GOOGLE_ACCESS_TOKEN));
-      console.log(JSON.stringify({status:result.status}));
+      await printStatus(client(process.env.GOOGLE_ACCESS_TOKEN));
     } else if(args.join(' ')==='verify rules') {
       pinnedCandidate();
       console.log('Exact reviewed Rules reproduce.');
