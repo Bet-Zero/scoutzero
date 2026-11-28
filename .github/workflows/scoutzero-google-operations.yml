@@ -18,7 +18,7 @@ concurrency:
 jobs:
   execute:
     if: github.repository_id == '997820257' && github.repository_owner_id == '205859440' && github.ref == 'refs/heads/main'
-    uses: Bet-Zero/scoutzero/.github/workflows/scoutzero-google-operations-worker.yml@fdc80ce883bf83937ca8589f0cfb938cbf6666a2
+    uses: Bet-Zero/scoutzero/.github/workflows/scoutzero-google-operations-worker.yml@66ac541f4d14e4d1b7aa92a60e1821785b354630
     permissions:
       contents: read
       actions: read
