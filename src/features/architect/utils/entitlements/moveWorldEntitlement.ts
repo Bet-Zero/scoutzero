@@ -13,6 +13,7 @@
  *  - League claim uniqueness gate is enforced on post-move state before commit.
  */
 
+import { assertSavedWorldWrite } from '@/features/architect/workspace/workspaceRegistry';
 import {
   doc,
   getDoc,
@@ -110,6 +111,7 @@ export async function moveWorldEntitlement(
   params: MoveWorldEntitlementParams
 ): Promise<MoveWorldEntitlementResult> {
   const { worldId, fromId, toId, document, userId } = params;
+  assertSavedWorldWrite(worldId, 'Moving draft picks');
 
   if (!isEntitlementAuthoringEnabled()) {
     return {

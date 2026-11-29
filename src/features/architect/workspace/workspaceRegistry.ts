@@ -90,6 +90,23 @@ export async function sandboxCollection(
   return { docs, empty: docs.length === 0, size: docs.length };
 }
 
+/**
+ * Fence for writers that only saved Worlds support. A Sandbox scope is
+ * refused before anything is read or written, so an unmigrated action can
+ * never write legacy state into a Sandbox or a Sandbox-shaped Firestore path.
+ */
+export function assertSavedWorldWrite(
+  worldId: string | null | undefined,
+  action: string
+): void {
+  if (isSandboxScopeId(worldId)) {
+    throw new WorkspaceStoreError(
+      'invalid-path',
+      `${action} isn't available in Sandbox yet. Nothing was changed.`
+    );
+  }
+}
+
 const WORLDS_COLLECTION = 'architect_worlds';
 
 /** The Sandbox store and relative path for a Firestore path, or null. */

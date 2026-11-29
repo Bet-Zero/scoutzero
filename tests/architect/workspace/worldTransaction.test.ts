@@ -20,6 +20,7 @@ import {
   updateWorldDoc,
 } from '@/features/architect/workspace/worldTransaction';
 import { WorkspaceStoreError } from '@/features/architect/workspace/workspaceStore';
+import { updateWorldAsOfDate } from '@/features/architect/utils/worldManager.core';
 
 const NOW = '2026-11-29T12:00:00.000Z';
 
@@ -141,6 +142,12 @@ describe('runWorldTransaction for a Sandbox', () => {
     await updateWorldDoc(ref(), { stats: { totalTrades: 1 } });
     const snapshot = await readWorldDoc(ref());
     expect(snapshot.data()).toMatchObject({ stats: { totalTrades: 1 } });
+  });
+
+  it('moves the Sandbox date through the saved-World date writer', async () => {
+    const { store } = await sandbox();
+    await updateWorldAsOfDate(store.scopeId, '2026-06-20');
+    expect(await store.get('')).toMatchObject({ asOfDate: '2026-06-20' });
   });
 
   it('refuses a Sandbox scope that is no longer active', async () => {

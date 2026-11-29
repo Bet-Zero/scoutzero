@@ -16,6 +16,7 @@
  *  - All writes require explicit confirmation
  */
 
+import { assertSavedWorldWrite } from '@/features/architect/workspace/workspaceRegistry';
 import {
   doc,
   setDoc,
@@ -69,6 +70,7 @@ export async function writeWorldEntitlement(
   params: WriteEntitlementParams
 ): Promise<WriteEntitlementResult> {
   const { worldId, entitlementId, document, userId } = params;
+  assertSavedWorldWrite(worldId, 'Editing draft picks');
 
   // Guard: Feature flag check
   if (!isEntitlementAuthoringEnabled()) {
@@ -136,6 +138,7 @@ export async function writeWorldEntitlementAndAttachToTeamAtomic(
   params: WriteEntitlementAndAttachParams
 ): Promise<WriteEntitlementResult> {
   const { worldId, entitlementId, document, userId } = params;
+  assertSavedWorldWrite(worldId, 'Editing draft picks');
   const teamCode =
     (params.teamCode as string) || (document.holderTeam as string) || '';
 
@@ -250,6 +253,7 @@ export async function deleteWorldEntitlement(
   worldId: string,
   entitlementId: string
 ): Promise<WriteEntitlementResult> {
+  assertSavedWorldWrite(worldId, 'Editing draft picks');
   if (!isEntitlementAuthoringEnabled()) {
     return {
       success: false,
@@ -299,6 +303,7 @@ export async function attachEntitlementToTeam(
   params: AttachEntitlementParams
 ): Promise<WriteEntitlementResult> {
   const { worldId, teamCode, entitlementId, userId } = params;
+  assertSavedWorldWrite(worldId, 'Editing draft picks');
 
   if (!isEntitlementAuthoringEnabled()) {
     return {
@@ -358,6 +363,7 @@ export async function detachEntitlementFromTeam(
   params: AttachEntitlementParams
 ): Promise<WriteEntitlementResult> {
   const { worldId, teamCode, entitlementId, userId } = params;
+  assertSavedWorldWrite(worldId, 'Editing draft picks');
 
   if (!isEntitlementAuthoringEnabled()) {
     return {

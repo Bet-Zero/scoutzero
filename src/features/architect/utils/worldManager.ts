@@ -13,6 +13,8 @@
  * @module worldManager
  */
 
+import { assertSavedWorldWrite } from '@/features/architect/workspace/workspaceRegistry';
+import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
 import {
   updateDoc,
   serverTimestamp,
@@ -130,6 +132,12 @@ export async function saveDraftPositions(
   if (!worldId) {
     return { success: false, errors: ['worldId is required'] };
   }
+  if (isSandboxScopeId(worldId)) {
+    return {
+      success: false,
+      errors: ["Draft positions aren't available in Sandbox yet."],
+    };
+  }
 
   if (!draftYear || typeof draftYear !== 'number') {
     return { success: false, errors: ['draftYear must be a number'] };
@@ -172,6 +180,12 @@ export async function clearDraftPositions(
   if (!worldId) {
     return { success: false, errors: ['worldId is required'] };
   }
+  if (isSandboxScopeId(worldId)) {
+    return {
+      success: false,
+      errors: ["Draft positions aren't available in Sandbox yet."],
+    };
+  }
 
   if (!draftYear || typeof draftYear !== 'number') {
     return { success: false, errors: ['draftYear must be a number'] };
@@ -206,6 +220,7 @@ export async function fixWorldOwnership(
   if (!worldId || !newUserId) {
     throw new Error('worldId and newUserId are required');
   }
+  assertSavedWorldWrite(worldId, 'Changing ownership');
 
   console.log(`🔧 Fixing world ${worldId} ownership to ${newUserId}...`);
 

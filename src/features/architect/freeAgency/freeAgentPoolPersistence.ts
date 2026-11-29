@@ -3,6 +3,7 @@
  * PURPOSE: Persist managed Free Agency pools under active world/team/season scope.
  * OWNERSHIP: Feature: architect/freeAgency
  */
+import { assertSavedWorldWrite } from '@/features/architect/workspace/workspaceRegistry';
 import { deleteDoc, getDoc, setDoc } from 'firebase/firestore';
 import { worldTeamFreeAgentPoolRef } from '@/features/architect/utils/architectFirestorePaths';
 
@@ -90,6 +91,7 @@ export const saveWorldTeamFreeAgentPool = async (
   input: SaveManagedFreeAgentPoolInput
 ) => {
   const snapshot = buildManagedFreeAgentPoolSnapshot(input);
+  assertSavedWorldWrite(snapshot.worldId, 'Saving a free-agent pool');
   await setDoc(
     worldTeamFreeAgentPoolRef(
       snapshot.worldId,
@@ -114,6 +116,7 @@ export const loadWorldTeamFreeAgentPool = async (
 export const resetWorldTeamFreeAgentPool = async (
   scope: ManagedFreeAgentPoolScope
 ) => {
+  assertSavedWorldWrite(scope.worldId, 'Resetting a free-agent pool');
   await deleteDoc(
     worldTeamFreeAgentPoolRef(scope.worldId, scope.teamCode, scope.seasonKey)
   );

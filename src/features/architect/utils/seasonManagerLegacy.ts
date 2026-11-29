@@ -6,6 +6,7 @@
  * OWNERSHIP: Feature: architect/offseason
  */
 
+import { assertSavedWorldWrite } from '@/features/architect/workspace/workspaceRegistry';
 import { db } from '@/firebaseConfig';
 import {
   writeBatch,
@@ -91,6 +92,7 @@ export async function processSeasonTransitionLegacy(
   if (!worldId || !fromSeason || !toSeason) {
     throw new Error('worldId, fromSeason, and toSeason are required');
   }
+  assertSavedWorldWrite(worldId, 'Advancing the season');
 
   const teams = await getLeague(worldId);
   const batch = writeBatch(db);

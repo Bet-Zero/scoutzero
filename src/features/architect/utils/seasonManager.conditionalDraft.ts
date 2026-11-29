@@ -2,6 +2,7 @@ import {
   nativeLifecycle,
   requireNativeSelectionTradeAdmission,
 } from './draftReview/nativeTrading';
+import { assertSavedWorldWrite } from '@/features/architect/workspace/workspaceRegistry';
 import { prepareSwapDraft } from './draftReview/swapDraft';
 import { preparePenaltyDraft } from './draftReview/penaltyDraft';
 import { placementLine } from './draftReview/penaltyPlacement';
@@ -44,6 +45,7 @@ export async function advanceConditionalDraftInWorld(
     expectedDraftStateDigest?: string;
   }
 ) {
+  assertSavedWorldWrite(worldId, 'Running the draft');
   if (
     !isSyntheticDraftReviewEnvironment() ||
     !/^[A-Za-z0-9_-]{1,100}$/.test(request.operationId)
