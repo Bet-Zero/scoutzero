@@ -33,7 +33,8 @@ const sha = data => createHash('sha256').update(data).digest('hex');
 const rulesOrigin = 'https://firebaserules.googleapis.com/v1/';
 const fsOrigin = 'https://firestore.googleapis.com/v1/';
 const releaseName = 'projects/' + release.project + '/releases/cloud.firestore';
-const indexParent = 'projects/' + release.project + '/databases/(default)/collectionGroups/events';
+const collectionGroups = 'projects/' + release.project + '/databases/(default)/collectionGroups/';
+const indexParent = collectionGroups + 'events';
 const operationPrefix = 'projects/' + release.project + '/databases/(default)/operations/';
 const isRuleset = name => typeof name === 'string' && new RegExp('^projects/' + release.project + '/rulesets/[a-zA-Z0-9_-]+$').test(name);
 
@@ -114,13 +115,26 @@ function equivalent(actual, target) {
   if (fields.some(f=>f.vectorConfig !== undefined || (f.order !== undefined && f.arrayConfig !== undefined))) return false;
   return JSON.stringify(expectedFields({fields})) === JSON.stringify(expectedFields(target));
 }
-async function findIndexes(call, target) {
+async function findIndexes(call, target, listParent = indexParent) {
   const matches = [];
   let next = '';
   for (let page=0; page<25;page++) {
-    const result = await call(fsOrigin, indexParent + '/indexes?pageSize=100' + (next ? '&pageToken=' + encodeURIComponent(next) : ''));
+    const parameters = [];
+    if (listParent === indexParent) parameters.push('pageSize=100');
+    if (next) parameters.push('pageToken=' + encodeURIComponent(next));
+    const query = parameters.length ? '?' + parameters.join('&') : '';
+    const result = await call(fsOrigin, listParent + '/indexes' + query);
     if (!result || result.indexes !== undefined && !Array.isArray(result.indexes)) throw Error('Invalid index inventory.');
     for (const existing of result.indexes ?? []) {
+      if (listParent !== indexParent) {
+        const name = existing?.name;
+        if (typeof name !== 'string' || !name.startsWith(collectionGroups))
+          throw Error('Unexpected index name.');
+        const parts = name.slice(collectionGroups.length).split('/');
+        if (parts.length !== 3 || !parts[0] || parts[1] !== 'indexes' || !parts[2])
+          throw Error('Unexpected index name.');
+        if (parts[0] !== target.collectionGroup) continue;
+      }
       if (equivalent(existing, target)) {
         if (typeof existing.name !== 'string' || !existing.name.startsWith(indexParent + '/indexes/')) throw Error('Unexpected index name.');
         matches.push(existing);
@@ -166,7 +180,7 @@ export async function readStatus(call, readManifest) {
     const definitions = pinnedIndexes(readManifest);
     for (const target of definitions) {
       phase = target.fields[0].fieldPath === 'teamCodes' ? 'index-team' : 'index-affected';
-      const matches = await findIndexes(read, target);
+      const matches = await findIndexes(read, target, collectionGroups + '-');
       const state = matches[0]?.state;
       indexes[target.fields[0].fieldPath] = matches.length===0 ? 'missing' :
         matches.length>1 ? 'ambiguous' : state==='READY' ? 'ready' : state==='CREATING' ? 'creating' : 'not-ready';
