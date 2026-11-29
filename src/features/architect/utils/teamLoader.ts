@@ -14,6 +14,11 @@
  */
 
 import { readDraftSourceForWorld } from '@/features/architect/utils/entitlements/draftSourceBaseline';
+import {
+  sandboxCollection,
+  sandboxDocument,
+  sandboxStoreForScope,
+} from '@/features/architect/workspace/workspaceRegistry';
 import { getDoc, getDocs } from 'firebase/firestore';
 import { getWorldMetadata } from '@/features/architect/utils/worldManager';
 import { resolveWorldLineageIdsFromMetadata } from '@/features/architect/utils/worldManager.readUtils';
@@ -121,7 +126,10 @@ async function getTeamFromTrustedLineage(
   // Try world snapshot first
   // Path: architect_worlds/{worldId}/teams/{teamCode}
   const worldSnapshotRef = worldTeamRef(worldId, teamCode);
-  const worldSnapshotSnap = await getDoc(worldSnapshotRef);
+  const sandbox = sandboxStoreForScope(worldId);
+  const worldSnapshotSnap = sandbox
+    ? await sandboxDocument(sandbox, `teams/${teamCode}`)
+    : await getDoc(worldSnapshotRef);
 
   if (worldSnapshotSnap.exists()) {
     const snapshotData = readTeamDoc(
@@ -280,7 +288,10 @@ export async function getLeague(worldId: string | null): Promise<TeamLike[]> {
   // World mode: Batch read all world snapshots first
   // Path: architect_worlds/{worldId}/teams
   const snapshotCollectionRef = worldTeamsCol(worldId);
-  const snapshotQuery = await getDocs(snapshotCollectionRef);
+  const sandbox = sandboxStoreForScope(worldId);
+  const snapshotQuery = sandbox
+    ? await sandboxCollection(sandbox, 'teams')
+    : await getDocs(snapshotCollectionRef);
 
   const snapshotMap = new Map<string, TeamLike>();
   snapshotQuery.docs.forEach((docSnap) => {
@@ -350,7 +361,10 @@ export async function getPlayer(
   // Try world-specific player override
   // Path: architect_worlds/{worldId}/teams/{teamCode}/players/{playerId}
   const playerOverrideRef = worldPlayerRef(worldId, teamCode, playerId);
-  const playerOverrideSnap = await getDoc(playerOverrideRef);
+  const sandbox = sandboxStoreForScope(worldId);
+  const playerOverrideSnap = sandbox
+    ? await sandboxDocument(sandbox, `teams/${teamCode}/players/${playerId}`)
+    : await getDoc(playerOverrideRef);
 
   if (playerOverrideSnap.exists()) {
     const override = readPlayerDoc(

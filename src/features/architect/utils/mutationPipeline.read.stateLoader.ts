@@ -8,12 +8,12 @@
  * Wave 48 Step 1: Lineage helpers extracted to submodule.
  */
 
+import { readWorldDoc } from '@/features/architect/workspace/workspaceRegistry';
 import {
   getTeam,
   getPlayer,
   getLeague,
 } from '@/features/architect/utils/teamLoader';
-import { getDoc } from 'firebase/firestore';
 import {
   worldPlayerRef,
   worldOfferSheetAuthorizationRef,
@@ -640,8 +640,8 @@ async function loadGovernedPlayerOperationSnapshotReceipts({
   const lineageWorldIds = await resolveWorldLineage(worldId);
   const ancestorWorldIds = lineageWorldIds.slice(1);
   const [teamDocument, playerDocument] = await Promise.all([
-    getDoc(worldTeamRef(worldId, teamCode)),
-    getDoc(worldPlayerRef(worldId, teamCode, playerId)),
+    readWorldDoc(worldTeamRef(worldId, teamCode)),
+    readWorldDoc(worldPlayerRef(worldId, teamCode, playerId)),
   ]);
   const teamExists = teamDocument.exists();
   const playerExists = playerDocument.exists();
@@ -772,7 +772,7 @@ export async function loadStateForMutation(
       }
       const localTeamSnapshots = signAndTradeSends.length
         ? await Promise.all(
-            teamCodes.map((code) => getDoc(worldTeamRef(worldId, code)))
+            teamCodes.map((code) => readWorldDoc(worldTeamRef(worldId, code)))
           )
         : null;
       if (localTeamSnapshots?.some((snapshot) => !snapshot.exists())) {
@@ -782,7 +782,7 @@ export async function loadStateForMutation(
       }
       const cashLocalTeamSnapshots = hasCashConsideration
         ? await Promise.all(
-            teamCodes.map((code) => getDoc(worldTeamRef(worldId, code)))
+            teamCodes.map((code) => readWorldDoc(worldTeamRef(worldId, code)))
           )
         : null;
       if (cashLocalTeamSnapshots?.some((snapshot) => !snapshot.exists())) {
@@ -837,7 +837,9 @@ export async function loadStateForMutation(
         else
           await Promise.all(
             normalizedTeams.map(async ({ teamCode, team }) => {
-              const raw = await getDoc(worldTeamRef(worldId, String(teamCode)));
+              const raw = await readWorldDoc(
+                worldTeamRef(worldId, String(teamCode))
+              );
               if (raw.exists() && team)
                 retainDraftPersistenceSource(team, raw.data());
             })
@@ -876,7 +878,7 @@ export async function loadStateForMutation(
             'Governed sign-and-trade requires one exact player and a distinct routed destination Team.'
           );
         }
-        const metadataSnapshot = await getDoc(worldMetadataRef(worldId));
+        const metadataSnapshot = await readWorldDoc(worldMetadataRef(worldId));
         if (!metadataSnapshot.exists()) {
           throw new Error(
             'Governed sign-and-trade requires saved-world metadata.'
@@ -894,7 +896,7 @@ export async function loadStateForMutation(
           Number(seasonMatch[1]) % 100
         ).padStart(2, '0')}`;
         const transitionId = `seasonAdvance__${priorSeason}__${currentSeason}`;
-        const transitionSnapshot = await getDoc(
+        const transitionSnapshot = await readWorldDoc(
           worldSeasonTransitionRef(worldId, transitionId)
         );
         if (!transitionSnapshot.exists()) {
@@ -907,7 +909,7 @@ export async function loadStateForMutation(
         );
         const historySnapshots = await Promise.all(
           transition.teamRecords.map((entry) =>
-            getDoc(worldSeasonHistoryRef(worldId, entry.historyId))
+            readWorldDoc(worldSeasonHistoryRef(worldId, entry.historyId))
           )
         );
         if (
@@ -931,8 +933,8 @@ export async function loadStateForMutation(
           destinationPlayerSnapshot,
           immutableBasePlayer,
         ] = await Promise.all([
-          getDoc(worldPlayerRef(worldId, sourceTeamId, playerId)),
-          getDoc(worldPlayerRef(worldId, destinationTeamId, playerId)),
+          readWorldDoc(worldPlayerRef(worldId, sourceTeamId, playerId)),
+          readWorldDoc(worldPlayerRef(worldId, destinationTeamId, playerId)),
           getPlayer(null, sourceTeamId, playerId),
         ]);
         governedSignAndTradeEvidence = Object.freeze({
@@ -1283,8 +1285,8 @@ export async function loadStateForMutation(
       // the raw receipt later checked inside the persistence transaction.
       const [homeTeamDocumentBefore, offeringTeamDocumentBefore] =
         await Promise.all([
-          getDoc(worldTeamRef(worldId, homeTeamCode)),
-          getDoc(worldTeamRef(worldId, offeringTeamCode)),
+          readWorldDoc(worldTeamRef(worldId, homeTeamCode)),
+          readWorldDoc(worldTeamRef(worldId, offeringTeamCode)),
         ]);
       const homeTeamReceiptBefore = localDocumentSnapshotReceipt(
         homeTeamDocumentBefore
@@ -1317,11 +1319,15 @@ export async function loadStateForMutation(
         immutableBasePlayer,
       ] = resolutionPlayerId
         ? await Promise.all([
-            getDoc(worldPlayerRef(worldId, homeTeamCode, resolutionPlayerId)),
-            getDoc(
+            readWorldDoc(
+              worldPlayerRef(worldId, homeTeamCode, resolutionPlayerId)
+            ),
+            readWorldDoc(
               worldPlayerRef(worldId, offeringTeamCode, resolutionPlayerId)
             ),
-            getDoc(worldOfferSheetAuthorizationRef(worldId, offerSheetId)),
+            readWorldDoc(
+              worldOfferSheetAuthorizationRef(worldId, offerSheetId)
+            ),
             getPlayer(null, homeTeamCode, resolutionPlayerId),
           ])
         : [null, null, null, null];
@@ -1371,13 +1377,15 @@ export async function loadStateForMutation(
         homePlayerDocument,
         offeringPlayerDocument,
       ] = await Promise.all([
-        getDoc(worldTeamRef(worldId, homeTeamCode)),
-        getDoc(worldTeamRef(worldId, offeringTeamCode)),
+        readWorldDoc(worldTeamRef(worldId, homeTeamCode)),
+        readWorldDoc(worldTeamRef(worldId, offeringTeamCode)),
         resolutionPlayerId
-          ? getDoc(worldPlayerRef(worldId, homeTeamCode, resolutionPlayerId))
+          ? readWorldDoc(
+              worldPlayerRef(worldId, homeTeamCode, resolutionPlayerId)
+            )
           : Promise.resolve(null),
         resolutionPlayerId
-          ? getDoc(
+          ? readWorldDoc(
               worldPlayerRef(worldId, offeringTeamCode, resolutionPlayerId)
             )
           : Promise.resolve(null),

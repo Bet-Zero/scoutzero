@@ -1,6 +1,10 @@
 /** Read and validate persisted governed contract baselines for one world. */
 
 import { getDocs } from 'firebase/firestore';
+import {
+  sandboxCollection,
+  sandboxStoreForScope,
+} from '@/features/architect/workspace/workspaceRegistry';
 
 import type { ContractBaselineTeamDocument } from '@/schemas/contractSourceRelease';
 import { worldContractBaselinesCol } from '@/features/architect/utils/architectFirestorePaths';
@@ -30,14 +34,16 @@ export async function listWorldContractBaselines(
   const metadata = await getWorldMetadata(worldId);
   const compatibility = resolveContractBaselineWorldCompatibility(metadata);
   if (!compatibility.compatible) throw new Error(compatibility.message);
-  const snapshot = await getDocs(worldContractBaselinesCol(worldId));
-  const documents = snapshot.docs
-    .map((entry) =>
-      parseContractBaselineTeamDocument(entry.data(), {
-        worldId,
-        release: compatibility.metadata.contractSourceRelease,
-      })
-    );
+  const sandbox = sandboxStoreForScope(worldId);
+  const snapshot = sandbox
+    ? await sandboxCollection(sandbox, 'contractBaselines')
+    : await getDocs(worldContractBaselinesCol(worldId));
+  const documents = snapshot.docs.map((entry) =>
+    parseContractBaselineTeamDocument(entry.data(), {
+      worldId,
+      release: compatibility.metadata.contractSourceRelease,
+    })
+  );
   return validateContractBaselineDocumentSet(
     documents,
     compatibility.metadata.contractBaselineCoverage.total

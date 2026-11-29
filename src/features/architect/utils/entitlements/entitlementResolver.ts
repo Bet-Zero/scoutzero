@@ -13,6 +13,11 @@
 
 import { readDraftSourceForWorld } from '@/features/architect/utils/entitlements/draftSourceBaseline';
 import {
+  sandboxDocument,
+  sandboxStoreForScope,
+} from '@/features/architect/workspace/workspaceRegistry';
+import { WORKSPACE_ROOT } from '@/features/architect/workspace/workspaceStore';
+import {
   collection,
   doc,
   documentId,
@@ -251,8 +256,10 @@ const resolveWorldFallbackChain = async (
     chain.push(currentWorldId);
 
     try {
-      const worldRef = doc(db, ARCHITECT_WORLDS_COLLECTION, currentWorldId);
-      const worldSnap = await getDoc(worldRef);
+      const sandbox = sandboxStoreForScope(currentWorldId);
+      const worldSnap = sandbox
+        ? await sandboxDocument(sandbox, WORKSPACE_ROOT)
+        : await getDoc(doc(db, ARCHITECT_WORLDS_COLLECTION, currentWorldId));
       if (!worldSnap.exists()) break;
 
       const worldData = worldSnap.data() as { parentWorldId?: string };
@@ -281,7 +288,10 @@ const isSelfContainedDraftWorld = async (
   worldId: string | null
 ): Promise<boolean> => {
   if (!worldId) return false;
-  const snapshot = await getDoc(doc(db, ARCHITECT_WORLDS_COLLECTION, worldId));
+  const sandbox = sandboxStoreForScope(worldId);
+  const snapshot = sandbox
+    ? await sandboxDocument(sandbox, WORKSPACE_ROOT)
+    : await getDoc(doc(db, ARCHITECT_WORLDS_COLLECTION, worldId));
   return snapshot.exists() && snapshot.data()?.draftBaseline != null;
 };
 
@@ -296,6 +306,20 @@ const fetchEntitlementsByIds = async (
   entitlementIds: string[]
 ): Promise<EntitlementRecord[]> => {
   if (!entitlementIds.length) return [];
+
+  const sandbox =
+    pathSegments[0] === ARCHITECT_WORLDS_COLLECTION
+      ? sandboxStoreForScope(pathSegments[1])
+      : null;
+  if (sandbox) {
+    const collectionPath = pathSegments.slice(2).join('/');
+    const found: EntitlementRecord[] = [];
+    for (const id of entitlementIds) {
+      const data = await sandbox.get(`${collectionPath}/${id}`);
+      if (data) found.push({ id, ...(data as EntitlementRecord) });
+    }
+    return found;
+  }
 
   const results: EntitlementRecord[] = [];
   const chunks = chunkIds(entitlementIds);
@@ -326,14 +350,18 @@ const resolveTeamEntitlementIds = async (
   if (worldId) {
     const worldChain = await resolveWorldFallbackChain(db, worldId);
     for (const scopedWorldId of worldChain) {
-      const worldTeamRef = doc(
-        db,
-        ARCHITECT_WORLDS_COLLECTION,
-        scopedWorldId,
-        'teams',
-        teamCode
-      );
-      const worldTeamSnap = await getDoc(worldTeamRef);
+      const sandbox = sandboxStoreForScope(scopedWorldId);
+      const worldTeamSnap = sandbox
+        ? await sandboxDocument(sandbox, `teams/${teamCode}`)
+        : await getDoc(
+            doc(
+              db,
+              ARCHITECT_WORLDS_COLLECTION,
+              scopedWorldId,
+              'teams',
+              teamCode
+            )
+          );
       if (!worldTeamSnap.exists()) continue;
 
       const worldData = worldTeamSnap.data() as { entitlementIds?: unknown };
@@ -398,14 +426,21 @@ export const resolveEntitlementWithDb = async (
 
   // Merge from oldest parent → ... → current world.
   for (const scopedWorldId of [...worldChain].reverse()) {
-    const overrideRef = doc(
-      db,
-      ARCHITECT_WORLDS_COLLECTION,
-      scopedWorldId,
-      ARCHITECT_WORLD_ENTITLEMENTS_SUBCOLLECTION,
-      entitlementId
-    );
-    const overrideSnap = await getDoc(overrideRef);
+    const sandbox = sandboxStoreForScope(scopedWorldId);
+    const overrideSnap = sandbox
+      ? await sandboxDocument(
+          sandbox,
+          `${ARCHITECT_WORLD_ENTITLEMENTS_SUBCOLLECTION}/${entitlementId}`
+        )
+      : await getDoc(
+          doc(
+            db,
+            ARCHITECT_WORLDS_COLLECTION,
+            scopedWorldId,
+            ARCHITECT_WORLD_ENTITLEMENTS_SUBCOLLECTION,
+            entitlementId
+          )
+        );
     if (!overrideSnap.exists()) continue;
 
     const overrideData: EntitlementRecord = {

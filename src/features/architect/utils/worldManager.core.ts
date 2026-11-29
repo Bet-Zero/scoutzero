@@ -3,6 +3,11 @@
  * worldManager.ts (lines 386–861).
  */
 
+import {
+  sandboxDocument,
+  sandboxStoreForScope,
+} from '@/features/architect/workspace/workspaceRegistry';
+import { WORKSPACE_ROOT } from '@/features/architect/workspace/workspaceStore';
 import { readDraftSourceForWorld } from '@/features/architect/utils/entitlements/draftSourceBaseline';
 import { db, functions } from '@/firebaseConfig';
 import {
@@ -788,8 +793,10 @@ export async function getWorldMetadata(
     throw new Error('worldId is required');
   }
 
-  const metadataRef = worldMetadataRef(worldId);
-  const docSnap = await getDoc(metadataRef);
+  const sandbox = sandboxStoreForScope(worldId);
+  const docSnap = sandbox
+    ? await sandboxDocument(sandbox, WORKSPACE_ROOT)
+    : await getDoc(worldMetadataRef(worldId));
 
   if (!docSnap.exists()) {
     throw new Error(`World ${worldId} not found`);
