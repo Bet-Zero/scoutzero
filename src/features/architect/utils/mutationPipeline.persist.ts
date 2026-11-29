@@ -17,6 +17,7 @@ import {
 import { mutationSnapshotText } from '@/features/architect/utils/mutationPipeline.snapshotDigest';
 import { hasPreservedDraftUpdates } from './tradeContext/draftFinancialPersistence';
 import { buildWorldStatsUpdate } from '@/features/architect/utils/worldManager.stats';
+import { getMutationActionType } from './mutationPipeline.compute';
 import { readWorldMetadataDoc } from '@/features/architect/utils/worldManager.readUtils';
 import {
   runWorldTransaction,
@@ -674,6 +675,8 @@ export type PersistWorldMutationArgs = {
   expectedRightsLedgersByTeam?: Readonly<
     Record<string, ExpectedRightsLedgerReference>
   >;
+  /** The Sandbox checkpoint this move was evaluated against. */
+  sandboxBasis?: Readonly<{ generation: number; revision: number }>;
 };
 
 export async function persistWorldMutation(
@@ -690,9 +693,14 @@ export async function persistWorldMutation(
     payloadAsOfDate, // Phase 20: Only write asOfDate if explicitly provided in payload
     auditContext = {},
     expectedRightsLedgersByTeam = {},
+    sandboxBasis,
   } = args;
+  const isSandbox = isSandboxScopeId(worldId);
+  const sandboxCommitOptions = sandboxBasis
+    ? { expectedSandboxVersion: sandboxBasis }
+    : {};
   const writes: PreparedMutationWrite[] = [];
-  const teamCodesPatched = [];
+  const teamCodesPatched: string[] = [];
   const playerIdsPatched = new Set<string>();
   const entitlementIdsPatched = [];
   let eventId: string | null = null;
@@ -700,8 +708,18 @@ export async function persistWorldMutation(
   const playerUpdates = computeResult.playerUpdates || [];
   const playerDeletes = computeResult.playerDeletes || [];
   const entitlementUpdates = computeResult.entitlementUpdates || [];
+  // Activity counters for a Sandbox ride in the move's own commit.
+  const sandboxStatsUpdate = (metadata: DocumentData | undefined) =>
+    buildWorldStatsUpdate(
+      readWorldMetadataDoc(metadata ?? {}, worldId),
+      getMutationActionType(mutationType),
+      teamCodesPatched
+    );
 
   try {
+    if (isSandbox && !sandboxBasis) {
+      throw new Error('A Sandbox commit requires the checkpoint it evaluated.');
+    }
     const {
       draftReviewAuthority: authority,
       draftReviewCommit: commit,
@@ -1168,11 +1186,12 @@ export async function persistWorldMutation(
         // draft revision by one (draft reviews set it themselves). Firestore
         // requires transaction reads before any write, so read it first; a
         // stale value retries the transaction or is denied by the rules.
+        const committedMetadata = draftReview
+          ? undefined
+          : (await transaction.get(metadataRef)).data();
         const fenceAdvance = draftReview
           ? {}
-          : ordinaryDraftInventoryAdvance(
-              (await transaction.get(metadataRef)).data()
-            );
+          : ordinaryDraftInventoryAdvance(committedMetadata);
         if (draftReview) {
           assertDraftResultUnchanged!();
           requireDraftReviewApply(draftReviewAuthority);
@@ -1836,20 +1855,26 @@ export async function persistWorldMutation(
         }
         assertDraftResultUnchanged?.();
         Object.assign(worldPatch, fenceAdvance);
+        if (isSandbox && !draftReview)
+          Object.assign(worldPatch, sandboxStatsUpdate(committedMetadata));
         applyWritesToTransaction(transaction, writes);
-      });
-    } else if (isSandboxScopeId(worldId)) {
-      // Sandbox commits every write of the move together against the
-      // checkpoint it read, so a concurrent tab cannot interleave.
-      await runWorldTransaction(worldId, async (transaction) => {
-        Object.assign(
-          worldPatch,
-          ordinaryDraftInventoryAdvance(
-            (await transaction.get(metadataRef)).data()
-          )
-        );
-        applyWritesToTransaction(transaction, writes);
-      });
+      }, sandboxCommitOptions);
+    } else if (isSandbox) {
+      // Sandbox commits every write of the move, with its activity counters,
+      // onto the exact checkpoint it was evaluated against.
+      await runWorldTransaction(
+        worldId,
+        async (transaction) => {
+          const committedMetadata = (await transaction.get(metadataRef)).data();
+          Object.assign(
+            worldPatch,
+            ordinaryDraftInventoryAdvance(committedMetadata),
+            sandboxStatsUpdate(committedMetadata)
+          );
+          applyWritesToTransaction(transaction, writes);
+        },
+        sandboxCommitOptions
+      );
     } else {
       // Same fence advance for batched commits. A concurrent commit between
       // this read and the batch makes the rules deny the whole batch.

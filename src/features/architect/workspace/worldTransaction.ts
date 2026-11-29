@@ -16,7 +16,11 @@ import {
   type SetOptions,
 } from 'firebase/firestore';
 import { db } from '@/firebaseConfig';
-import { isSandboxScopeId, type SandboxStore } from './sandboxStore';
+import {
+  isSandboxScopeId,
+  type SandboxCheckpointVersion,
+  type SandboxStore,
+} from './sandboxStore';
 import {
   sandboxRouteForPath,
   sandboxStoreForScope,
@@ -235,11 +239,26 @@ function firestoreWorldTransaction(
  */
 export async function runWorldTransaction<T>(
   worldId: string,
-  run: (transaction: WorldTransaction) => Promise<T>
+  run: (transaction: WorldTransaction) => Promise<T>,
+  options: {
+    /** A Sandbox commit is refused unless the checkpoint is still this one. */
+    expectedSandboxVersion?: SandboxCheckpointVersion;
+  } = {}
 ): Promise<T> {
   const store = sandboxStoreForScope(worldId);
   if (store) {
     return store.runTransaction(async (tx) => {
+      const expected = options.expectedSandboxVersion;
+      if (
+        expected &&
+        (store.version.generation !== expected.generation ||
+          store.version.revision !== expected.revision)
+      ) {
+        throw new WorkspaceStoreError(
+          'conflict',
+          'This Sandbox changed after the move was checked. Nothing was saved; review the move again.'
+        );
+      }
       const { worldTx, flush } = sandboxTransaction(store, tx);
       const result = await run(worldTx);
       await flush();
