@@ -1,0 +1,59 @@
+name: ScoutZero Google operations
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Exact reviewed operation
+        required: true
+        type: choice
+        options: [status, rules, index-team, index-affected, packages]
+  issue_comment:
+    types: [created]
+permissions: {}
+jobs:
+  request:
+    if: >-
+      github.repository_id == '997820257' &&
+      github.repository_owner_id == '205859440' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor_id == '205859440' &&
+      (
+        github.event_name == 'workflow_dispatch' ||
+        startsWith(github.event.comment.body, '/scoutzero-google ')
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    outputs:
+      operation: ${{ steps.validate.outputs.operation }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Validate exact owner request from trusted main
+        id: validate
+        env:
+          SCOUTZERO_GOOGLE_COMMAND_ISSUE: ${{ vars.SCOUTZERO_GOOGLE_COMMAND_ISSUE }}
+        run: node ops/scoutzero-google/request.mjs
+
+  execute:
+    needs: request
+    if: >-
+      needs.request.outputs.operation != '' &&
+      (needs.request.outputs.operation != 'status' || vars.SCOUTZERO_READS_ENABLED == 'yes')
+    # A stable GitHub environment and trusted main workflow identity, not an operation SHA,
+    # is the Google boundary. Main must retain independently reviewed workflow changes.
+    uses: Bet-Zero/scoutzero/.github/workflows/scoutzero-google-operations-worker.yml@main
+    concurrency:
+      group: ${{ needs.request.outputs.operation == 'status' && format('scoutzero-google-read-{0}', github.run_id) || 'scoutzero-google-writes' }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    secrets:
+      SCOUTZERO_LINEAR_ARCHIVE_READ_KEY: ${{ secrets.SCOUTZERO_LINEAR_ARCHIVE_READ_KEY }}
+    with:
+      operation: ${{ needs.request.outputs.operation }}

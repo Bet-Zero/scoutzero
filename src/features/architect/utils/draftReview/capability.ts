@@ -189,10 +189,12 @@ export async function prepareGovernedDraftWorldCapability(args: {
   // A moved player's destination record is usually absent before the trade.
   // Its absence is part of the reviewed state: never overwrite a raced write.
   const documentSnapshots = { ...loaded.documentSnapshots };
-  const { getDoc } = await import('firebase/firestore');
+  const { readWorldDoc } = await import(
+    '@/features/architect/workspace/workspaceRegistry'
+  );
   for (const { playerId, toTeam } of review.playerMovements ?? []) {
     const ref = worldPlayerRef(args.worldId, toTeam, playerId);
-    const snapshot = await getDoc(ref);
+    const snapshot = await readWorldDoc(ref);
     documentSnapshots[ref.path] = snapshot.exists()
       ? mutationSnapshotText(snapshot.data())
       : null;

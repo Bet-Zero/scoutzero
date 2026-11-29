@@ -3,6 +3,16 @@
  * worldManager.ts (lines 386–861).
  */
 
+import {
+  assertSavedWorldWrite,
+  sandboxDocument,
+  sandboxStoreForScope,
+} from '@/features/architect/workspace/workspaceRegistry';
+import { WORKSPACE_ROOT } from '@/features/architect/workspace/workspaceStore';
+import {
+  runWorldTransaction,
+  updateWorldDoc,
+} from '@/features/architect/workspace/worldTransaction';
 import { readDraftSourceForWorld } from '@/features/architect/utils/entitlements/draftSourceBaseline';
 import { auth, db, functions } from '@/firebaseConfig';
 import {
@@ -16,7 +26,6 @@ import {
   serverTimestamp,
   writeBatch,
   arrayUnion,
-  runTransaction,
   type DocumentReference,
   type WriteBatch,
 } from 'firebase/firestore';
@@ -895,8 +904,10 @@ export async function getWorldMetadata(
     throw new Error('worldId is required');
   }
 
-  const metadataRef = worldMetadataRef(worldId);
-  const docSnap = await getDoc(metadataRef);
+  const sandbox = sandboxStoreForScope(worldId);
+  const docSnap = sandbox
+    ? await sandboxDocument(sandbox, WORKSPACE_ROOT)
+    : await getDoc(worldMetadataRef(worldId));
 
   if (!docSnap.exists()) {
     throw new Error(`World ${worldId} not found`);
@@ -985,6 +996,7 @@ export async function updateWorldMetadata(
   if ('asOfDate' in updates) {
     throw new Error('Use updateWorldAsOfDate(...) for world date writes');
   }
+  assertSavedWorldWrite(worldId, 'Renaming or archiving');
 
   const allowedFields = [
     'worldName',
@@ -1028,7 +1040,7 @@ export async function updateWorldAsOfDate(
   const normalizedAsOfDate = normalizeWorldAsOfDate(asOfDate);
   const metadataRef = worldMetadataRef(worldId);
 
-  await runTransaction(db, async (transaction) => {
+  await runWorldTransaction(worldId, async (transaction) => {
     const snapshot = await transaction.get(metadataRef);
     if (!snapshot.exists()) throw new Error('This saved world is unavailable.');
     const world = snapshot.data();
@@ -1171,6 +1183,7 @@ export async function branchWorld(
   if (!parentWorldId) {
     throw new Error('parentWorldId is required');
   }
+  assertSavedWorldWrite(parentWorldId, 'Copying into a saved World');
   if (!name || name.trim() === '') {
     throw new Error('Branch name is required');
   }
@@ -1273,5 +1286,5 @@ export async function updateWorldStats(
     lastModifiedAt: serverTimestamp(),
     ...buildWorldStatsUpdate(metadata, actionType, teamCodes),
   };
-  await updateDoc(metadataRef, updates);
+  await updateWorldDoc(metadataRef, updates);
 }

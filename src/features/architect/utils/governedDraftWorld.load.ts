@@ -1,10 +1,14 @@
+import {
+  readWorldCollection,
+  readWorldDoc,
+} from '@/features/architect/workspace/workspaceRegistry';
 import { governedDraftAsset } from './draftReview/connectedRights';
 /** Load immutable source and the exact mutable world read set. No writes. */
 import {
   isGovernedDraftFixtureEnvironment,
   isSimulationDraftLiveEnabled,
 } from '@/firebaseConfig';
-import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
+import { collection, doc } from 'firebase/firestore';
 import {
   ARCHITECT_WORLD_DRAFT_BASELINES_SUBCOLLECTION,
   ARCHITECT_WORLD_TEAMS_SUBCOLLECTION,
@@ -120,7 +124,7 @@ export async function loadGovernedDraftWorld(
   participatingTeamCodes: readonly string[] = []
 ) {
   const ref = worldMetadataRef(worldId);
-  const metadataSnapshot = await getDoc(ref);
+  const metadataSnapshot = await readWorldDoc(ref);
   const metadata = metadataSnapshot.data();
   if (!metadata?.draftBaseline) return null;
   if (!governedDraftWorldAvailable(metadata.draftBaseline?.classification))
@@ -130,7 +134,7 @@ export async function loadGovernedDraftWorld(
     ARCHITECT_WORLD_DRAFT_BASELINES_SUBCOLLECTION,
     'root'
   );
-  const source = await getDoc(sourceRef);
+  const source = await readWorldDoc(sourceRef);
   if (!source.exists() || source.data().worldId !== worldId)
     throw new Error(
       'The immutable draft baseline is missing or belongs to another world.'
@@ -184,7 +188,7 @@ export async function loadGovernedDraftWorld(
       ARCHITECT_WORLD_EVENTS_SUBCOLLECTION,
       `draft_world_${transfer.operationId}`
     );
-    const event = await getDoc(eventRef);
+    const event = await readWorldDoc(eventRef);
     const receipt = DraftReviewMutationReceiptZ.safeParse(
       event.data()?.metadata?.draftReviewReceipt
     );
@@ -223,8 +227,10 @@ export async function loadGovernedDraftWorld(
     documentSnapshots[eventRef.path] = mutationSnapshotText(event.data());
   }
   const [teamDocs, rightDocs] = await Promise.all([
-    getDocs(collection(ref, ARCHITECT_WORLD_TEAMS_SUBCOLLECTION)),
-    getDocs(collection(ref, ARCHITECT_WORLD_ENTITLEMENTS_SUBCOLLECTION)),
+    readWorldCollection(collection(ref, ARCHITECT_WORLD_TEAMS_SUBCOLLECTION)),
+    readWorldCollection(
+      collection(ref, ARCHITECT_WORLD_ENTITLEMENTS_SUBCOLLECTION)
+    ),
   ]);
   const teams: Record<string, Record<string, unknown>> = {};
   const entitlements: Record<string, Record<string, unknown>> = {};
@@ -263,7 +269,7 @@ export async function loadGovernedDraftWorld(
         if (typeof playerId !== 'string')
           throw new Error('Governed roster identity is invalid.');
         const playerRef = worldPlayerRef(worldId, snapshot.id, playerId);
-        const player = await getDoc(playerRef);
+        const player = await readWorldDoc(playerRef);
         // An ordinary trade writes the moved player's override beside the
         // team mirror. It is admitted only when it shadows nothing: it names
         // this team and every one of its fields (contract, future contract,

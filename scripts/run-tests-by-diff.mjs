@@ -526,7 +526,9 @@ export async function selectTestPlan(files, options = {}) {
         '--no-fund',
       ],
     });
-    if (functionsBuild)
+    // Some Functions tests exercise the built server (lib/), so build whenever
+    // Functions tests run, not only when a Functions file changed.
+    if (functionsBuild || selected.functions?.length)
       commands.push({
         executable: 'npm',
         args: ['--prefix', 'functions', 'run', 'build'],

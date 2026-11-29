@@ -1,0 +1,277 @@
+name: ScoutZero protected Google operations worker
+on:
+  workflow_call:
+    inputs:
+      operation:
+        required: true
+        type: string
+    secrets:
+      SCOUTZERO_LINEAR_ARCHIVE_READ_KEY:
+        required: false
+permissions: {}
+jobs:
+  announce:
+    if: github.repository_id == '997820257' && github.repository_owner_id == '205859440' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Announce exact operation before any approval
+        env:
+          OPERATION: ${{ inputs.operation }}
+          WORKER_SHA: ${{ job.workflow_sha }}
+          CANDIDATE_SHA: 655def839a5f96b7effb69cb9449ee12cdc16e91
+        run: |
+          [[ "$WORKER_SHA" =~ ^[0-9a-f]{40}$ && "$WORKER_SHA" == "$GITHUB_SHA" ]]
+          case "$OPERATION" in
+            status|rules|index-team|index-affected|packages) ;;
+            *) exit 1 ;;
+          esac
+          {
+            printf '%s\n' '### ScoutZero Google operation'
+            printf 'Operation: `%s`\n\n' "$OPERATION"
+            printf 'Worker commit: `%s`\n\n' "$WORKER_SHA"
+            printf 'Exact reviewed source commit: `%s`\n' "$CANDIDATE_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  status:
+    needs: announce
+    if: github.repository_id == '997820257' && github.repository_owner_id == '205859440' && github.ref == 'refs/heads/main' && inputs.operation == 'status'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    environment: scoutzero-google-read
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - name: Verify the dedicated read environment
+        env:
+          WORKER_SHA: ${{ job.workflow_sha }}
+          GH_TOKEN: ${{ github.token }}
+          SCOUTZERO_READS_ENABLED: ${{ vars.SCOUTZERO_READS_ENABLED }}
+        run: |
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          [[ "$WORKER_SHA" == "$GITHUB_SHA" ]]
+          node ops/scoutzero-google/protection.mjs status
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 655def839a5f96b7effb69cb9449ee12cdc16e91
+          persist-credentials: false
+          path: approved-installer
+      - name: Obtain status-only Google access
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: ${{ vars.SCOUTZERO_GOOGLE_WIF_PROVIDER }}
+          service_account: ${{ vars.SCOUTZERO_GOOGLE_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 300s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Check Rules and History index status
+        env:
+          SCOUTZERO_READS_ENABLED: ${{ vars.SCOUTZERO_READS_ENABLED }}
+          GOOGLE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: node ops/scoutzero-google/operations.mjs status
+
+  rules:
+    needs: announce
+    if: github.repository_id == '997820257' && github.repository_owner_id == '205859440' && github.ref == 'refs/heads/main' && inputs.operation == 'rules'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: scoutzero-google-rules
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - name: Verify live GitHub protection and this run's approval
+        env:
+          WORKER_SHA: ${{ job.workflow_sha }}
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation }}
+          SCOUTZERO_WRITES_ENABLED: ${{ vars.SCOUTZERO_WRITES_ENABLED }}
+        run: |
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          [[ "$WORKER_SHA" == "$GITHUB_SHA" ]]
+          node ops/scoutzero-google/protection.mjs "$OPERATION"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 655def839a5f96b7effb69cb9449ee12cdc16e91
+          persist-credentials: false
+          path: approved-installer
+      - name: Reproduce the exact candidate
+        env:
+          SCOUTZERO_WRITES_ENABLED: ${{ vars.SCOUTZERO_WRITES_ENABLED }}
+          SCOUTZERO_APPROVED_LIVE_RULESET: ${{ vars.SCOUTZERO_APPROVED_LIVE_RULESET }}
+        run: |
+          test "$SCOUTZERO_WRITES_ENABLED" = yes
+          [[ "$SCOUTZERO_APPROVED_LIVE_RULESET" =~ ^projects/scoutzero-bf1ae/rulesets/[A-Za-z0-9_-]+$ ]]
+          node ops/scoutzero-google/operations.mjs verify rules
+      - name: Obtain approved Rules access
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: ${{ vars.SCOUTZERO_GOOGLE_WIF_PROVIDER }}
+          service_account: ${{ vars.SCOUTZERO_GOOGLE_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 300s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Deploy the exact Rules candidate and verify
+        env:
+          SCOUTZERO_WRITES_ENABLED: ${{ vars.SCOUTZERO_WRITES_ENABLED }}
+          SCOUTZERO_APPROVED_LIVE_RULESET: ${{ vars.SCOUTZERO_APPROVED_LIVE_RULESET }}
+          GOOGLE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: node ops/scoutzero-google/operations.mjs rules
+
+  indexes:
+    needs: announce
+    if: github.repository_id == '997820257' && github.repository_owner_id == '205859440' && github.ref == 'refs/heads/main' && (inputs.operation == 'index-team' || inputs.operation == 'index-affected')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: scoutzero-google-indexes
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - name: Verify live GitHub protection and this run's approval
+        env:
+          WORKER_SHA: ${{ job.workflow_sha }}
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation }}
+          SCOUTZERO_WRITES_ENABLED: ${{ vars.SCOUTZERO_WRITES_ENABLED }}
+        run: |
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          [[ "$WORKER_SHA" == "$GITHUB_SHA" ]]
+          node ops/scoutzero-google/protection.mjs "$OPERATION"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 655def839a5f96b7effb69cb9449ee12cdc16e91
+          persist-credentials: false
+          path: approved-installer
+      - name: Verify the exact allowed index definitions
+        env:
+          SCOUTZERO_WRITES_ENABLED: ${{ vars.SCOUTZERO_WRITES_ENABLED }}
+        run: |
+          test "$SCOUTZERO_WRITES_ENABLED" = yes
+          node ops/scoutzero-google/operations.mjs verify indexes
+      - name: Obtain approved Index access
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: ${{ vars.SCOUTZERO_GOOGLE_WIF_PROVIDER }}
+          service_account: ${{ vars.SCOUTZERO_GOOGLE_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 300s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Create only the approved missing index and verify
+        env:
+          OPERATION: ${{ inputs.operation }}
+          SCOUTZERO_WRITES_ENABLED: ${{ vars.SCOUTZERO_WRITES_ENABLED }}
+          GOOGLE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          case "$OPERATION" in
+            index-team) node ops/scoutzero-google/operations.mjs index teamCodes ;;
+            index-affected) node ops/scoutzero-google/operations.mjs index teamsAffected ;;
+            *) exit 1 ;;
+          esac
+
+  packages:
+    needs: announce
+    if: github.repository_id == '997820257' && github.repository_owner_id == '205859440' && github.ref == 'refs/heads/main' && inputs.operation == 'packages'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: scoutzero-google-packages
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - name: Verify live GitHub protection and this run's approval
+        env:
+          WORKER_SHA: ${{ job.workflow_sha }}
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation }}
+          SCOUTZERO_WRITES_ENABLED: ${{ vars.SCOUTZERO_WRITES_ENABLED }}
+        run: |
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          [[ "$WORKER_SHA" == "$GITHUB_SHA" ]]
+          node ops/scoutzero-google/protection.mjs "$OPERATION"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 655def839a5f96b7effb69cb9449ee12cdc16e91
+          persist-credentials: false
+          path: approved-installer
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.22.3
+      - name: Prepare pinned dependencies (no lifecycle scripts)
+        working-directory: approved-installer
+        env:
+          SCOUTZERO_WRITES_ENABLED: ${{ vars.SCOUTZERO_WRITES_ENABLED }}
+        run: |
+          test "$SCOUTZERO_WRITES_ENABLED" = yes
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Fetch and verify exactly the approved private releases
+        env:
+          SCOUTZERO_WRITES_ENABLED: ${{ vars.SCOUTZERO_WRITES_ENABLED }}
+          LINEAR_READ_KEY: ${{ secrets.SCOUTZERO_LINEAR_ARCHIVE_READ_KEY }}
+          SCOUTZERO_LINEAR_ATTACHMENT_ID: ${{ vars.SCOUTZERO_LINEAR_ATTACHMENT_ID }}
+        run: |
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          umask 077
+          mkdir "$RUNNER_TEMP/scoutzero-exact-package-intake"
+          node ops/scoutzero-google/intake.mjs
+          unset LINEAR_READ_KEY
+          python3 ops/scoutzero-google/extract-approved.py
+      - name: Validate and compress exact packages without Google credentials
+        working-directory: approved-installer
+        run: |
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          f="$RUNNER_TEMP/scoutzero-exact-package-intake"
+          if ! node_modules/.bin/tsx scripts/emu/installCurrentWorldPackages.ts --plan scoutzero-bf1ae "$f/financial.json" "$f/draft.json" >/dev/null 2>&1; then
+            echo 'Pinned installer rejected the packages in plan mode.' >&2; exit 1
+          fi
+      - name: Obtain approved package-install access
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: ${{ vars.SCOUTZERO_GOOGLE_WIF_PROVIDER }}
+          service_account: ${{ vars.SCOUTZERO_GOOGLE_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+          export_environment_variables: true
+      - name: Install only the approved private releases
+        working-directory: approved-installer
+        run: |
+          f="$RUNNER_TEMP/scoutzero-exact-package-intake"
+          if ! node_modules/.bin/tsx scripts/emu/installCurrentWorldPackages.ts --install scoutzero-bf1ae "$f/financial.json" "$f/draft.json" >/dev/null 2>&1; then
+            echo 'Install not confirmed. Inspect existing state before retrying.' >&2; exit 1
+          fi
+          echo 'Pinned package installer confirmed both release documents.'
+      - name: Remove transient private package files
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/scoutzero-exact-package-intake"
