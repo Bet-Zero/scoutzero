@@ -62,6 +62,9 @@ import {
 } from './useArchitectState.helpers';
 import { readRoomFromUrl } from './useArchitectDeskNavigation';
 import { getWorldMetadata } from '@/features/architect/utils/worldManager';
+import { openBrowserSandbox } from '@/features/architect/workspace/browserSandbox';
+import { isSandboxWorkspaceEnabled } from '@/features/architect/workspace/sandboxRollout';
+import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
 import { resolveWorldLineageIdsFromMetadata } from '@/features/architect/utils/worldManager.readUtils';
 
 function deepClone<T>(obj: T): T {
@@ -412,9 +415,42 @@ export function useArchitectState({
     };
   }, [clearActiveWorldState, setActiveWorld, userId]);
 
+  // === Effect 3b: With no saved World selected, open this browser's Sandbox ===
+  // Behind the rollout switch. The Sandbox is the "no saved World" choice:
+  // its scope is never persisted as an account World and grants nothing.
+  const sandboxWorkspaceEnabled = useMemo(() => isSandboxWorkspaceEnabled(), []);
+  useEffect(() => {
+    if (!sandboxWorkspaceEnabled || !userId || !hasRestoredActiveWorld) return;
+    if (worldId) return;
+    let isCancelled = false;
+    void openBrowserSandbox()
+      .then((store) => {
+        if (!isCancelled) setActiveWorld(store.scopeId);
+      })
+      .catch((err) => {
+        if (isCancelled) return;
+        const message = err instanceof Error ? err.message : String(err);
+        setError(`Sandbox could not open on this browser: ${message}`);
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [
+    hasRestoredActiveWorld,
+    sandboxWorkspaceEnabled,
+    setActiveWorld,
+    userId,
+    worldId,
+  ]);
+
   // === Effect 4: Persist active world selection after restore ===
   useEffect(() => {
     if (!userId || !hasRestoredActiveWorld) {
+      return;
+    }
+    // A Sandbox lives on this browser; the account's active World is "none".
+    if (isSandboxScopeId(worldId)) {
+      writePersistedActiveWorldId(userId, null);
       return;
     }
     writePersistedActiveWorldId(userId, worldId);
@@ -422,7 +458,12 @@ export function useArchitectState({
 
   // === Effect 5: Validate active world ownership/archival in the state layer ===
   useEffect(() => {
-    if (!userId || !worldId || !hasRestoredActiveWorld) {
+    if (
+      !userId ||
+      !worldId ||
+      !hasRestoredActiveWorld ||
+      isSandboxScopeId(worldId)
+    ) {
       return;
     }
 
@@ -609,6 +650,13 @@ export function useArchitectState({
   const worldModeBoundary = useMemo<ArchitectWorldModeBoundary>(() => {
     if (!worldId) {
       return { kind: 'sandbox', worldId: null, onReloadWorldData: null };
+    }
+    if (isSandboxScopeId(worldId)) {
+      return {
+        kind: 'sandbox',
+        worldId,
+        onReloadWorldData: reloadActiveWorldTeamData,
+      };
     }
     return {
       kind: 'world',

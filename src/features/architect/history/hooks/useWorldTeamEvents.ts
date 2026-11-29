@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
 import {
   collection,
   getDocs,
@@ -515,7 +516,10 @@ export function useWorldTeamEvents({
   const [resolution, setResolution] =
     useState<WorldTeamEventsResolution | null>(null);
 
-  const canQuery = Boolean(enabled && worldId && teamCode);
+  // History is a saved-World room: a Sandbox has no Firestore events to query.
+  const canQuery = Boolean(
+    enabled && worldId && teamCode && !isSandboxScopeId(worldId)
+  );
   const requestScopeKey = canQuery
     ? `${worldId}:${teamCode}:${normalizePageSize(limit)}`
     : null;

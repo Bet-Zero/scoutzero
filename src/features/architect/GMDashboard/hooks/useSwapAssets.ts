@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
+import { readWorldDoc } from '@/features/architect/workspace/workspaceRegistry';
+import { doc } from 'firebase/firestore';
 import { db, isSyntheticDraftReviewEnvironment } from '@/firebaseConfig';
 import { loadGovernedDraftWorld } from '../../utils/governedDraftWorld.load';
 import { governedDraftWorldAssets } from '../../utils/governedDraftWorld.assets';
@@ -27,7 +28,7 @@ export function useSwapAssets(
     void (async () => {
       try {
         const metadata = (
-          await getDoc(doc(db, ARCHITECT_WORLDS_COLLECTION, worldId))
+          await readWorldDoc(doc(db, ARCHITECT_WORLDS_COLLECTION, worldId))
         ).data();
         if (cancelled) return;
         if (metadata?.draftBaseline) {
