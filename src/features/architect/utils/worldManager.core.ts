@@ -8,6 +8,7 @@ import {
   sandboxStoreForScope,
 } from '@/features/architect/workspace/workspaceRegistry';
 import { WORKSPACE_ROOT } from '@/features/architect/workspace/workspaceStore';
+import { updateWorldDoc } from '@/features/architect/workspace/worldTransaction';
 import { readDraftSourceForWorld } from '@/features/architect/utils/entitlements/draftSourceBaseline';
 import { db, functions } from '@/firebaseConfig';
 import {
@@ -1158,5 +1159,5 @@ export async function updateWorldStats(
     lastModifiedAt: serverTimestamp(),
     ...buildWorldStatsUpdate(metadata, actionType, teamCodes),
   };
-  await updateDoc(metadataRef, updates);
+  await updateWorldDoc(metadataRef, updates);
 }

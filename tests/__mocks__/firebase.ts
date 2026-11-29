@@ -400,7 +400,14 @@ function isCollectionGroupRef(
 }
 
 // Mock doc function
-export function doc(_db: unknown, ...pathSegments: string[]): MockDocumentRef {
+// Like the SDK, a parent reference's path prefixes the given segments.
+function parentSegments(parent: unknown): string[] {
+  const parentPath = (parent as { path?: unknown } | null)?.path;
+  return typeof parentPath === 'string' && parentPath ? parentPath.split('/') : [];
+}
+
+export function doc(parent: unknown, ...relativeSegments: string[]): MockDocumentRef {
+  const pathSegments = [...parentSegments(parent), ...relativeSegments];
   const path = buildPath(...pathSegments);
   return {
     id: pathSegments[pathSegments.length - 1] || path,
@@ -417,9 +424,10 @@ export function doc(_db: unknown, ...pathSegments: string[]): MockDocumentRef {
 
 // Mock collection function
 export function collection(
-  _db: unknown,
-  ...pathSegments: string[]
+  parent: unknown,
+  ...relativeSegments: string[]
 ): MockCollectionRef {
+  const pathSegments = [...parentSegments(parent), ...relativeSegments];
   const path = buildPath(...pathSegments);
   return {
     id: pathSegments[pathSegments.length - 1] || null,

@@ -19,8 +19,12 @@ import { hasPreservedDraftUpdates } from './tradeContext/draftFinancialPersisten
 import { buildWorldStatsUpdate } from '@/features/architect/utils/worldManager.stats';
 import { readWorldMetadataDoc } from '@/features/architect/utils/worldManager.readUtils';
 import {
+  runWorldTransaction,
+  type WorldTransaction,
+} from '@/features/architect/workspace/worldTransaction';
+import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
+import {
   writeBatch,
-  runTransaction,
   serverTimestamp,
   collection,
   doc,
@@ -28,7 +32,6 @@ import {
   type DocumentData,
   type DocumentReference,
   type SetOptions,
-  type Transaction,
   type WriteBatch,
 } from 'firebase/firestore';
 import {
@@ -515,7 +518,7 @@ async function recheckExactSourceLineage({
   changedIdentifier,
   operationLabel,
 }: {
-  transaction: Transaction;
+  transaction: WorldTransaction;
   rawLineage: unknown;
   expectedSourceWorldIdValue: unknown;
   expectedSourceDigest: unknown;
@@ -628,7 +631,7 @@ function applyWritesToBatch(
 }
 
 function applyWritesToTransaction(
-  transaction: Transaction,
+  transaction: WorldTransaction,
   writes: readonly PreparedMutationWrite[]
 ): void {
   for (const write of writes) {
@@ -1160,7 +1163,7 @@ export async function persistWorldMutation(
       isOfferSheetResolution ||
       draftReview !== null
     ) {
-      await runTransaction(db, async (transaction) => {
+      await runWorldTransaction(worldId, async (transaction) => {
         // A fenced world needs every ordinary commit to advance the shared
         // draft revision by one (draft reviews set it themselves). Firestore
         // requires transaction reads before any write, so read it first; a
@@ -1833,6 +1836,18 @@ export async function persistWorldMutation(
         }
         assertDraftResultUnchanged?.();
         Object.assign(worldPatch, fenceAdvance);
+        applyWritesToTransaction(transaction, writes);
+      });
+    } else if (isSandboxScopeId(worldId)) {
+      // Sandbox commits every write of the move together against the
+      // checkpoint it read, so a concurrent tab cannot interleave.
+      await runWorldTransaction(worldId, async (transaction) => {
+        Object.assign(
+          worldPatch,
+          ordinaryDraftInventoryAdvance(
+            (await transaction.get(metadataRef)).data()
+          )
+        );
         applyWritesToTransaction(transaction, writes);
       });
     } else {

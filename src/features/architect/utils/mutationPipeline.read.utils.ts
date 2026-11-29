@@ -4,7 +4,7 @@
  * summary, world-time SSOT, and trade payload builder.
  */
 
-import { getDoc } from 'firebase/firestore';
+import { readWorldDoc } from '@/features/architect/workspace/workspaceRegistry';
 import { toEndYear } from '@/features/architect/utils/seasonFormat';
 import { worldMetadataRef } from '@/features/architect/utils/architectFirestorePaths';
 import {
@@ -466,7 +466,7 @@ export function summarizeSignAndTradeAuthority({
 export async function loadWorldAsOfDate(worldId: string): Promise<string | null> {
   try {
     const worldRef = worldMetadataRef(worldId);
-    const worldSnap = await getDoc(worldRef);
+    const worldSnap = await readWorldDoc(worldRef);
     if (worldSnap.exists()) {
       return worldSnap.data()?.asOfDate || null;
     }
