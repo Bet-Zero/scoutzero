@@ -83,8 +83,30 @@ function clone<T>(value: T): T {
   return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
 }
 
+/** Structural equality like Firestore's: map key order does not matter. */
 function deepEqual(left: unknown, right: unknown): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
+  if (left === right) return true;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return (
+      Array.isArray(left) &&
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((entry, index) => deepEqual(entry, right[index]))
+    );
+  }
+  if (left && right && typeof left === 'object' && typeof right === 'object') {
+    const leftKeys = Object.keys(left as WorkspaceData);
+    const rightKeys = Object.keys(right as WorkspaceData);
+    return (
+      leftKeys.length === rightKeys.length &&
+      leftKeys.every(
+        (key) =>
+          Object.hasOwn(right as WorkspaceData, key) &&
+          deepEqual((left as WorkspaceData)[key], (right as WorkspaceData)[key])
+      )
+    );
+  }
+  return false;
 }
 
 function resolveValue(value: unknown, now: string): unknown {
@@ -241,6 +263,9 @@ export class SandboxStore implements WorkspaceStore {
     run: (tx: WorkspaceTransaction) => Promise<T>
   ): Promise<T> {
     for (let attempt = 1; attempt <= MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
+      // Read against what is stored now: another tab may have committed or
+      // reset since this store last looked.
+      await this.refresh();
       const base = this.checkpoint;
       const pending = new Map<string, PendingWrite>();
       const now = this.now();
@@ -310,8 +335,8 @@ export class SandboxStore implements WorkspaceStore {
         this.checkpoint = next;
         return result;
       }
-      // Another tab committed first. Reload and rerun, as Firestore does.
-      await this.refresh();
+      // Another tab committed first; the next attempt reloads and reruns,
+      // as Firestore does.
     }
     throw new WorkspaceStoreError(
       'conflict',

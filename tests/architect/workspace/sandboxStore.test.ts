@@ -155,15 +155,59 @@ describe('Sandbox store', () => {
       now: NOW,
     });
     await tabA.runTransaction(async (tx) => {
-      tx.update('teams/LAL', { players: workspaceFieldOps.arrayUnion('fromA') });
+      tx.update('teams/LAL', {
+        players: workspaceFieldOps.arrayUnion('fromA'),
+      });
     });
     await tabB.runTransaction(async (tx) => {
-      tx.update('teams/LAL', { players: workspaceFieldOps.arrayUnion('fromB') });
+      tx.update('teams/LAL', {
+        players: workspaceFieldOps.arrayUnion('fromB'),
+      });
     });
     expect(await tabB.get('teams/LAL')).toMatchObject({
       players: ['a', 'fromA', 'fromB'],
     });
     expect(tabB.version.revision).toBe(2);
+  });
+
+  it('sees a document another tab created before this tab updates it', async () => {
+    const storage = createMemorySandboxStorage();
+    const tabA = await open(storage);
+    const tabB = await openSandbox({
+      storage,
+      currentSourceVersion: 'v1',
+      buildBaseline: syntheticBaseline('v1'),
+      now: NOW,
+    });
+    await tabA.runTransaction(async (tx) => {
+      tx.set('teams/MIA', { teamCode: 'MIA', players: [] });
+    });
+    await tabB.runTransaction(async (tx) => {
+      tx.update('teams/MIA', { players: ['m'] });
+    });
+    expect(await tabB.get('teams/MIA')).toEqual({
+      teamCode: 'MIA',
+      players: ['m'],
+    });
+  });
+
+  it('compares array entries regardless of key order, as Firestore does', async () => {
+    const store = await open(createMemorySandboxStorage());
+    await store.runTransaction(async (tx) => {
+      tx.set('teams/MIA', { picks: [{ a: 1, b: 2 }] });
+    });
+    await store.runTransaction(async (tx) => {
+      tx.update('teams/MIA', {
+        picks: workspaceFieldOps.arrayUnion({ b: 2, a: 1 }),
+      });
+    });
+    expect(await store.get('teams/MIA')).toEqual({ picks: [{ a: 1, b: 2 }] });
+    await store.runTransaction(async (tx) => {
+      tx.update('teams/MIA', {
+        picks: workspaceFieldOps.arrayRemove({ b: 2, a: 1 }),
+      });
+    });
+    expect(await store.get('teams/MIA')).toEqual({ picks: [] });
   });
 
   it('resets to a new generation, even on the same NBA version', async () => {
