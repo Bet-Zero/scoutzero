@@ -189,6 +189,29 @@ test('status uses fixed GETs, verifies ready/missing and never emits Google name
   assert.deepEqual(JSON.parse(out[0]),{rules:'different',indexes:{teamCodes:'ready',teamsAffected:'missing'}});
 });
 
+test('status diagnostics expose only the failed phase and bounded status', async () => {
+  const http = status => client('fixture', async () => ({ok:false, status}));
+  for (const [status, reason] of [[403, 'http-403'], [999, 'verification'], ['403 private', 'verification']]) {
+    await assert.rejects(printStatus(http(status)), {
+      message: `ScoutZero status could not be verified (rules-release, ${reason}).`,
+    });
+  }
+  const active = {name:releaseName, rulesetName:previous};
+  const ok = [active, rules(previous,baseline), {}, {}, active];
+  const phases = ['rules-release','rules-source','index-team','index-affected','recheck-release','recheck-source'];
+  for (const [i, phase] of phases.entries()) {
+    let n = 0;
+    await assert.rejects(printStatus(async () => {
+      if (n === i) throw Error('private response fixture');
+      return ok[n++];
+    }, readManifest), {message:`ScoutZero status could not be verified (${phase}, verification).`});
+  }
+  await assert.rejects(printStatus(async (_, path) => path === releaseName ? active : rules(previous,baseline),
+    () => { throw Error('private manifest path'); }), {
+    message:'ScoutZero status could not be verified (index-manifest, verification).',
+  });
+});
+
 test('strict owner request scope covers GitHub and native Codex, not automated review bot or edits',async()=>{
   const {selectOperation}=await import('../../ops/scoutzero-google/request.mjs');
   const owner={id:205859440,type:'User'};

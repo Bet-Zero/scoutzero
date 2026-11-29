@@ -132,27 +132,51 @@ async function findIndexes(call, target) {
   throw Error('Index inventory exceeds verification bound.');
 }
 
+class StatusFailure extends Error {}
+
 export async function readStatus(call, readManifest) {
-  // Apply a GET-only guard even if a shared metadata helper is later changed.
-  const read = (origin, path, method='GET', body) => {
-    if (method !== 'GET' || body !== undefined) throw Error('Status is GET only.');
-    return call(origin, path);
-  };
-  const active = await readActive(read);
-  const rules = active.digest === release.rulesSha256 && active.filename==='firestore.rules'
-    ? 'reviewed-candidate' : active.digest === release.baselineSha256 ? 'known-baseline' : 'different';
-  const indexes = {};
-  const definitions = pinnedIndexes(readManifest);
-  for (const target of definitions) {
-    const matches = await findIndexes(read, target);
-    const state = matches[0]?.state;
-    indexes[target.fields[0].fieldPath] = matches.length===0 ? 'missing' :
-      matches.length>1 ? 'ambiguous' : state==='READY' ? 'ready' : state==='CREATING' ? 'creating' : 'not-ready';
+  let phase = 'rules-release';
+  try {
+    return await inspect();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    const http = /^Google API returned HTTP ([1-5][0-9]{2}); inspect live state before retrying\.$/.exec(message);
+    const reason = http ? 'http-' + http[1] :
+      message === 'Google operation outcome is uncertain; inspect live state before retrying.' ? 'transport' :
+      message === 'Invalid Google API response; inspect live state before retrying.' ? 'invalid-json' : 'verification';
+    throw new StatusFailure('ScoutZero status could not be verified (' + phase + ', ' + reason + ').');
   }
-  const recheck = await readActive(read);
-  if (recheck.name !== active.name || recheck.digest !== active.digest || recheck.filename !== active.filename)
-    throw Error('Rules changed during status inspection; repeat the read.');
-  return {rules,indexes};
+
+  async function inspect() {
+    // Apply a GET-only guard even if a shared metadata helper is later changed.
+    const read = (origin, path, method='GET', body) => {
+      if (method !== 'GET' || body !== undefined) throw Error('Status is GET only.');
+      if (origin === rulesOrigin) {
+        const recheck = phase.startsWith('recheck-');
+        phase = path === releaseName ? (recheck ? 'recheck-release' : 'rules-release')
+          : (recheck ? 'recheck-source' : 'rules-source');
+      }
+      return call(origin, path);
+    };
+    const active = await readActive(read);
+    const rules = active.digest === release.rulesSha256 && active.filename==='firestore.rules'
+      ? 'reviewed-candidate' : active.digest === release.baselineSha256 ? 'known-baseline' : 'different';
+    const indexes = {};
+    phase = 'index-manifest';
+    const definitions = pinnedIndexes(readManifest);
+    for (const target of definitions) {
+      phase = target.fields[0].fieldPath === 'teamCodes' ? 'index-team' : 'index-affected';
+      const matches = await findIndexes(read, target);
+      const state = matches[0]?.state;
+      indexes[target.fields[0].fieldPath] = matches.length===0 ? 'missing' :
+        matches.length>1 ? 'ambiguous' : state==='READY' ? 'ready' : state==='CREATING' ? 'creating' : 'not-ready';
+    }
+    phase = 'recheck-release';
+    const recheck = await readActive(read);
+    if (recheck.name !== active.name || recheck.digest !== active.digest || recheck.filename !== active.filename)
+      throw Error('Rules changed during status inspection; repeat the read.');
+    return {rules,indexes};
+  }
 }
 
 export async function printStatus(call, readManifest, print=console.log) {
@@ -211,7 +235,7 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
     console.log(JSON.stringify({status:result.status}));
     }
   } catch (e) {
-    console.error(process.argv[2]==='status' ? 'ScoutZero status could not be verified.' :
+    console.error(process.argv[2]==='status' ? (e instanceof StatusFailure ? e.message : 'ScoutZero status could not be verified (setup, verification).') :
       e.stderr ? 'Cannot reproduce the pinned Rules candidate.' : e.message);
     process.exitCode=1;
   }
