@@ -118,6 +118,10 @@ const WORLD_SELECTOR_LABEL = 'Saved World';
 const SANDBOX_OPTION_LABEL = 'Sandbox (local preview, no saved world)';
 const SANDBOX_HELPER_COPY =
   'Saved worlds are the primary Architect workspace. Sandbox is a local preview only; world date, season advance, and offer sheets require a saved world.';
+// The unified Sandbox (rollout switch on): saved on this browser, same rules.
+const BROWSER_SANDBOX_OPTION_LABEL = 'Sandbox (saved on this browser)';
+const BROWSER_SANDBOX_HELPER_COPY =
+  'Saved on this browser until you reset it, with the same rules and money as a saved World. Actions that still need a saved World say so.';
 
 const wait = (ms: number) =>
   new Promise((resolve) => {
@@ -133,6 +137,10 @@ export function WorldSelector({
 }: WorldSelectorProps) {
   const { worldId, setActiveWorld } = activeWorldOwner;
   const isWorldBacked = worldModeBoundary.kind === 'world';
+  const isBrowserSandbox =
+    worldModeBoundary.kind === 'sandbox' && worldModeBoundary.worldId !== null;
+  // The Sandbox is the "no saved World" choice, whatever its local scope.
+  const selectedWorldId = isWorldBacked ? worldId : null;
   const [worlds, setWorlds] = useState<WorldSummaryLike[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -230,7 +238,7 @@ export function WorldSelector({
       intent: ArchitectUnsafeContextExitIntent = 'switch-world',
       options: { skipGuard?: boolean } = {}
     ) => {
-      if (nextWorldId === worldId) {
+      if (nextWorldId === selectedWorldId) {
         setShowActionsMenu(false);
         return true;
       }
@@ -246,7 +254,7 @@ export function WorldSelector({
       onWorldChange?.(nextWorldId);
       return true;
     },
-    [confirmContextExit, onWorldChange, setActiveWorld, worldId]
+    [confirmContextExit, onWorldChange, selectedWorldId, setActiveWorld]
   );
 
   const currentSelectionAction = useRef(commitActiveWorldSelection);
@@ -257,17 +265,19 @@ export function WorldSelector({
   useEffect(() => {
     if (
       !userId ||
-      !worldId ||
+      !selectedWorldId ||
       import.meta.env.VITE_SCOUTZERO_WORLD_HTTP !== 'true'
     )
       return;
     try {
       const pending = readPendingWorldCreation(userId);
-      setHasPendingCreation(Boolean(pending && pending.worldId !== worldId));
+      setHasPendingCreation(
+        Boolean(pending && pending.worldId !== selectedWorldId)
+      );
     } catch (err) {
       setError((err as Error).message);
     }
-  }, [userId, worldId]);
+  }, [userId, selectedWorldId]);
 
   const retryPendingCreation = useCallback(
     async (isCurrent: () => boolean = () => true) => {
@@ -364,17 +374,17 @@ export function WorldSelector({
           resolveContractBaselineWorldCompatibility(selected);
         if (!compatibility.compatible) {
           setError(compatibility.message);
-          event.currentTarget.value = worldId || '';
+          event.currentTarget.value = selectedWorldId || '';
           return;
         }
       }
       setError('');
       const didCommit = commitActiveWorldSelection(newWorldId, 'switch-world');
       if (!didCommit) {
-        event.currentTarget.value = worldId || '';
+        event.currentTarget.value = selectedWorldId || '';
       }
     },
-    [commitActiveWorldSelection, worldId, worlds]
+    [commitActiveWorldSelection, selectedWorldId, worlds]
   );
 
   const handleCreateWorld = useCallback(async () => {
@@ -670,12 +680,20 @@ export function WorldSelector({
           </span>
           <select
             id="world-selector"
-            value={worldId && !currentWorld?.worldLifecycle ? worldId : ''}
+            value={
+              selectedWorldId && !currentWorld?.worldLifecycle
+                ? selectedWorldId
+                : ''
+            }
             onChange={handleWorldSelect}
             className="bg-[#1a1a1a] text-white text-sm px-2 py-1 rounded border border-white/10 min-w-[140px]"
             disabled={isSubmitting}
           >
-            <option value="">{SANDBOX_OPTION_LABEL}</option>
+            <option value="">
+              {isBrowserSandbox
+                ? BROWSER_SANDBOX_OPTION_LABEL
+                : SANDBOX_OPTION_LABEL}
+            </option>
             {worlds.filter((world) => !world.isArchived && !world.worldLifecycle).map((world) => (
               <option key={world.worldId} value={world.worldId}>
                 {world.worldName || world.worldId}
@@ -714,7 +732,9 @@ export function WorldSelector({
         )}
         {!isWorldBacked && (
           <span className="text-[10px] text-white/40 pl-0.5">
-            {SANDBOX_HELPER_COPY}
+            {isBrowserSandbox
+              ? BROWSER_SANDBOX_HELPER_COPY
+              : SANDBOX_HELPER_COPY}
           </span>
         )}
         {isWorldBacked && currentContractCompatibility?.compatible && (

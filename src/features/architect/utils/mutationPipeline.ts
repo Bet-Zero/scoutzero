@@ -50,6 +50,13 @@ import { conditionalRightSuffix } from '@/features/architect/utils/draftReview/c
 import { createDraftReviewCommitGate } from '@/features/architect/utils/draftReview/commitGate';
 import type { PersistWorldMutationArgs } from './mutationPipeline.persist';
 import { sandboxStoreForScope } from '@/features/architect/workspace/workspaceRegistry';
+import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
+
+/** Action families that run in Sandbox through this pipeline. */
+export const SANDBOX_ACTIVATED_MUTATION_TYPES: ReadonlySet<string> = new Set([
+  'executeTrade',
+]);
+
 import {
   verifyDraftReviewApply,
   requireDraftReviewApply,
@@ -361,6 +368,16 @@ export async function applyWorldMutation({
   if (!isSupportedComputeMutationType(mutationType)) {
     return buildMutationFailureResult(
       `Unknown mutation type: ${String(mutationType)}`
+    );
+  }
+  // Sandbox activates one action family at a time (PLAN_FINAL §7). Others
+  // stop here, before any read or write, until their migration lands.
+  if (
+    isSandboxScopeId(worldId) &&
+    !SANDBOX_ACTIVATED_MUTATION_TYPES.has(mutationType)
+  ) {
+    return buildMutationFailureResult(
+      "This action isn't available in Sandbox yet. Nothing was changed."
     );
   }
 

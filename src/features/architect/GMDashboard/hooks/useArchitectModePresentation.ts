@@ -4,6 +4,7 @@
  * OWNERSHIP: Feature: architect/GMDashboard
  */
 
+import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
 import { useMemo } from 'react';
 import type { ArchitectWorldModeBoundary } from './useArchitectState';
 
@@ -174,6 +175,14 @@ export function deriveArchitectModePresentation({
 
   if (!worldId) {
     return withWorldId('sandbox', null);
+  }
+
+  if (isSandboxScopeId(worldId)) {
+    return withWorldId(
+      'sandbox',
+      worldId,
+      'Saved on this browser until you reset it. Same rules and money as a saved World.'
+    );
   }
 
   if (

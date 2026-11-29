@@ -393,6 +393,14 @@ export type ArchitectWorldModeBoundary =
       onReloadWorldData: null;
     }
   | {
+      /** The unified Sandbox: this browser's scope, read and saved locally. */
+      kind: 'sandbox';
+      worldId: string;
+      onReloadWorldData: (
+        options?: ReloadActiveWorldTeamDataOptions
+      ) => Promise<ReloadActiveWorldTeamDataResult | null>;
+    }
+  | {
       kind: 'world';
       worldId: string;
       onReloadWorldData: (

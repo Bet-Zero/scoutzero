@@ -28,6 +28,7 @@ import {
   withLocalCapAuditLifecycleState,
 } from '@/features/architect/utils/capLegality/localCapAuditLog';
 import toast from 'react-hot-toast';
+import { isSandboxWorkspaceEnabled } from '@/features/architect/workspace/sandboxRollout';
 import {
   buildActionSeasonContext,
   buildCapAuditEvaluation,
@@ -206,6 +207,14 @@ export function useTradeActions({
 
   const applyTradeExecutionHandoffToBaseState = useCallback(
     async (tradeExecutionHandoff: TradeExecutionHandoff): Promise<void> => {
+      // With the new Sandbox switched on, the old local Apply is retired: a
+      // move applied here would not be saved on this browser.
+      if (isSandboxWorkspaceEnabled()) {
+        toast.error(
+          'Sandbox is not open on this browser yet. Nothing was applied.'
+        );
+        return;
+      }
       const { resolvedTeamCodes, payload } = tradeExecutionHandoff;
       const teams = payload.teams;
 

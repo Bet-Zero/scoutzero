@@ -2,8 +2,8 @@
  * Visible SIMULATION label with every named assumption the world rests on
  * (V1 item D4). Renders nothing for worlds that are not SIMULATION.
  */
+import { readWorldDoc } from '@/features/architect/workspace/workspaceRegistry';
 import { useEffect, useId, useState } from 'react';
-import { getDoc } from 'firebase/firestore';
 import { worldMetadataRef } from '@/features/architect/utils/architectFirestorePaths';
 import {
   simulationAssumptionsForWorld,
@@ -32,7 +32,7 @@ export function useSimulationAssumptions(
     // Resolve the reference inside the chain so any failure (no Firestore
     // available) just shows no label rather than breaking the page.
     Promise.resolve()
-      .then(() => getDoc(worldMetadataRef(worldId)))
+      .then(() => readWorldDoc(worldMetadataRef(worldId)))
       .then((snapshot) => {
         if (cancelled) return;
         setState({
