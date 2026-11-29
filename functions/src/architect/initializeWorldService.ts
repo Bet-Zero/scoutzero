@@ -12,13 +12,13 @@ import {
   seasonForSalaryCapYear,
   trustedContractBaselineMetadata,
   type TrustedContractReleasePin,
-} from './trustedContractBaseline';
+} from './trustedContractBaseline.js';
 import {
   loadSimulationFinancialBaseline,
   simulationContractRelease,
-} from './simulationFinancialBaseline';
+} from './simulationFinancialBaseline.js';
 import type { loadTrustedDraftBaseline } from './trustedDraftBaseline';
-import { loadSimulationDraftBaseline } from './simulationDraftBaseline';
+import { loadSimulationDraftBaseline } from './simulationDraftBaseline.js';
 
 export class WorldInitializationError extends Error {
   constructor(

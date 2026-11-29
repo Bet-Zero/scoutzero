@@ -18,7 +18,7 @@ import {
   type TrustedContractRelease,
   type TrustedContractReleasePin,
   type TrustedContractReleaseRecord,
-} from './contractBaselineDocuments';
+} from './contractBaselineDocuments.js';
 
 export {
   CONTRACT_BASELINE_WORLD_VERSION,
