@@ -393,6 +393,23 @@ describe('actual change rather than feature responsibility', () => {
       ],
     ]);
   });
+  it('builds Functions whenever Functions tests run, even with no Functions change', async () => {
+    const plan = await selectTestPlan(['package.json'], {
+      discover: async () => ({
+        ...empty(),
+        functions: [
+          'functions/src/architect/simulationFinancialBaseline.test.ts',
+        ],
+      }),
+    });
+    const args = plan.commands.map((c) => c.args ?? []);
+    const build = args.findIndex(
+      (a) => a.join(' ') === '--prefix functions run build'
+    );
+    const tests = args.findIndex((a) => a.includes('--root'));
+    expect(build).toBeGreaterThan(-1);
+    expect(tests).toBeGreaterThan(build);
+  });
   it('only starts specialists when their tests are selected', async () => {
     const plan = await selectTestPlan([hook], {
       discover: async () => ({

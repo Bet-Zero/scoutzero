@@ -11,7 +11,7 @@
  * getFirstExplicitWorldPlayerOverrideFromLineage.
  */
 
-import { getDoc } from 'firebase/firestore';
+import { readWorldDoc } from '@/features/architect/workspace/workspaceRegistry';
 import { getWorldMetadata } from '@/features/architect/utils/worldManager';
 import { resolveWorldLineageIdsFromMetadata } from '@/features/architect/utils/worldManager.readUtils';
 import {
@@ -291,7 +291,7 @@ export async function getWorldTeamSnapshotLineageReceipt(
     digest: string | null;
   }> = [];
   for (const lineageWorldId of lineageWorldIds) {
-    const snapshot = await getDoc(worldTeamRef(lineageWorldId, teamCode));
+    const snapshot = await readWorldDoc(worldTeamRef(lineageWorldId, teamCode));
     const exists = snapshot.exists();
     const snapshotDigest = exists
       ? mutationSnapshotDigest(snapshot.data())
@@ -348,7 +348,7 @@ export async function getWorldPlayerSnapshotLineageReceipt(
     digest: string | null;
   }> = [];
   for (const lineageWorldId of lineageWorldIds) {
-    const overrideSnapshot = await getDoc(
+    const overrideSnapshot = await readWorldDoc(
       worldPlayerRef(lineageWorldId, teamCode, playerId)
     );
     const exists = overrideSnapshot.exists();
