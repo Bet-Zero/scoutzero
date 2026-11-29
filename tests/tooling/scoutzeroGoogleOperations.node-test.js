@@ -182,8 +182,14 @@ test('status uses fixed GETs, verifies ready/missing and never emits Google name
       return rules(previous,baseline);
     }
     assert.equal(base,'https://firestore.googleapis.com/v1/');
-    assert.ok(path.startsWith(idxParent+'?pageSize='));
-    return {indexes:[{name:idxParent+'/private-name',queryScope:'COLLECTION',fields,state:'READY'}]};
+    const list = idxParent.replace('/events/', '/-/') + '?pageSize=100';
+    const index = {name:idxParent+'/private-name',queryScope:'COLLECTION',fields,state:'READY'};
+    if (path === list) return {
+      indexes:[{...index, name:index.name.replace('/events/', '/elsewhere/')}],
+      nextPageToken:'next page',
+    };
+    assert.equal(path, list + '&pageToken=next%20page');
+    return {indexes:[index]};
   },readManifest,line=>out.push(line));
   assert.equal(out.length,1);
   assert.deepEqual(JSON.parse(out[0]),{rules:'different',indexes:{teamCodes:'ready',teamsAffected:'missing'}});
