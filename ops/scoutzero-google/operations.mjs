@@ -119,7 +119,11 @@ async function findIndexes(call, target, listParent = indexParent) {
   const matches = [];
   let next = '';
   for (let page=0; page<25;page++) {
-    const result = await call(fsOrigin, listParent + '/indexes?pageSize=100' + (next ? '&pageToken=' + encodeURIComponent(next) : ''));
+    const parameters = [];
+    if (listParent === indexParent) parameters.push('pageSize=100');
+    if (next) parameters.push('pageToken=' + encodeURIComponent(next));
+    const query = parameters.length ? '?' + parameters.join('&') : '';
+    const result = await call(fsOrigin, listParent + '/indexes' + query);
     if (!result || result.indexes !== undefined && !Array.isArray(result.indexes)) throw Error('Invalid index inventory.');
     for (const existing of result.indexes ?? []) {
       if (listParent !== indexParent) {
