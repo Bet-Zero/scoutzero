@@ -1,4 +1,5 @@
 import { observationForStep } from './draftReview/apronSimulation';
+import { assertSavedWorldWrite } from '@/features/architect/workspace/workspaceRegistry';
 import { isSyntheticDraftReviewEnvironment } from '@/firebaseConfig';
 import { loadConditionalWorld } from './draftReview/conditionalWorld';
 import { activeConditionalStage } from './draftReview/conditionalProgram';
@@ -119,6 +120,7 @@ export async function advanceSeasonInWorld(
   if (!worldId) {
     return { success: false, error: 'worldId is required' };
   }
+  assertSavedWorldWrite(worldId, 'Advancing the season');
 
   const operationTimestamp = Date.now();
   let operationId = generateSeasonAdvanceOperationId(operationTimestamp);

@@ -49,6 +49,7 @@ import { db } from '@/firebaseConfig';
 import { conditionalRightSuffix } from '@/features/architect/utils/draftReview/conditionalProgram';
 import { createDraftReviewCommitGate } from '@/features/architect/utils/draftReview/commitGate';
 import type { PersistWorldMutationArgs } from './mutationPipeline.persist';
+import { sandboxStoreForScope } from '@/features/architect/workspace/workspaceRegistry';
 import {
   verifyDraftReviewApply,
   requireDraftReviewApply,
@@ -375,6 +376,17 @@ export async function applyWorldMutation({
   let governedRenounceWorldAsOfDate: string | null = null;
 
   try {
+    // A Sandbox move is evaluated against one committed checkpoint and may
+    // only commit onto that same checkpoint: any commit in between, from
+    // this tab or another, makes the evaluation stale.
+    const sandbox = sandboxStoreForScope(worldId);
+    if (sandbox) await sandbox.refresh();
+    const sandboxBasis = sandbox
+      ? {
+          generation: sandbox.version.generation,
+          revision: sandbox.version.revision,
+        }
+      : undefined;
     const worldLineage = await resolveWorldLineageIdsFromMetadata(
       worldId,
       getWorldMetadata
@@ -903,8 +915,10 @@ export async function applyWorldMutation({
     if (import.meta.env.DEV) {
       try {
         const worldRef = worldMetadataRef(worldId);
-        const { getDoc } = await import('firebase/firestore');
-        const worldSnap = await getDoc(worldRef);
+        const { readWorldDoc } = await import(
+          '@/features/architect/workspace/workspaceRegistry'
+        );
+        const worldSnap = await readWorldDoc(worldRef);
         if (worldSnap.exists()) {
           const worldData = worldSnap.data();
           const worldOwner = worldData.createdBy;
@@ -925,6 +939,7 @@ export async function applyWorldMutation({
 
     const persistArgs: PersistWorldMutationArgs = {
       draftReviewAuthority,
+      ...(sandboxBasis ? { sandboxBasis } : {}),
       worldId,
       seasonId,
       mutationType,
@@ -996,8 +1011,10 @@ export async function applyWorldMutation({
       );
     }
 
-    // PHASE 5: POST-UPDATE - Update world stats and metadata
-    if (draftReviewAuthority === undefined) {
+    // PHASE 5: POST-UPDATE - Update world stats and metadata. A Sandbox
+    // commit already carried them, so a storage failure here cannot report
+    // a committed move as failed.
+    if (draftReviewAuthority === undefined && !sandbox) {
       await updateWorldStats(
         worldId,
         getMutationActionType(mutationType),
