@@ -96,6 +96,10 @@ describe('unified Sandbox in the dashboard', () => {
       'function'
     );
     await waitFor(() => expect(result.current.worldAsOfDate).toBe('2026-06-05'));
+    // The old local Sandbox (no scope) was never loaded.
+    expect(
+      mocks.loadWorldTeamData.mock.calls.every(([worldId]) => worldId === SCOPE)
+    ).toBe(true);
     // Never stored as the account's active World.
     expect(
       window.localStorage.getItem(getActiveWorldStorageKey('user_1'))
@@ -123,6 +127,20 @@ describe('unified Sandbox in the dashboard', () => {
       )
     );
     expect(result.current.worldId).toBeNull();
+    expect(result.current.isLoading).toBe(false);
+    // No fallback to the old local Sandbox, whose moves would not be saved.
+    expect(mocks.loadWorldTeamData).not.toHaveBeenCalled();
+  });
+
+  it('stays loading, without the old Sandbox, while the Sandbox opens', async () => {
+    mocks.enabled = true;
+    mocks.openBrowserSandbox.mockReturnValue(new Promise(() => undefined));
+    const { result } = renderState();
+    await waitFor(() => expect(mocks.openBrowserSandbox).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.worldId).toBeNull();
+    expect(mocks.loadWorldTeamData).not.toHaveBeenCalled();
   });
 
   it('presents a Sandbox scope as Sandbox, not as a saved World', () => {

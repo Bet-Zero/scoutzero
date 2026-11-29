@@ -419,17 +419,22 @@ export function useArchitectState({
   // Behind the rollout switch. The Sandbox is the "no saved World" choice:
   // its scope is never persisted as an account World and grants nothing.
   const sandboxWorkspaceEnabled = useMemo(() => isSandboxWorkspaceEnabled(), []);
+  const [sandboxOpenFailed, setSandboxOpenFailed] = useState(false);
   useEffect(() => {
     if (!sandboxWorkspaceEnabled || !userId || !hasRestoredActiveWorld) return;
     if (worldId) return;
     let isCancelled = false;
     void openBrowserSandbox()
       .then((store) => {
-        if (!isCancelled) setActiveWorld(store.scopeId);
+        if (isCancelled) return;
+        setSandboxOpenFailed(false);
+        setActiveWorld(store.scopeId);
       })
       .catch((err) => {
         if (isCancelled) return;
         const message = err instanceof Error ? err.message : String(err);
+        setSandboxOpenFailed(true);
+        setIsLoading(false);
         setError(`Sandbox could not open on this browser: ${message}`);
       });
     return () => {
@@ -549,6 +554,16 @@ export function useArchitectState({
       };
     }
 
+    // With the new Sandbox switched on, "no saved World" means that Sandbox.
+    // Never load the old local Sandbox while it opens or after it failed:
+    // a move made there would not be saved and would later disappear.
+    if (sandboxWorkspaceEnabled && !worldId) {
+      if (!sandboxOpenFailed) setIsLoading(true);
+      return () => {
+        isCancelled = true;
+      };
+    }
+
     fetchData();
 
     return () => {
@@ -561,6 +576,8 @@ export function useArchitectState({
     isFreshWorldLoadRequest,
     loadCoordinatedWorldBundle,
     prepareCoordinatedWorldLoad,
+    sandboxOpenFailed,
+    sandboxWorkspaceEnabled,
     startWorldLoadRequest,
     userId,
     worldId,
