@@ -194,6 +194,11 @@ describe('current Regular Season saved-trade roster ceiling', () => {
     { standard: 16, twoWay: 0, date: '2026-10-19', expectedCode: null },
     { standard: 16, twoWay: 0, date: '2026-10-20', expectedCode: 'ROSTER_MAX_EXCEEDED' },
     { standard: 13, twoWay: 0, date: '2026-11-14', expectedCode: null },
+    { standard: 12, twoWay: 0, date: '2026-11-14', expectedCode: null },
+    // Never fewer than twelve in the Regular Season (CBA2-R06.10).
+    { standard: 11, twoWay: 0, date: '2026-11-14', expectedCode: 'ROSTER_MIN_VIOLATED' },
+    // Outside the Regular Season the bounds stay advisory.
+    { standard: 11, twoWay: 0, date: '2026-10-19', expectedCode: null },
   ])(
     'checks $standard standard and $twoWay Two-Way Contracts on $date',
     async ({ standard, twoWay, date, expectedCode }) => {
@@ -223,11 +228,38 @@ describe('current Regular Season saved-trade roster ceiling', () => {
       expect(result.violations.map((issue) => issue.code)).toEqual(
         expectedCode ? [expectedCode] : []
       );
-      if (standard === 13) {
-        expect(result.warnings.map((issue) => issue.code)).toContain('ROSTER_MIN_VIOLATED');
+      if (standard === 12 || standard === 13) {
+        const warning = result.warnings.find(
+          (issue) => issue.code === 'ROSTER_MIN_VIOLATED'
+        );
+        expect(warning?.message).toMatch(
+          /at most two consecutive weeks and 28 days in the Season \(CBA2-R06\.10\)/
+        );
       }
     }
   );
+
+  it('holds the old local Sandbox to the same ceiling as a saved World', async () => {
+    const { validatePostStateCapLegality } = await import(
+      '@/features/architect/utils/capLegality/postStateCapValidator'
+    );
+    const totals = { ...minimalTotals, yearKey: 2027 };
+    const players = Array.from({ length: 16 }, (_, index) => ({ id: `std-${index}` }));
+    const result = validatePostStateCapLegality({
+      operationId: 'preview-roster-trade',
+      mutationType: 'executeTrade',
+      worldId: 'preview-world',
+      asOfDate: '2026-11-14',
+      year: 2027,
+      beforeTotalsByTeam: { LAL: totals },
+      afterTotalsByTeam: { LAL: totals },
+      afterTeamsByCode: { LAL: { players } },
+    });
+    expect(result.valid).toBe(false);
+    expect(result.violations.map((issue) => issue.code)).toEqual([
+      'ROSTER_MAX_EXCEEDED',
+    ]);
+  });
 });
 
 describe('postStateCapValidator.ts — uses ROSTER_LIMITS including minimum check', () => {

@@ -21,6 +21,7 @@ vi.mock('@/firebaseConfig', () => ({
 import { applyWorldMutation } from '@/features/architect/utils/mutationPipeline';
 import { loadStateForMutation } from '@/features/architect/utils/mutationPipeline.read.stateLoader';
 import { getTeam } from '@/features/architect/utils/teamLoader';
+import { isTwoWayTradePlayer } from '@/features/architect/utils/tradeMachine/utils/twoWayTradeSalary';
 import { getWorldMetadata } from '@/features/architect/utils/worldManager.core';
 import { decorateEntitlementForTrade } from '@/features/architect/utils/entitlements/entitlementTerms';
 import { createEmptyTradeSalaryMatchingElection } from '@/schemas/tradeSalaryMatchingPath';
@@ -94,6 +95,16 @@ describe('Sandbox on the real starting data', { timeout: 120_000 }, () => {
     } as never)) as { teams: { teamCode: string; team: Row }[] };
     for (const { teamCode, team } of state.teams) {
       expect(typeof team.apronTeamSalary, teamCode).toBe('number');
+    }
+    // Every team starts inside the Regular Season list bounds, so the
+    // roster rules never block a trade that does not change its count.
+    for (const teamCode of teams) {
+      const players = (await getTeam(store.scopeId, teamCode)).players as Row[];
+      const twoWay = players.filter((player) => isTwoWayTradePlayer(player)).length;
+      const standard = players.length - twoWay;
+      expect(standard, teamCode).toBeGreaterThanOrEqual(14);
+      expect(standard, teamCode).toBeLessThanOrEqual(15);
+      expect(twoWay, teamCode).toBeLessThanOrEqual(3);
     }
   });
 
