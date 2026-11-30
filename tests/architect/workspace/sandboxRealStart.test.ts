@@ -36,6 +36,7 @@ import {
   openSandbox,
 } from '@/features/architect/workspace/sandboxStore';
 import { registerActiveSandbox } from '@/features/architect/workspace/workspaceRegistry';
+import { SOURCE_TRACE } from '../../../scripts/architect/publicSandboxStart';
 
 const FILE = join(
   __dirname,
@@ -63,7 +64,7 @@ type Row = Record<string, unknown>;
 describe('the public Sandbox starting data', () => {
   it('is the exact pinned file and carries no source identity', async () => {
     expect(start.startId).toBe(SANDBOX_START_PIN.startId);
-    expect(text).not.toMatch(/swish|scrap|https?:\/\/|player-scrape|_artifacts/i);
+    expect(text).not.toMatch(SOURCE_TRACE);
     expect(text).not.toMatch(/"representation"|"original"/);
     // The contract file has no source snapshots (the draft data's own apron
     // "observations" are season measurements, not source copies).

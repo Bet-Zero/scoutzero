@@ -43,8 +43,12 @@ const DROPPED_KEYS = new Set([
   'scrapedAt',
 ]);
 
-/** Anything left matching this is a source trace and fails the build. */
-export const SOURCE_TRACE = /swish|scrap|https?:\/\/|player-scrape|_artifacts/i;
+/**
+ * Anything left matching this is a source trace and fails the build: the
+ * providers' names, common NBA data sites, URLs, scrape paths and wording.
+ */
+export const SOURCE_TRACE =
+  /swish|scrap|https?:\/\/|www\.|player-scrape|_artifacts|realgm|spotrac|hoopshype|basketball[- ]reference|tankathon|prosportstransactions|ld ?sport|nbc ?sports|\bespn\b|nba\.com|source snapshot|upstream parser/i;
 
 export function neutralReleaseId(privateReleaseId: string): string {
   const match = /^salaryswish-simulation-(\d{4}-\d{2}-\d{2})$/.exec(
@@ -70,6 +74,14 @@ export function neutralString(
       /^(SIMULATION: \d{4}-\d{2} SIMULATION correction:) .* identify (a Second Apron hard cap after salary aggregation and Taxpayer MLE use);.*$/,
       '$1 public reports identify $2; not a certified source determination.'
     )
+    .replace(
+      /^private source snapshot (sha256:[0-9a-f]{64}) captured \S+$/,
+      'retained source record $1'
+    )
+    .replace(/^SIMULATION: source snapshot hard-cap label/, 'SIMULATION: retained hard-cap label')
+    .replace(/^The upstream parser /, 'The source record ')
+    .replace(/realgm\.html/gi, 'pick-source')
+    .replace(/realgm/gi, 'pick-source')
     .replace(/^SalarySwish$/, 'retained-source')
     .replace(/^salaryswish:/, 'sz:')
     .replace(/salaryswish-retained-contract/g, 'retained-contract');
@@ -200,8 +212,7 @@ export async function buildPublicSandboxStart(args: {
       releaseDigest: String(descriptor.descriptor.releaseDigest),
     }
   )) as unknown as JsonObject;
-  const draft = parseSimulationDraftBaseline(args.draftBytes);
-  assertNoSourceTraces(draft.baseline, 'Draft baseline');
+  const privateDraft = parseSimulationDraftBaseline(args.draftBytes);
 
   // 2. Clean.
   const releaseIds = {
@@ -214,8 +225,19 @@ export async function buildPublicSandboxStart(args: {
     releaseIds,
     { from: String(verified.releaseDigest), to: contracts.releaseDigest }
   ) as unknown as Record<string, Record<string, unknown>>;
+  // The draft picks name their source in reference strings; their digest
+  // and world metadata are recomputed by the same parser World creation uses.
+  const cleanDraftBaseline = clean(
+    privateDraft.baseline as unknown as Json,
+    releaseIds,
+    null
+  );
+  const draft = parseSimulationDraftBaseline(
+    Buffer.from(canonicalStringify(cleanDraftBaseline), 'utf8')
+  );
   assertNoSourceTraces(contracts, 'Contracts');
   assertNoSourceTraces(teams, 'Team finances');
+  assertNoSourceTraces(draft, 'Draft picks');
 
   const start: PublicSandboxStart = {
     schemaVersion: PUBLIC_SANDBOX_START_SCHEMA_VERSION,
@@ -243,7 +265,7 @@ export async function buildPublicSandboxStart(args: {
       teams: pkg.teams as unknown as Record<string, Record<string, unknown>>,
       asOf: pkg.asOf,
       seasonId: pkg.seasonId,
-      draft,
+      draft: privateDraft,
     },
   };
 }

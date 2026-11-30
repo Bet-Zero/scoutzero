@@ -58,6 +58,25 @@ describe('public Sandbox starting data cleaning', () => {
     expect(() =>
       assertNoSourceTraces({ path: 'player-scrape/x.json' }, 'Test')
     ).toThrow(/source trace/);
+    expect(() =>
+      assertNoSourceTraces({ sourceRefs: ['realgm.html:HOU:2027'] }, 'Test')
+    ).toThrow(/source trace/);
     expect(() => assertNoSourceTraces({ freeAgency: 'UFA' }, 'Test')).not.toThrow();
+  });
+
+  it('rewords pick references and snapshot notes', () => {
+    expect(neutralString('realgm.html:HOU:2027:abc', ids, null)).toBe(
+      'pick-source:HOU:2027:abc'
+    );
+    expect(
+      neutralString(
+        `private source snapshot sha256:${'c'.repeat(64)} captured 2026-11-14T09:03:37.141Z`,
+        ids,
+        null
+      )
+    ).toBe(`retained source record sha256:${'c'.repeat(64)}`);
+    expect(
+      neutralString('SIMULATION: source snapshot hard-cap label (First Apron)', ids, null)
+    ).toBe('SIMULATION: retained hard-cap label (First Apron)');
   });
 });
