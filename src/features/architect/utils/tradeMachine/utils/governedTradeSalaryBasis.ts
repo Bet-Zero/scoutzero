@@ -28,10 +28,8 @@ import {
   type LifecycleProjectionManifest,
 } from '@/features/architect/utils/contractHistory';
 import { listWorldContractBaselines } from '@/features/architect/utils/contractSource/worldContractBaseline';
-import {
-  resolveContractBaselineWorldCompatibility,
-  loadBundledContractSourceRelease,
-} from '@/features/architect/utils/contractSource/contractSourceRelease';
+import { resolveContractBaselineWorldCompatibility } from '@/features/architect/utils/contractSource/contractSourceRelease';
+import { loadPublicContractHistory } from '@/features/architect/utils/contractSource/publicContractHistory';
 import { resolveGovernedOptionLedgerAuthority } from '@/features/architect/utils/optionDecisions';
 import {
   isDateOnly,
@@ -928,8 +926,8 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
       : null;
   const overlayByLedgerId =
     collectUniqueWorldContractEventLedgers(resolvedWorldTeams);
-  // This already-public, hash-verified accepted release is prior compensation
-  // context only. It cannot replace current books, source roots or Contract terms.
+  // The hash-pinned public contract history (the accepted June 5 release's
+  // salary rows, without source identity) is prior compensation context only. It cannot replace current books, source roots or Contract terms.
   // Failure leaves affected predicates unavailable instead of blocking unrelated players.
   const historicalRelease =
     !software &&
@@ -939,7 +937,7 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
         | { classification?: unknown }
         | undefined
     )?.classification === 'SIMULATION'
-      ? await loadBundledContractSourceRelease().catch(() => null)
+      ? await loadPublicContractHistory().catch(() => null)
       : null;
   const projectedByPlayer = new Map<string, ProjectedContract[]>();
   const amendmentContractsByPlayer = new Map<
@@ -1067,10 +1065,10 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
         draftYear: rosterBios.get(playerId)?.draftYear,
         relatedContracts: relatedContractsByPlayer.get(playerId),
         amendmentContracts: amendmentContractsByPlayer.get(playerId),
-        historicalContracts: historicalRelease?.records
+        historicalContracts: historicalRelease?.contracts
           .filter((record) => record.playerId === playerId)
           .map((record) => ({
-            terms: record.resultingState.terms,
+            terms: record.terms,
             effectiveAt: historicalRelease.effectiveAt,
           })),
         acquisitionHistory: (

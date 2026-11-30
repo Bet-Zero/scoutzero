@@ -19,6 +19,7 @@ import {
 } from './__mocks__/firebase.js';
 import { setContractSourceReleaseLoaderForTests } from '@/features/architect/utils/contractSource/contractSourceRelease';
 import { makeTestContractSourceRelease } from './fixtures/architect/contractSourceRelease';
+import { setPublicContractHistoryLoaderForTests } from '@/features/architect/utils/contractSource/publicContractHistory';
 
 // GitHub Actions currently runs Node 18, where Web Crypto is not exposed on
 // globalThis by default. Match the browser runtime used by release verification
@@ -32,6 +33,16 @@ if (!globalThis.crypto?.subtle) {
 
 const testContractSourceRelease = makeTestContractSourceRelease();
 setContractSourceReleaseLoaderForTests(async () => testContractSourceRelease);
+// Trade timing reads prior salary rows from the public contract history; in
+// tests it is the same fixture release's rows.
+setPublicContractHistoryLoaderForTests(async () => ({
+  historyId: 'test-contract-history',
+  effectiveAt: testContractSourceRelease.effectiveAt,
+  contracts: testContractSourceRelease.records.map((record) => ({
+    playerId: record.playerId,
+    terms: { salaries: record.resultingState.terms.salaries },
+  })),
+}));
 
 // Mock Firebase app initialization
 vi.mock('@/firebaseConfig', () => {

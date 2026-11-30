@@ -10,8 +10,14 @@ import { isTwoWayTradePlayer } from './twoWayTradeSalary';
 type Terms = GovernedContractState['terms'];
 export type TradeTimingContext = {
   relatedContracts?: readonly Terms[];
-  /** Existing accepted history supplies prior compensation only, never current rosters/books. */
-  historicalContracts?: readonly { terms: Terms; effectiveAt: string }[];
+  /**
+   * Existing accepted history supplies prior compensation only, never current
+   * rosters/books; only its salary rows are read.
+   */
+  historicalContracts?: readonly {
+    terms: Pick<Terms, 'salaries'>;
+    effectiveAt: string;
+  }[];
 };
 
 /** Read-only eligibility views; immutable saved Contract states are not changed. */
@@ -77,7 +83,7 @@ function previousSalary(
 ): { value: number | null; conflict: boolean } {
   const first = toEndYear(terms.startSeason);
   if (!first) return { value: null, conflict: false };
-  const rows = (contracts: readonly Terms[]) =>
+  const rows = (contracts: readonly Pick<Terms, 'salaries'>[]) =>
     contracts.flatMap((contract) =>
       contract.salaries.filter(
         (row) => toEndYear(row.season) === first - 1 && !row.voidedByExtension
