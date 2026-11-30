@@ -186,6 +186,70 @@ describe('Sandbox on the real starting data', { timeout: 120_000 }, () => {
     expect(store.version.revision).toBe(2);
   });
 
+  it('refuses a trade that overfills a roster, then routes a three-team trade', async () => {
+    const store = await openReal();
+    const date = '2026-11-14';
+    const tradeCtx = {
+      worldId: store.scopeId,
+      seasonId: '2026-27',
+      source: 'tradeMachine',
+      asOfDate: date,
+      yearKey: '2026-27',
+    };
+    const side = async (
+      code: string,
+      moves: [string, string][],
+      path: 'EXPANDED_TPE' | 'STANDARD_TPE' = 'EXPANDED_TPE'
+    ) => {
+      const team = await getTeam(store.scopeId, code);
+      return {
+        teamCode: code,
+        sends: moves.map(([id, to]) => ({
+          ...(team.players as Row[]).find((p) => p.id === id),
+          playerId: id,
+          tradeTo: to,
+        })),
+        entitlementsOut: [],
+        salaryMatchingElection: createEmptyTradeSalaryMatchingElection(path),
+      };
+    };
+    const trade = (operationId: string, teams: unknown[]) =>
+      applyWorldMutation({
+        userId: 'anonymous-visitor',
+        worldId: store.scopeId,
+        seasonId: '2026-27',
+        mutationType: 'executeTrade',
+        operationId,
+        payload: { asOfDate: date, teams, tradeCtx },
+      });
+
+    const ids = async (code: string) =>
+      ((await getTeam(store.scopeId, code)).players as Row[]).map((p) => p.id);
+    // LAL has 15 Standard players; receiving two for one would leave it 16.
+    const before = await ids('LAL');
+    const overfilled = await trade('sandbox_overfilled_1', [
+      await side('LAL', [['jarred_vanderbilt', 'BOS']]),
+      await side('BOS', [['sam_hauser', 'LAL']]),
+      // DAL only sends salary out.
+      await side('DAL', [['marcus_sasser', 'LAL']], 'STANDARD_TPE'),
+    ]);
+    expect(overfilled.success).toBe(false);
+    expect(JSON.stringify(overfilled)).toMatch(/16 standard contracts \(max 15\)/);
+    expect(await ids('LAL')).toEqual(before);
+    expect(store.version.revision).toBe(0);
+
+    const threeTeam = await trade('sandbox_three_team_1', [
+      await side('LAL', [['jarred_vanderbilt', 'BOS']]),
+      await side('BOS', [['sam_hauser', 'DAL']]),
+      await side('DAL', [['max_christie', 'LAL']]),
+    ]);
+    expect(threeTeam.error ?? null).toBeNull();
+    expect(await ids('BOS')).toContain('jarred_vanderbilt');
+    expect(await ids('DAL')).toContain('sam_hauser');
+    expect(await ids('LAL')).toContain('max_christie');
+    expect(store.version.revision).toBe(1);
+  });
+
   it('replaces an untouched Sandbox on older data, and keeps one with moves', async () => {
     const storage = createMemorySandboxStorage();
     const old = await openSandbox({
