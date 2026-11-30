@@ -55,6 +55,7 @@ import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
 /** Action families that run in Sandbox through this pipeline. */
 export const SANDBOX_ACTIVATED_MUTATION_TYPES: ReadonlySet<string> = new Set([
   'executeTrade',
+  'waivePlayer',
 ]);
 
 import {

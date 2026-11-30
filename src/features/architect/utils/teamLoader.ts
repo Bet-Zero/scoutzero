@@ -342,6 +342,11 @@ export async function getPlayer(
     throw new Error('teamCode and playerId are required');
   }
 
+  const sandbox = worldId ? sandboxStoreForScope(worldId) : null;
+  if (sandbox && worldId) {
+    return getSandboxPlayer(sandbox, worldId, teamCode, playerId);
+  }
+
   // Get base player
   const basePlayerSnap = await getDoc(basePlayerRef(playerId));
   if (!basePlayerSnap.exists()) {
@@ -360,11 +365,9 @@ export async function getPlayer(
 
   // Try world-specific player override
   // Path: architect_worlds/{worldId}/teams/{teamCode}/players/{playerId}
-  const playerOverrideRef = worldPlayerRef(worldId, teamCode, playerId);
-  const sandbox = sandboxStoreForScope(worldId);
-  const playerOverrideSnap = sandbox
-    ? await sandboxDocument(sandbox, `teams/${teamCode}/players/${playerId}`)
-    : await getDoc(playerOverrideRef);
+  const playerOverrideSnap = await getDoc(
+    worldPlayerRef(worldId, teamCode, playerId)
+  );
 
   if (playerOverrideSnap.exists()) {
     const override = readPlayerDoc(
@@ -394,6 +397,47 @@ export async function getPlayer(
 
   // Fall back to base
   return basePlayer;
+}
+
+/**
+ * A Sandbox player comes only from this Sandbox: the player its team document
+ * carries from the starting data, with any player document a move wrote on
+ * top. It never reads the shared base player collection, whose facts can
+ * differ from the Sandbox's own starting data.
+ */
+async function getSandboxPlayer(
+  sandbox: NonNullable<ReturnType<typeof sandboxStoreForScope>>,
+  worldId: string,
+  teamCode: string,
+  playerId: string
+): Promise<PlayerLike> {
+  const teamPath = `teams/${teamCode}`;
+  const [teamSnap, overrideSnap] = await Promise.all([
+    sandboxDocument(sandbox, teamPath),
+    sandboxDocument(sandbox, `${teamPath}/players/${playerId}`),
+  ]);
+  const team = readArchitectRecord(teamSnap.data()) ?? {};
+  const carried = [team.players, team.roster]
+    .flatMap((list) => (Array.isArray(list) ? list : []))
+    .find((entry) => {
+      const record = readArchitectRecord(entry);
+      return record?.id === playerId || record?.playerId === playerId;
+    });
+  const override = overrideSnap.exists()
+    ? readPlayerDoc(
+        overrideSnap.data(),
+        playerId,
+        `architect_worlds/${worldId}/${teamPath}/players/${playerId}`
+      )
+    : null;
+  if (!carried) {
+    if (override) return override;
+    throw new Error(`Player ${playerId} is not on ${teamCode} in this Sandbox.`);
+  }
+  return mergePlayerOverride(
+    readPlayerDoc(carried, playerId, `architect_worlds/${worldId}/${teamPath}`),
+    override
+  );
 }
 
 /**
