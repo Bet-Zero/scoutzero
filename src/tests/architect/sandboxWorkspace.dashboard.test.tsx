@@ -5,12 +5,20 @@
  * it as Sandbox, never stores it as the account's World, and the selector
  * treats it as the Sandbox choice. With the switch off nothing changes.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, renderHook, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   enabled: false,
   openBrowserSandbox: vi.fn(),
+  resetBrowserSandbox: vi.fn(),
   loadWorldTeamData: vi.fn(),
   getWorldMetadata: vi.fn(),
   getLeague: vi.fn(),
@@ -22,6 +30,7 @@ vi.mock('@/features/architect/workspace/sandboxRollout', () => ({
 }));
 vi.mock('@/features/architect/workspace/browserSandbox', () => ({
   openBrowserSandbox: mocks.openBrowserSandbox,
+  resetBrowserSandbox: mocks.resetBrowserSandbox,
 }));
 vi.mock('@/features/architect/utils/worldTeamData', () => ({
   loadWorldTeamData: mocks.loadWorldTeamData,
@@ -75,6 +84,8 @@ beforeEach(() => {
   mocks.getLeague.mockResolvedValue([]);
   mocks.listUserWorlds.mockResolvedValue([]);
 });
+
+afterEach(() => cleanup());
 
 const renderState = () =>
   renderHook(() =>
@@ -189,6 +200,104 @@ describe('unified Sandbox in the dashboard', () => {
       screen.getByRole('option', { name: 'Sandbox (saved on this browser)' })
     ).toBeTruthy();
     expect(screen.getByText(/Saved on this browser until you reset it/)).toBeTruthy();
+  });
+
+  it('resets the Sandbox only after confirmation, then opens the new one', async () => {
+    const setActiveWorld = vi.fn();
+    mocks.resetBrowserSandbox.mockResolvedValue({ scopeId: 'sandbox-abc123def456-g2' });
+    const confirm = vi.spyOn(window, 'confirm');
+    render(
+      <WorldSelector
+        userId="user_1"
+        activeWorldOwner={{ worldId: SCOPE, identityToken: 1, setActiveWorld }}
+        worldModeBoundary={{
+          kind: 'sandbox',
+          worldId: SCOPE,
+          onReloadWorldData: async () => null,
+        }}
+      />
+    );
+    const button = await screen.findByRole('button', { name: 'Reset Sandbox' });
+
+    confirm.mockReturnValueOnce(false);
+    fireEvent.click(button);
+    expect(mocks.resetBrowserSandbox).not.toHaveBeenCalled();
+    expect(setActiveWorld).not.toHaveBeenCalled();
+
+    confirm.mockReturnValueOnce(true);
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(setActiveWorld).toHaveBeenCalledWith('sandbox-abc123def456-g2')
+    );
+    expect(mocks.resetBrowserSandbox).toHaveBeenCalledTimes(1);
+    expect(confirm.mock.calls[1][0]).toMatch(/Every move saved on this browser will be gone/);
+
+    mocks.resetBrowserSandbox.mockRejectedValueOnce(new Error('storage blocked.'));
+    confirm.mockReturnValueOnce(true);
+    fireEvent.click(button);
+    expect(
+      await screen.findByText(/The Sandbox could not be reset: storage blocked\. Nothing was reset\./)
+    ).toBeTruthy();
+    expect(setActiveWorld).toHaveBeenCalledTimes(1);
+    confirm.mockRestore();
+  });
+
+  it('keeps a newer selection when a reset finishes late', async () => {
+    const setActiveWorld = vi.fn();
+    let finishReset: (value: { scopeId: string }) => void = () => undefined;
+    mocks.resetBrowserSandbox.mockReturnValue(
+      new Promise((resolve) => {
+        finishReset = resolve;
+      })
+    );
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const boundary = {
+      kind: 'sandbox' as const,
+      worldId: SCOPE,
+      onReloadWorldData: async () => null,
+    };
+    const { rerender } = render(
+      <WorldSelector
+        userId="user_1"
+        activeWorldOwner={{ worldId: SCOPE, identityToken: 1, setActiveWorld }}
+        worldModeBoundary={boundary}
+      />
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Reset Sandbox' }));
+    // While the reset runs the World choice is locked.
+    expect(
+      (screen.getByLabelText(/world/i, { selector: 'select' }) as HTMLSelectElement)
+        .disabled
+    ).toBe(true);
+    // The visitor ends up on a saved World before the reset finishes.
+    rerender(
+      <WorldSelector
+        userId="user_1"
+        activeWorldOwner={{ worldId: 'world_1', identityToken: 2, setActiveWorld }}
+        worldModeBoundary={{
+          kind: 'world',
+          worldId: 'world_1',
+          onReloadWorldData: async () => null,
+        }}
+      />
+    );
+    finishReset({ scopeId: 'sandbox-abc123def456-g2' });
+    await waitFor(() => expect(mocks.resetBrowserSandbox).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(setActiveWorld).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
+  it('offers no Reset for the old local Sandbox or a saved World', async () => {
+    render(
+      <WorldSelector
+        userId="user_1"
+        activeWorldOwner={{ worldId: null, identityToken: 1, setActiveWorld: vi.fn() }}
+        worldModeBoundary={{ kind: 'sandbox', worldId: null, onReloadWorldData: null }}
+      />
+    );
+    await screen.findByLabelText(/world/i, { selector: 'select' });
+    expect(screen.queryByRole('button', { name: 'Reset Sandbox' })).toBeNull();
   });
 
   it('refuses action families not yet activated for Sandbox', async () => {

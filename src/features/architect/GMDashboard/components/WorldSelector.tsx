@@ -38,6 +38,7 @@ import {
   readPendingWorldCreation,
 } from '@/features/architect/utils/worldManager';
 import { DeleteWorldModal } from './DeleteWorldModal';
+import { resetBrowserSandbox } from '@/features/architect/workspace/browserSandbox';
 import { resolveContractBaselineWorldCompatibility } from '@/features/architect/utils/contractSource/contractSourceRelease';
 import { simulationAssumptionsForWorld } from '@/features/architect/utils/simulationAssumptions';
 
@@ -120,6 +121,9 @@ const SANDBOX_HELPER_COPY =
   'Saved worlds are the primary Architect workspace. Sandbox is a local preview only; world date, season advance, and offer sheets require a saved world.';
 // The unified Sandbox (rollout switch on): saved on this browser, same rules.
 const BROWSER_SANDBOX_OPTION_LABEL = 'Sandbox (saved on this browser)';
+const RESET_SANDBOX_CONFIRM =
+  'Reset the Sandbox? Every move saved on this browser will be gone, and the Sandbox starts again from the current NBA data. This cannot be undone.';
+
 const BROWSER_SANDBOX_HELPER_COPY =
   'Saved on this browser until you reset it, with the same rules and money as a saved World. Actions that still need a saved World say so.';
 
@@ -158,6 +162,7 @@ export function WorldSelector({
   const [hasPendingCreation, setHasPendingCreation] = useState(false);
   const currentWorldId = useRef(worldId);
   currentWorldId.current = worldId;
+  const [isResettingSandbox, setIsResettingSandbox] = useState(false);
   const currentUserId = useRef(userId);
   currentUserId.current = userId;
   const isMounted = useRef(false);
@@ -256,6 +261,29 @@ export function WorldSelector({
     },
     [confirmContextExit, onWorldChange, selectedWorldId, setActiveWorld]
   );
+
+  // Reset starts a new Sandbox generation on the current data. A failed
+  // reset leaves the stored Sandbox exactly as it was.
+  const handleResetSandbox = useCallback(async () => {
+    if (!confirmContextExit('reset-sandbox')) return;
+    if (!window.confirm(RESET_SANDBOX_CONFIRM)) return;
+    setIsResettingSandbox(true);
+    setError('');
+    const startedFrom = currentWorldId.current;
+    try {
+      const store = await resetBrowserSandbox();
+      // Open the reset Sandbox only if the visitor is still on the Sandbox
+      // they reset; a newer selection stays where it is.
+      if (currentWorldId.current !== startedFrom) return;
+      setActiveWorld(store.scopeId);
+      onWorldChange?.(store.scopeId);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setError(`The Sandbox could not be reset: ${message} Nothing was reset.`);
+    } finally {
+      setIsResettingSandbox(false);
+    }
+  }, [confirmContextExit, onWorldChange, setActiveWorld]);
 
   const currentSelectionAction = useRef(commitActiveWorldSelection);
   currentSelectionAction.current = commitActiveWorldSelection;
@@ -687,7 +715,7 @@ export function WorldSelector({
             }
             onChange={handleWorldSelect}
             className="bg-[#1a1a1a] text-white text-sm px-2 py-1 rounded border border-white/10 min-w-[140px]"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isResettingSandbox}
           >
             <option value="">
               {isBrowserSandbox
@@ -736,6 +764,16 @@ export function WorldSelector({
               ? BROWSER_SANDBOX_HELPER_COPY
               : SANDBOX_HELPER_COPY}
           </span>
+        )}
+        {isBrowserSandbox && (
+          <button
+            type="button"
+            onClick={() => void handleResetSandbox()}
+            disabled={isResettingSandbox}
+            className="self-start text-[10px] text-white/60 underline underline-offset-2 hover:text-white disabled:opacity-50 pl-0.5"
+          >
+            {isResettingSandbox ? 'Resetting Sandbox…' : 'Reset Sandbox'}
+          </button>
         )}
         {isWorldBacked && currentContractCompatibility?.compatible && (
           <span
