@@ -1,4 +1,8 @@
 /** Non-serializable, exact-operation handoff. No metadata field is permission. */
+import {
+  SANDBOX_OWNER,
+  isSandboxScopeId,
+} from '@/features/architect/workspace/sandboxStore';
 import { isSyntheticDraftReviewEnvironment } from '@/firebaseConfig';
 import {
   getLoadedGovernedDraftWorld,
@@ -157,8 +161,13 @@ export async function prepareGovernedDraftWorldCapability(args: {
 }) {
   const loaded = getLoadedGovernedDraftWorld(args.state);
   if (!loaded) return undefined;
+  // A Sandbox is owned by possession: only its active scope is reachable
+  // (sandboxStoreForScope), and it records SANDBOX_OWNER, not an account.
+  const owned = isSandboxScopeId(args.worldId)
+    ? loaded.metadata.createdBy === SANDBOX_OWNER
+    : loaded.metadata.createdBy === args.userId;
   if (
-    loaded.metadata.createdBy !== args.userId ||
+    !owned ||
     args.seasonId !== loaded.baseline.seasonId ||
     args.asOfDate !== loaded.metadata.asOfDate ||
     !/^[A-Za-z0-9_-]{1,100}$/.test(args.operationId) ||

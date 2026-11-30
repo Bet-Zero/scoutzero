@@ -73,6 +73,12 @@ export function sandboxScopeId(instanceId: string, generation: number): string {
   return `sandbox-${instanceId}-g${generation}`;
 }
 
+/**
+ * The owner recorded in a Sandbox's metadata. A Sandbox belongs to whoever
+ * holds it in their browser, whatever their (possibly anonymous) account.
+ */
+export const SANDBOX_OWNER = 'sandbox-local';
+
 export function isSandboxScopeId(scopeId: string | null | undefined): boolean {
   return (
     typeof scopeId === 'string' && /^sandbox-[A-Za-z0-9]+-g\d+$/.test(scopeId)
