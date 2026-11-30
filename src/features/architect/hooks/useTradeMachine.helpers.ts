@@ -272,3 +272,41 @@ export function augmentTeamWithExceptions(team: UnknownRecord | null) {
   // placeholder exceptions: they would become spending room in validation.
   return team;
 }
+
+type MinimumAcquisitionSlot = {
+  salaryMatchingElection?: {
+    minimumExceptionPlayerIds?: string[];
+  } | null;
+};
+
+/**
+ * A separate Minimum Exception pick names one incoming player. Drops picks
+ * whose player no longer comes to that team, returning the same array when
+ * nothing changed (so a React state update settles).
+ */
+export function pruneRemovedMinimumAcquisitions<
+  T extends MinimumAcquisitionSlot,
+>(
+  slots: T[],
+  incoming: ReadonlyArray<{ players?: ReadonlyArray<Record<string, unknown>> }>
+): T[] {
+  let changed = false;
+  const next = slots.map((slot, index) => {
+    const election = slot.salaryMatchingElection;
+    const picked = election?.minimumExceptionPlayerIds;
+    if (!election || !picked?.length) return slot;
+    const arriving = new Set(
+      (incoming[index]?.players ?? []).map((player) =>
+        String(player.player_id ?? player.id ?? '')
+      )
+    );
+    const kept = picked.filter((id) => arriving.has(id));
+    if (kept.length === picked.length) return slot;
+    changed = true;
+    return {
+      ...slot,
+      salaryMatchingElection: { ...election, minimumExceptionPlayerIds: kept },
+    };
+  });
+  return changed ? next : slots;
+}
