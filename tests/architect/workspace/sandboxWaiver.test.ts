@@ -1,0 +1,172 @@
+/**
+ * Waivers in the Sandbox: the saved-World waiver pipeline runs on the real
+ * public starting data and commits to this browser. Standard, stretch and
+ * buyout waivers apply; a waiver whose Contract still has an undecided option
+ * stops with nothing saved. A Sandbox player comes from the Sandbox's own
+ * starting data, never the shared base player collection.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/firebaseConfig', () => ({
+  isSyntheticDraftReviewEnvironment: () => false,
+  isGovernedDraftFixtureEnvironment: () => false,
+  isSimulationDraftLiveEnabled: () => true,
+  db: {},
+  functions: {},
+  auth: {},
+}));
+
+import { applyWorldMutation } from '@/features/architect/utils/mutationPipeline';
+import { getPlayer, getTeam } from '@/features/architect/utils/teamLoader';
+import { openBrowserSandbox } from '@/features/architect/workspace/browserSandbox';
+import {
+  parseSandboxStart,
+  type SandboxStart,
+} from '@/features/architect/workspace/sandboxStart';
+import { createMemorySandboxStorage } from '@/features/architect/workspace/sandboxStore';
+import { registerActiveSandbox } from '@/features/architect/workspace/workspaceRegistry';
+
+const FILE = join(
+  __dirname,
+  '../../../public/architect/sandbox-starts/scoutzero-start-2026-11-14-v1.json'
+);
+const RECEIVED_AT = '2026-11-14T12:00:00-05:00';
+let start: SandboxStart;
+
+beforeAll(async () => {
+  start = await parseSandboxStart(readFileSync(FILE, 'utf8'));
+});
+afterEach(() => registerActiveSandbox(null));
+
+type Row = Record<string, unknown>;
+
+const openReal = () =>
+  openBrowserSandbox({
+    storage: createMemorySandboxStorage(),
+    loadStart: async () => start,
+    now: () => '2026-11-30T00:00:00.000Z',
+  });
+
+function waive(
+  scopeId: string,
+  teamCode: string,
+  playerId: string,
+  contractId: string,
+  path: 'standard' | 'waive-and-stretch' | 'buyout',
+  buyoutReduction = 0
+) {
+  const buyout = path === 'buyout';
+  return applyWorldMutation({
+    userId: 'anonymous-visitor',
+    worldId: scopeId,
+    seasonId: '2026-27',
+    mutationType: 'waivePlayer',
+    operationId: `sandbox_waive_${playerId}`,
+    payload: {
+      teamCode,
+      playerId,
+      contractId,
+      asOfDate: '2026-11-14',
+      stretch: path === 'waive-and-stretch',
+      buyout,
+      buyoutAmount: buyoutReduction,
+      waiverProposal: {
+        proposalVersion: 1,
+        contractId,
+        path,
+        leagueReceivedAt: RECEIVED_AT,
+        writtenStretchElection: path === 'waive-and-stretch',
+        buyoutReduction,
+        writtenBuyoutAgreement: buyout,
+        playerSignatureRecorded: buyout,
+        teamSignatureRecorded: buyout,
+      },
+    },
+  });
+}
+
+const playerIds = async (scopeId: string, teamCode: string) =>
+  ((await getTeam(scopeId, teamCode)).players as Row[]).map((p) => p.id);
+const deadCapFor = async (scopeId: string, teamCode: string, playerId: string) =>
+  ((await getTeam(scopeId, teamCode)).deadCap as Row[]).find(
+    (row) => row.playerId === playerId
+  );
+
+describe('waivers in the Sandbox', { timeout: 120_000 }, () => {
+  it('waives, stretches and buys out on the real starting data', async () => {
+    const store = await openReal();
+
+    const standard = await waive(
+      store.scopeId,
+      'BOS',
+      'luka_garza',
+      'sz:luka-garza:july-8-2025:2025-26:2026-27:veteran-contract',
+      'standard'
+    );
+    expect(standard.error ?? null).toBeNull();
+    expect(await playerIds(store.scopeId, 'BOS')).not.toContain('luka_garza');
+    expect(await deadCapFor(store.scopeId, 'BOS', 'luka_garza')).toMatchObject({
+      waiveDate: RECEIVED_AT,
+    });
+
+    const stretch = await waive(
+      store.scopeId,
+      'BOS',
+      'sam_hauser',
+      'sz:sam-hauser:july-23-2024:2025-26:2028-29:veteran-extension',
+      'waive-and-stretch'
+    );
+    expect(stretch.error ?? null).toBeNull();
+    expect(await playerIds(store.scopeId, 'BOS')).not.toContain('sam_hauser');
+    expect(
+      ((await deadCapFor(store.scopeId, 'BOS', 'sam_hauser'))?.amountByYear as Row[])
+        .map((row) => row.season)
+    ).toEqual(['2026-27', '2027-28', '2028-29']);
+
+    const buyout = await waive(
+      store.scopeId,
+      'LAL',
+      'jake_laravia',
+      'sz:jake-laravia:july-6-2025:2025-26:2026-27:veteran-contract',
+      'buyout',
+      1_000_000
+    );
+    expect(buyout.error ?? null).toBeNull();
+    expect(await playerIds(store.scopeId, 'LAL')).not.toContain('jake_laravia');
+    // While the waiver is pending the full protected salary stays on the
+    // books; the written reduction applies at expiry.
+    expect(await deadCapFor(store.scopeId, 'LAL', 'jake_laravia')).toMatchObject({
+      amountByYear: [{ season: '2026-27', amount: 6_000_000 }],
+      waiveDate: RECEIVED_AT,
+    });
+    expect(store.version.revision).toBe(3);
+  });
+
+  it('stops a waiver that needs an undecided option, with nothing saved', async () => {
+    const store = await openReal();
+    const before = await getTeam(store.scopeId, 'LAL');
+    const result = await waive(
+      store.scopeId,
+      'LAL',
+      'jaden_hardy',
+      'sz:jaden-hardy:october-22-2024:2025-26:2027-28:veteran-extension',
+      'standard'
+    );
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/TO decision for 2027-28 is unresolved/);
+    expect(await getTeam(store.scopeId, 'LAL')).toEqual(before);
+    expect(store.version.revision).toBe(0);
+  });
+
+  it('reads a Sandbox player from the Sandbox, not the base collection', async () => {
+    const store = await openReal();
+    // No base player documents exist here; the Sandbox's own data is enough.
+    const player = await getPlayer(store.scopeId, 'LAL', 'jake_laravia');
+    expect(player).toMatchObject({ id: 'jake_laravia' });
+    await expect(getPlayer(store.scopeId, 'LAL', 'sam_hauser')).rejects.toThrow(
+      /not on LAL in this Sandbox/
+    );
+  });
+});
