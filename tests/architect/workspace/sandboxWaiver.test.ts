@@ -20,6 +20,7 @@ vi.mock('@/firebaseConfig', () => ({
 
 import { applyWorldMutation } from '@/features/architect/utils/mutationPipeline';
 import { getPlayer, getTeam } from '@/features/architect/utils/teamLoader';
+import { loadWorldGovernedWaiverEntries } from '@/features/architect/utils/waivers/worldWaiverAuthority';
 import { openBrowserSandbox } from '@/features/architect/workspace/browserSandbox';
 import {
   parseSandboxStart,
@@ -158,6 +159,40 @@ describe('waivers in the Sandbox', { timeout: 120_000 }, () => {
     expect(result.error).toMatch(/TO decision for 2027-28 is unresolved/);
     expect(await getTeam(store.scopeId, 'LAL')).toEqual(before);
     expect(store.version.revision).toBe(0);
+  });
+
+  it('stops a waiver that would also end a signed later extension', async () => {
+    const store = await openReal();
+    const before = await getTeam(store.scopeId, 'DAL');
+    // Naji Marshall's 2026-27 Contract is followed by a signed 2027-28 to
+    // 2029-30 extension whose protected salary the waiver does not count.
+    const result = await waive(
+      store.scopeId,
+      'DAL',
+      'naji_marshall',
+      'sz:naji-marshall:july-6-2024:2024-25:2026-27:veteran-contract',
+      'standard'
+    );
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/signed later Contract \(an extension\)/);
+    expect(await getTeam(store.scopeId, 'DAL')).toEqual(before);
+    expect(store.version.revision).toBe(0);
+
+    // The Full Cap Table shows the same stop before the action is offered.
+    const entries = await loadWorldGovernedWaiverEntries({
+      worldId: store.scopeId,
+      teamId: 'DAL',
+      worldAsOfDate: '2026-11-14',
+    });
+    const marshall = entries.find(
+      (entry) =>
+        entry.contractId ===
+        'sz:naji-marshall:july-6-2024:2024-25:2026-27:veteran-contract'
+    );
+    expect(marshall?.availability).toMatchObject({
+      status: 'needs-input',
+      reasons: [expect.stringMatching(/signed later Contract/)],
+    });
   });
 
   it('reads a Sandbox player from the Sandbox, not the base collection', async () => {

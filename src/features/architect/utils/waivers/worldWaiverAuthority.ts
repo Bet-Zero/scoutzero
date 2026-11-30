@@ -33,6 +33,52 @@ function latestState(ledgerInput: ContractEventLedgerPayload) {
   return chain?.at(-1)?.resultingState ?? null;
 }
 
+/**
+ * A waiver ends the player's Contract, and with it any later Contract he has
+ * already signed (a signed extension that has not started yet). Those later
+ * seasons' protected compensation is not counted by the waiver, so it would
+ * silently leave the books. Until it is, a waiver of a player with another
+ * current Contract stops before anything is written.
+ */
+function laterSignedContractReason(
+  ledgers: readonly ContractEventLedgerPayload[],
+  waived: NonNullable<ReturnType<typeof latestState>>
+): string | null {
+  const seasons = (state: NonNullable<ReturnType<typeof latestState>>) =>
+    state.terms.salaries.map((row) => row.season).sort();
+  const waivedEnd = seasons(waived).at(-1);
+  if (!waivedEnd) return null;
+  for (const ledger of ledgers) {
+    let state;
+    try {
+      state = latestState(ledger);
+    } catch {
+      continue;
+    }
+    if (
+      !state ||
+      state.playerId !== waived.playerId ||
+      state.contractId === waived.contractId
+    )
+      continue;
+    const start = seasons(state)[0];
+    if (start && start > waivedEnd)
+      return 'This player also has a signed later Contract (an extension). A waiver would end it too, and its protected salary is not counted yet, so this waiver is not available.';
+  }
+  return null;
+}
+
+function waiverLedgers(
+  ledgers: readonly ContractEventLedgerPayload[],
+  overlays: readonly ContractEventLedgerPayload[] | null | undefined
+) {
+  const overlayIds = new Set((overlays ?? []).map((ledger) => ledger.ledgerId));
+  return [
+    ...ledgers.filter((ledger) => !overlayIds.has(ledger.ledgerId)),
+    ...(overlays ?? []),
+  ];
+}
+
 async function baselineContext(worldId: string) {
   const [documents, metadata] = await Promise.all([
     listWorldContractBaselines(worldId),
@@ -89,30 +135,41 @@ export async function loadWorldGovernedWaiverEntries({
     }
     const state = latestState(authority.currentLedger);
     if (!state || state.teamId !== teamId) continue;
+    const laterContract = laterSignedContractReason(
+      waiverLedgers(context.ledgers, overlays),
+      state
+    );
     entries.push(
       Object.freeze({
         playerId: state.playerId,
         contractId: state.contractId,
         authority,
-        availability: overlayError
+        availability: laterContract
           ? Object.freeze({
-              status: 'incompatible' as const,
+              status: 'needs-input' as const,
               playerId: state.playerId,
               contractId: state.contractId,
-              reasons: Object.freeze([
-                `Saved Contract history is incompatible: ${overlayError}`,
-              ]),
+              reasons: Object.freeze([laterContract]),
             })
-          : inspectGovernedWaiver({
-              authority,
-              existingLifecycles,
-              worldId,
-              teamId,
-              playerId: state.playerId,
-              contractId: state.contractId,
-              worldAsOfDate,
-              resolvedState: state,
-            }),
+          : overlayError
+            ? Object.freeze({
+                status: 'incompatible' as const,
+                playerId: state.playerId,
+                contractId: state.contractId,
+                reasons: Object.freeze([
+                  `Saved Contract history is incompatible: ${overlayError}`,
+                ]),
+              })
+            : inspectGovernedWaiver({
+                authority,
+                existingLifecycles,
+                worldId,
+                teamId,
+                playerId: state.playerId,
+                contractId: state.contractId,
+                worldAsOfDate,
+                resolvedState: state,
+              }),
       })
     );
   }
@@ -140,6 +197,11 @@ export async function loadWorldGovernedWaiverAuthority({
   const overlay = (overlays ?? []).find(
     (ledger) => ledger.ledgerId === baselineLedger.ledgerId
   );
+  const state = latestState(overlay ?? baselineLedger);
+  const laterContract = state
+    ? laterSignedContractReason(waiverLedgers(context.ledgers, overlays), state)
+    : null;
+  if (laterContract) throw new Error(laterContract);
   return resolveGovernedOptionLedgerAuthority({
     baselineLedger,
     overlayLedger: overlay,
