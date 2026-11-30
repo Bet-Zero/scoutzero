@@ -62,8 +62,11 @@ export const validationFlags: ValidationFlags = {
   // These legacy calendar heuristics only warn. The governed trade salary
   // basis owns the blocking timing rules on the official calendar: signing
   // bars, the deadline and last-Season bars (CBA2-L03.14 to CBA2-L03.18).
-  // Known gap: nothing yet blocks the July Moratorium (CBA2-L03.15), which a
-  // World reaches on moving into a new Salary Cap Year (July 1).
+  // Known gap: nothing yet blocks the July Moratorium (CBA2-L03.15). Only
+  // Season Advance reaches it (a World lands on July 1 of the new Salary Cap
+  // Year), and that workflow is post-V1 (V1 contract W11). The bar must land
+  // with it, together with the synthetic draft-review worlds that trade on
+  // July 1 today.
   timingEnforcement: 'warn',
   reAcquisition: 'error', // Player re-acquisition rules
   moratorium: { startMonth: 6, startDay: 1, endMonth: 6, endDay: 6 }, // July 1-6 (0-based month)
