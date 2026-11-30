@@ -193,6 +193,13 @@ describe('waivers in the Sandbox', { timeout: 120_000 }, () => {
       status: 'needs-input',
       reasons: [expect.stringMatching(/signed later Contract/)],
     });
+    // A player whose only Contract is the waived one is not stopped by it.
+    const gafford = entries.find((entry) =>
+      entry.contractId.startsWith('sz:daniel-gafford:')
+    );
+    expect(gafford?.availability.reasons ?? []).not.toContainEqual(
+      expect.stringMatching(/signed later Contract/)
+    );
   });
 
   it('reads a Sandbox player from the Sandbox, not the base collection', async () => {

@@ -40,14 +40,13 @@ function latestState(ledgerInput: ContractEventLedgerPayload) {
  * silently leave the books. Until it is, a waiver of a player with another
  * current Contract stops before anything is written.
  */
-function laterSignedContractReason(
-  ledgers: readonly ContractEventLedgerPayload[],
-  waived: NonNullable<ReturnType<typeof latestState>>
-): string | null {
-  const seasons = (state: NonNullable<ReturnType<typeof latestState>>) =>
-    state.terms.salaries.map((row) => row.season).sort();
-  const waivedEnd = seasons(waived).at(-1);
-  if (!waivedEnd) return null;
+type ContractSpan = { contractId: string; first: string; last: string };
+
+/** Each player's current Contracts and their season spans, read once per load. */
+function contractSpansByPlayer(
+  ledgers: readonly ContractEventLedgerPayload[]
+): Map<string, ContractSpan[]> {
+  const byPlayer = new Map<string, ContractSpan[]>();
   for (const ledger of ledgers) {
     let state;
     try {
@@ -55,17 +54,31 @@ function laterSignedContractReason(
     } catch {
       continue;
     }
-    if (
-      !state ||
-      state.playerId !== waived.playerId ||
-      state.contractId === waived.contractId
-    )
-      continue;
-    const start = seasons(state)[0];
-    if (start && start > waivedEnd)
-      return 'This player also has a signed later Contract (an extension). A waiver would end it too, and its protected salary is not counted yet, so this waiver is not available.';
+    if (!state) continue;
+    const seasons = state.terms.salaries.map((row) => row.season).sort();
+    const first = seasons[0];
+    const last = seasons.at(-1);
+    if (!first || !last) continue;
+    const spans = byPlayer.get(state.playerId) ?? [];
+    spans.push({ contractId: state.contractId, first, last });
+    byPlayer.set(state.playerId, spans);
   }
-  return null;
+  return byPlayer;
+}
+
+function laterSignedContractReason(
+  spansByPlayer: ReadonlyMap<string, readonly ContractSpan[]>,
+  playerId: string,
+  contractId: string
+): string | null {
+  const spans = spansByPlayer.get(playerId) ?? [];
+  const waived = spans.find((span) => span.contractId === contractId);
+  if (!waived) return null;
+  return spans.some(
+    (span) => span.contractId !== contractId && span.first > waived.last
+  )
+    ? 'This player also has a signed later Contract (an extension). A waiver would end it too, and its protected salary is not counted yet, so this waiver is not available.'
+    : null;
 }
 
 function waiverLedgers(
@@ -110,6 +123,9 @@ export async function loadWorldGovernedWaiverEntries({
     (overlays ?? []).map((ledger) => [ledger.ledgerId, ledger] as const)
   );
   const entries: WorldGovernedWaiverEntry[] = [];
+  const spansByPlayer = contractSpansByPlayer(
+    waiverLedgers(context.ledgers, overlays)
+  );
   for (const baselineLedger of context.ledgers) {
     let authority: GovernedOptionLedgerAuthority;
     let overlayError: string | null = null;
@@ -136,8 +152,9 @@ export async function loadWorldGovernedWaiverEntries({
     const state = latestState(authority.currentLedger);
     if (!state || state.teamId !== teamId) continue;
     const laterContract = laterSignedContractReason(
-      waiverLedgers(context.ledgers, overlays),
-      state
+      spansByPlayer,
+      state.playerId,
+      state.contractId
     );
     entries.push(
       Object.freeze({
@@ -199,7 +216,11 @@ export async function loadWorldGovernedWaiverAuthority({
   );
   const state = latestState(overlay ?? baselineLedger);
   const laterContract = state
-    ? laterSignedContractReason(waiverLedgers(context.ledgers, overlays), state)
+    ? laterSignedContractReason(
+        contractSpansByPlayer(waiverLedgers(context.ledgers, overlays)),
+        state.playerId,
+        state.contractId
+      )
     : null;
   if (laterContract) throw new Error(laterContract);
   return resolveGovernedOptionLedgerAuthority({
