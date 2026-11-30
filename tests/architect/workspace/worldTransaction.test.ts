@@ -138,7 +138,7 @@ describe('runWorldTransaction for a Sandbox', () => {
   });
 
   it('routes a world-document update to the Sandbox', async () => {
-    const { store, ref } = await sandbox();
+    const { ref } = await sandbox();
     await updateWorldDoc(ref(), { stats: { totalTrades: 1 } });
     const snapshot = await readWorldDoc(ref());
     expect(snapshot.data()).toMatchObject({ stats: { totalTrades: 1 } });
