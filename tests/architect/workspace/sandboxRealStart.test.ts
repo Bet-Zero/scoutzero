@@ -202,4 +202,34 @@ describe('Sandbox on the real starting data', { timeout: 120_000 }, () => {
     const reopened = await openBrowserSandbox({ storage: kept, loadStart: async () => start, now: NOW });
     expect(reopened.version.sourceVersion).toBe('older-start-v1');
   });
+
+  it('keeps a move another tab saved while the upgrade was being decided', async () => {
+    const real = createMemorySandboxStorage();
+    const old = await openSandbox({
+      storage: real,
+      currentSourceVersion: 'older-start-v1',
+      now: NOW,
+      buildBaseline: async (_version, scopeId) => ({ '': { worldId: scopeId } }),
+    });
+    const untouched = await real.readCheckpoint();
+    // Another tab saves its first move after this tab saw revision 0.
+    await old.runTransaction(async (tx) => {
+      tx.update('', { lastModifiedTeams: ['LAL'] });
+    });
+    registerActiveSandbox(null);
+    let firstRead = true;
+    const racing = {
+      ...real,
+      readCheckpoint: async () => {
+        if (firstRead) {
+          firstRead = false;
+          return untouched;
+        }
+        return real.readCheckpoint();
+      },
+    };
+    const reopened = await openBrowserSandbox({ storage: racing, loadStart: async () => start, now: NOW });
+    expect(reopened.version).toMatchObject({ sourceVersion: 'older-start-v1', revision: 1 });
+    expect(await reopened.get('')).toMatchObject({ lastModifiedTeams: ['LAL'] });
+  });
 });

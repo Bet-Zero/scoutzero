@@ -27,6 +27,7 @@ import {
   type SandboxStore,
 } from './sandboxStore';
 import { registerActiveSandbox } from './workspaceRegistry';
+import { WorkspaceStoreError } from './workspaceStore';
 import type { WorkspaceData } from './workspaceStore';
 
 export { SANDBOX_OWNER };
@@ -120,12 +121,26 @@ export async function openBrowserSandbox(
     store.version.sourceVersion !== resolved.sourceVersion &&
     store.version.revision === 0
   ) {
-    store = await resetSandbox({
-      storage,
-      sourceVersion: resolved.sourceVersion,
-      buildBaseline,
-      now: resolved.now,
-    });
+    try {
+      // Replace only the exact untouched checkpoint checked above: a move
+      // another tab saved in between keeps the Sandbox as it is.
+      store = await resetSandbox({
+        storage,
+        sourceVersion: resolved.sourceVersion,
+        buildBaseline,
+        now: resolved.now,
+        expected: { generation: store.version.generation, revision: 0 },
+      });
+    } catch (error) {
+      if (!(error instanceof WorkspaceStoreError) || error.code !== 'conflict')
+        throw error;
+      store = await openSandbox({
+        storage,
+        currentSourceVersion: resolved.sourceVersion,
+        buildBaseline,
+        now: resolved.now,
+      });
+    }
   }
   registerActiveSandbox(store);
   if (!deps.storage) void requestPersistentSandboxStorage();
