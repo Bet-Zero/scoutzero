@@ -78,6 +78,9 @@ export async function parsePublicContractHistory(
   return { historyId: value.historyId, effectiveAt: value.effectiveAt, contracts };
 }
 
+/** The same bound the full-release loader used. */
+export const PUBLIC_CONTRACT_HISTORY_TIMEOUT_MS = 15_000;
+
 let cached: Promise<PublicContractHistory> | null = null;
 let loaderOverride: (() => Promise<PublicContractHistory>) | null = null;
 
@@ -95,15 +98,34 @@ export function loadPublicContractHistory(
 ): Promise<PublicContractHistory> {
   if (loaderOverride) return loaderOverride();
   cached ??= (async () => {
-    const response = await fetcher(PUBLIC_CONTRACT_HISTORY_PIN.url, {
-      cache: 'force-cache',
-    });
-    if (!response.ok) {
-      throw new PublicContractHistoryError(
-        `The contract history could not be loaded (${response.status}).`
-      );
+    // Optional context: a stalled request gives up so callers fall back to
+    // "history unavailable" instead of waiting on it.
+    const controller = new AbortController();
+    const timeoutId = globalThis.setTimeout(
+      () => controller.abort(),
+      PUBLIC_CONTRACT_HISTORY_TIMEOUT_MS
+    );
+    try {
+      const response = await fetcher(PUBLIC_CONTRACT_HISTORY_PIN.url, {
+        cache: 'force-cache',
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        throw new PublicContractHistoryError(
+          `The contract history could not be loaded (${response.status}).`
+        );
+      }
+      return await parsePublicContractHistory(await response.text());
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new PublicContractHistoryError(
+          `The contract history timed out after ${PUBLIC_CONTRACT_HISTORY_TIMEOUT_MS}ms.`
+        );
+      }
+      throw error;
+    } finally {
+      globalThis.clearTimeout(timeoutId);
     }
-    return parsePublicContractHistory(await response.text());
   })();
   cached.catch(() => {
     cached = null;

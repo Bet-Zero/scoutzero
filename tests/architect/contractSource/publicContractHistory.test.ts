@@ -6,10 +6,13 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
+  PUBLIC_CONTRACT_HISTORY_TIMEOUT_MS,
   PublicContractHistoryError,
+  loadPublicContractHistory,
   parsePublicContractHistory,
+  setPublicContractHistoryLoaderForTests,
   type PublicContractHistory,
 } from '@/features/architect/utils/contractSource/publicContractHistory';
 import {
@@ -95,4 +98,24 @@ describe('public contract history', () => {
     // Bird re-signing restriction, and the clean file decides it the same way.
     expect(changedByHistory).toBeGreaterThan(0);
   }, 120_000);
+});
+
+describe('loading the public contract history', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('gives up on a stalled request so callers fall back to no history', async () => {
+    vi.useFakeTimers();
+    // The shared test setup injects fixture history; use the real loader here.
+    setPublicContractHistoryLoaderForTests(null);
+    const stalled: typeof fetch = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(new DOMException('aborted', 'AbortError'))
+        );
+      });
+    const load = loadPublicContractHistory(stalled);
+    const settled = expect(load).rejects.toThrow(/timed out after 15000ms/);
+    await vi.advanceTimersByTimeAsync(PUBLIC_CONTRACT_HISTORY_TIMEOUT_MS);
+    await settled;
+  });
 });
