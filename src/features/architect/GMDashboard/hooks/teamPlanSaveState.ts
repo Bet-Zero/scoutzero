@@ -41,6 +41,7 @@ export type ArchitectUnsafeContextExitIntent =
   | 'branch-world'
   | 'archive-world'
   | 'delete-world'
+  | 'reset-sandbox'
   | 'switch-season'
   | 'leave-architect';
 
@@ -84,6 +85,8 @@ const INTENT_DETAIL: Record<ArchitectUnsafeContextExitIntent, string> = {
     'Archiving this world will leave the current Team Plan context.',
   'delete-world':
     'Deleting this world will leave the current Team Plan context.',
+  'reset-sandbox':
+    'Resetting the Sandbox will leave the current Team Plan context.',
   'switch-season': 'Switching seasons can hide staged or local work.',
   'leave-architect': 'Leaving Architect can discard or hide this work.',
 };
