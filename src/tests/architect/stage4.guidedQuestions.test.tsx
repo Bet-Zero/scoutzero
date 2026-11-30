@@ -640,6 +640,22 @@ describe('post-action answers', () => {
     expect(ans.authorityLabels).toContain('sandbox');
   });
 
+  it('last-action-summary uses the receipt in the browser Sandbox', () => {
+    const sandbox = makeSandboxWorkspaceContext();
+    const vm = deriveGuidedAnswers(
+      baseInput({
+        workspaceContext: {
+          ...sandbox,
+          world: { ...sandbox.world, id: 'sandbox-abc123def456-g1' },
+        },
+        postActionReceipt: makeReceipt(),
+      })
+    );
+    const ans = vm.answers.find((a) => a.id === 'last-action-summary')!;
+    expect(ans.status).toBe('available');
+    expect(ans.shortAnswer).toMatch(/Trade applied/);
+  });
+
   it('last-action-inspect maps to cap+roster+history when receipt present', () => {
     const vm = deriveGuidedAnswers(
       baseInput({ postActionReceipt: makeReceipt() })

@@ -15,7 +15,11 @@ import { useTradeMachineInit } from './useTradeMachineInit';
 import { useTradeMachineTeamOps } from './useTradeMachineTeamOps';
 // Wave 29 Step 4: validation extracted to useTradeMachineValidation.ts
 import { useTradeMachineValidation } from './useTradeMachineValidation';
-import { isUnknownRecord, hasTeamSlot } from './useTradeMachine.helpers';
+import {
+  isUnknownRecord,
+  hasTeamSlot,
+  pruneRemovedMinimumAcquisitions,
+} from './useTradeMachine.helpers';
 // TM_DATAWARN_UI_E1: Data validation utilities
 import { extractUsedTpeIds } from '@/features/architect/utils/tradeMachine/utils/tradeExportUtils';
 import { canonicalizeTradeCashTeamId } from '@/features/architect/utils/tradeMachine/utils/tradeCashRouting';
@@ -193,6 +197,15 @@ export const useTradeMachine = (
       return { teamId: tm.team?.id, players, entitlements };
     });
   }, [teams, activeTeamCount]);
+
+  // A separate Minimum Exception pick names one incoming player. When that
+  // player leaves the trade, the pick goes with them, so a removed player can
+  // never keep failing validation from behind the scenes.
+  useEffect(() => {
+    setTeams((previous) =>
+      pruneRemovedMinimumAcquisitions(previous, incomingAssets)
+    );
+  }, [incomingAssets]);
 
   const salaryOut = useMemo(
     () => teams.map((t) => getSalaryForYear(t.sends, yearKey)),

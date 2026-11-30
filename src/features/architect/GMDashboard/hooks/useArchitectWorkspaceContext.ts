@@ -4,6 +4,7 @@
  * OWNERSHIP: Feature: architect/GMDashboard
  */
 
+import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
 import { useMemo } from 'react';
 import { useSwapAssets } from './useSwapAssets';
 import type {
@@ -52,7 +53,8 @@ export type ArchitectWorkspaceWorldContext =
     }
   | {
       status: 'sandbox';
-      id: null;
+      /** This browser's Sandbox scope, or null for the old local Sandbox. */
+      id: string | null;
       label: 'Sandbox';
       labelSource: 'sandbox';
     };
@@ -298,6 +300,15 @@ function deriveWorldContext({
     return {
       status: 'sandbox',
       id: null,
+      label: 'Sandbox',
+      labelSource: 'sandbox',
+    };
+  }
+  // The browser Sandbox reads like a World but is never an account World.
+  if (isSandboxScopeId(worldId)) {
+    return {
+      status: 'sandbox',
+      id: worldId,
       label: 'Sandbox',
       labelSource: 'sandbox',
     };

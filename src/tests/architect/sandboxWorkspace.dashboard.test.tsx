@@ -205,3 +205,56 @@ describe('unified Sandbox in the dashboard', () => {
     );
   });
 });
+
+import { deriveArchitectWorkspaceContext } from '@/features/architect/GMDashboard/hooks/useArchitectWorkspaceContext';
+import { pruneRemovedMinimumAcquisitions } from '@/features/architect/hooks/useTradeMachine.helpers';
+
+describe('Sandbox presentation and trade editing', () => {
+  it('labels a Sandbox scope as Sandbox, not as a saved World', () => {
+    const context = deriveArchitectWorkspaceContext({
+      teamCapSheet: null,
+      teamId: 'LAL',
+      currentYear: 2027,
+      worldId: SCOPE,
+      activeWorldLabel: 'SIMULATION — Sandbox',
+      worldAsOfDate: '2026-11-14',
+      worldCurrentSeason: '2026-27',
+      worldModeBoundary: {
+        kind: 'sandbox',
+        worldId: SCOPE,
+        onReloadWorldData: async () => null,
+      },
+    });
+    expect(context.world).toEqual({
+      status: 'sandbox',
+      id: SCOPE,
+      label: 'Sandbox',
+      labelSource: 'sandbox',
+    });
+  });
+
+  it('drops a Minimum Exception pick when its player leaves the trade', () => {
+    const slots = [
+      {
+        salaryMatchingElection: {
+          minimumExceptionPlayerIds: ['caleb_martin', 'max_christie'],
+        },
+      },
+      { salaryMatchingElection: null },
+    ];
+    const pruned = pruneRemovedMinimumAcquisitions(slots, [
+      { players: [{ id: 'max_christie' }] },
+      { players: [] },
+    ]);
+    expect(pruned[0].salaryMatchingElection?.minimumExceptionPlayerIds).toEqual([
+      'max_christie',
+    ]);
+    // Nothing to drop: the same array comes back, so React state settles.
+    expect(
+      pruneRemovedMinimumAcquisitions(pruned, [
+        { players: [{ player_id: 'max_christie' }] },
+        { players: [] },
+      ])
+    ).toBe(pruned);
+  });
+});
