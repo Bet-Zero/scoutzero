@@ -28,6 +28,7 @@ import {
 import { getHardCapStatus } from '@/features/architect/utils/tradeMachine/utils/hardCapStatus';
 import { isCapHoldAmountValid } from '@/features/architect/utils/capHoldTransitionHelpers';
 import {
+  ROSTER_LIMITS,
   evaluateRosterCountsAgainstLimits,
   isCurrentRegularSeasonRosterDate,
 } from '@/features/architect/utils/tradeMachine/rules/validateRoster';
@@ -348,13 +349,13 @@ function countFinalStateRosterFromPlayers(players: AnyRecord[]) {
 function runFinalStateRosterRecheck({
   teamCode,
   players,
-  enforceStandardMaximum,
+  enforceRegularSeasonListLimits,
   violations,
   warnings,
 }: {
   teamCode: string;
   players: AnyRecord[];
-  enforceStandardMaximum: boolean;
+  enforceRegularSeasonListLimits: boolean;
   violations: PostStateCapValidationIssue[];
   warnings: PostStateCapValidationIssue[];
 }) {
@@ -365,16 +366,22 @@ function runFinalStateRosterRecheck({
     twoWayCount
   );
 
-  // Preview and Apply both use this recheck of the final team. A shortage
-  // can depend on the dated grace clock. The ordinary standard-player ceiling
-  // in the current Regular Season is a separate decision.
+  // Preview and Apply both use this recheck of the final team, in a Sandbox
+  // and a saved World alike. In the current Regular Season the list bounds
+  // are rules, not advice: a trade needs room for every player received
+  // (CBA2-A09.1; ordinary maximum fifteen, CBA2-R06.8), and a team may drop
+  // to twelve or thirteen only for a limited time (CBA2-R06.10), never below.
+  // The shortage clock is not tracked, so twelve or thirteen stays a warning
+  // that names the limit. Outside the Regular Season the bounds stay advisory.
   const targetFor = (
     level: (typeof validationFlags)['rosterEnforcement']
   ): PostStateCapValidationIssue[] | null =>
     level === 'error' ? violations : level === 'warn' ? warnings : null;
 
   const standardTarget = targetFor(validationFlags.rosterEnforcement);
-  const maximumTarget = enforceStandardMaximum ? violations : standardTarget;
+  const maximumTarget = enforceRegularSeasonListLimits
+    ? violations
+    : standardTarget;
   const twoWayTarget = targetFor(validationFlags.twoWayRoster);
 
   if (maximumTarget && evaluation.isAboveMaximumStandard) {
@@ -388,7 +395,28 @@ function runFinalStateRosterRecheck({
     });
   }
 
-  if (standardTarget && evaluation.isBelowMinimumStandard) {
+  if (
+    enforceRegularSeasonListLimits &&
+    standardCount < ROSTER_LIMITS.TEMPORARY_MIN_STANDARD
+  ) {
+    violations.push({
+      code: 'ROSTER_MIN_VIOLATED',
+      teamCode,
+      path: `teams.${teamCode}.players`,
+      message: `Team ${teamCode} would have ${standardCount} standard contracts. During the Regular Season a team may never carry fewer than ${ROSTER_LIMITS.TEMPORARY_MIN_STANDARD} (CBA2-R06.10).`,
+      expected: ROSTER_LIMITS.TEMPORARY_MIN_STANDARD,
+      actual: standardCount,
+    });
+  } else if (enforceRegularSeasonListLimits && evaluation.isBelowMinimumStandard) {
+    warnings.push({
+      code: 'ROSTER_MIN_VIOLATED',
+      teamCode,
+      path: `teams.${teamCode}.players`,
+      message: `Team ${teamCode} would have ${standardCount} standard contracts (min ${evaluation.minimumStandard}). It may stay at ${ROSTER_LIMITS.TEMPORARY_MIN_STANDARD} or ${ROSTER_LIMITS.TEMPORARY_MIN_STANDARD + 1} for at most two consecutive weeks and 28 days in the Season (CBA2-R06.10).`,
+      expected: evaluation.minimumStandard,
+      actual: standardCount,
+    });
+  } else if (standardTarget && evaluation.isBelowMinimumStandard) {
     standardTarget.push({
       code: 'ROSTER_MIN_VIOLATED',
       teamCode,
@@ -520,7 +548,7 @@ function runMirroredFinalStateLegalityRechecks({
   rulesContext,
   hasPlayersData,
   players,
-  enforceStandardMaximum,
+  enforceRegularSeasonListLimits,
   violations,
   warnings,
   expectedYear,
@@ -534,7 +562,7 @@ function runMirroredFinalStateLegalityRechecks({
   rulesContext: AnyRecord;
   hasPlayersData: boolean;
   players: AnyRecord[];
-  enforceStandardMaximum: boolean;
+  enforceRegularSeasonListLimits: boolean;
   violations: PostStateCapValidationIssue[];
   warnings: PostStateCapValidationIssue[];
   expectedYear: number | null;
@@ -565,7 +593,7 @@ function runMirroredFinalStateLegalityRechecks({
   runFinalStateRosterRecheck({
     teamCode,
     players,
-    enforceStandardMaximum,
+    enforceRegularSeasonListLimits,
     violations,
     warnings,
   });
@@ -813,9 +841,8 @@ export function validatePostStateCapLegality(
   }
 
   const minimumTeamSalary = toFiniteNumber(rulesContext.minimumTeamSalary);
-  const enforceStandardMaximum =
+  const enforceRegularSeasonListLimits =
     input.mutationType === 'executeTrade' &&
-    input.worldId !== 'preview-world' &&
     isCurrentRegularSeasonRosterDate(input.asOfDate);
 
   for (const teamCode of teamCodes) {
@@ -859,7 +886,7 @@ export function validatePostStateCapLegality(
       rulesContext,
       hasPlayersData,
       players,
-      enforceStandardMaximum,
+      enforceRegularSeasonListLimits,
       violations,
       warnings,
       expectedYear,

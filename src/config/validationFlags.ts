@@ -49,16 +49,22 @@ export type ValidationFlagValue = ValidationFlags[ValidationFlagName];
  */
 export const validationFlags: ValidationFlags = {
   // Team roster validation
-  // Roster size (14–15 standard) is advisory: violations surface as warnings
-  // but do not block a trade/mutation. Deliberate sandbox-friendly choice so a
-  // user can carry an over/under-filled roster mid-plan. Honored by both gates:
-  // the Trade Machine projection (checkRosterCounts) and the post-state
-  // validator (runFinalStateRosterRecheck).
-  rosterEnforcement: 'warn', // Roster size requirements (advisory)
+  // In the current Regular Season the post-state validator applies the list
+  // bounds as rules for every trade, Sandbox or saved World: more than 15
+  // Standard players or fewer than 12 blocks (CBA2-A09.1, CBA2-R06.8,
+  // CBA2-R06.10); 12 or 13 is a lawful temporary shortage and warns. This
+  // 'warn' level covers the remaining dates and the Trade Machine projection
+  // (checkRosterCounts), whose result Apply re-checks.
+  rosterEnforcement: 'warn',
   twoWayRoster: 'error', // Two-way contract limits (still blocking)
 
   // Timing & date-based validations
-  timingEnforcement: 'warn', // Trade timing windows
+  // These legacy calendar heuristics only warn. The governed trade salary
+  // basis owns the blocking timing rules on the official calendar: signing
+  // bars, the deadline and last-Season bars (CBA2-L03.14 to CBA2-L03.18).
+  // Known gap: nothing yet blocks the July Moratorium (CBA2-L03.15), which a
+  // World reaches on moving into a new Salary Cap Year (July 1).
+  timingEnforcement: 'warn',
   reAcquisition: 'error', // Player re-acquisition rules
   moratorium: { startMonth: 6, startDay: 1, endMonth: 6, endDay: 6 }, // July 1-6 (0-based month)
 
@@ -66,7 +72,9 @@ export const validationFlags: ValidationFlags = {
   consent: 'error', // No-trade clauses and Bird rights veto
 
   // Financial restrictions
-  seasonalCash: 'warn', // Seasonal cash limits
+  // Not read by any validator: the governed cash ledger blocks trade cash
+  // over the annual limits (CBA2-A08.1, CBA2-A08.2).
+  seasonalCash: 'warn',
   eligibility: 'error', // Player eligibility (trade restrictions, etc.)
 
   // Salary cap and apron rules

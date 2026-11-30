@@ -14,6 +14,11 @@ export const ROSTER_LIMITS = {
   MAX_STANDARD: 15,
   MAX_TWO_WAY: 3,
   GRACE_MIN_STANDARD: 13,
+  /**
+   * The fewest Standard players a Regular Season team may carry, and then only
+   * for at most two consecutive weeks and 28 days in a Season (CBA2-R06.10).
+   */
+  TEMPORARY_MIN_STANDARD: 12,
 } as const;
 
 /** The current-season saved-trade limit uses the governing league calendar. */
