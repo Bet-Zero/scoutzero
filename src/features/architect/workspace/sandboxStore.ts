@@ -73,6 +73,12 @@ export function sandboxScopeId(instanceId: string, generation: number): string {
   return `sandbox-${instanceId}-g${generation}`;
 }
 
+/**
+ * The owner recorded in a Sandbox's metadata. A Sandbox belongs to whoever
+ * holds it in their browser, whatever their (possibly anonymous) account.
+ */
+export const SANDBOX_OWNER = 'sandbox-local';
+
 export function isSandboxScopeId(scopeId: string | null | undefined): boolean {
   return (
     typeof scopeId === 'string' && /^sandbox-[A-Za-z0-9]+-g\d+$/.test(scopeId)
@@ -415,17 +421,35 @@ export async function resetSandbox(args: {
     scopeId: string
   ) => Promise<Record<string, WorkspaceData>>;
   now?: () => string;
+  /**
+   * The exact checkpoint the caller decided to replace. If anything has been
+   * committed since (another tab's move), nothing is replaced.
+   */
+  expected?: SandboxCheckpointVersion;
 }): Promise<SandboxStore> {
   const stored = await args.storage.readCheckpoint();
   if (!stored) {
     throw new WorkspaceStoreError('stale-generation', 'No Sandbox to reset.');
+  }
+  const expected = args.expected ?? {
+    generation: stored.generation,
+    revision: stored.revision,
+  };
+  if (
+    stored.generation !== expected.generation ||
+    stored.revision !== expected.revision
+  ) {
+    throw new WorkspaceStoreError(
+      'conflict',
+      'This Sandbox changed before it could be replaced. Nothing was replaced.'
+    );
   }
   return startGeneration({
     storage: args.storage,
     instanceId: stored.instanceId,
     generation: stored.generation + 1,
     sourceVersion: args.sourceVersion,
-    expected: { generation: stored.generation, revision: stored.revision },
+    expected,
     buildBaseline: args.buildBaseline,
     now: args.now ?? (() => new Date().toISOString()),
   });

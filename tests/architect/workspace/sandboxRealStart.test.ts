@@ -1,0 +1,235 @@
+/**
+ * The Sandbox on the real public starting data: the same 2026-27 contracts,
+ * team finances and draft picks a current World starts from, published
+ * without source identity. A player trade and a pick trade run the saved-
+ * World pipeline and commit to this browser.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/firebaseConfig', () => ({
+  isSyntheticDraftReviewEnvironment: () => false,
+  isGovernedDraftFixtureEnvironment: () => false,
+  // As on the normal site, where current Worlds trade picks.
+  isSimulationDraftLiveEnabled: () => true,
+  db: {},
+  functions: {},
+  auth: {},
+}));
+
+import { applyWorldMutation } from '@/features/architect/utils/mutationPipeline';
+import { loadStateForMutation } from '@/features/architect/utils/mutationPipeline.read.stateLoader';
+import { getTeam } from '@/features/architect/utils/teamLoader';
+import { getWorldMetadata } from '@/features/architect/utils/worldManager.core';
+import { decorateEntitlementForTrade } from '@/features/architect/utils/entitlements/entitlementTerms';
+import { createEmptyTradeSalaryMatchingElection } from '@/schemas/tradeSalaryMatchingPath';
+import { openBrowserSandbox } from '@/features/architect/workspace/browserSandbox';
+import {
+  SANDBOX_START_PIN,
+  SandboxStartError,
+  parseSandboxStart,
+  type SandboxStart,
+} from '@/features/architect/workspace/sandboxStart';
+import {
+  createMemorySandboxStorage,
+  openSandbox,
+} from '@/features/architect/workspace/sandboxStore';
+import { registerActiveSandbox } from '@/features/architect/workspace/workspaceRegistry';
+import { SOURCE_TRACE } from '../../../scripts/architect/publicSandboxStart';
+
+const FILE = join(
+  __dirname,
+  '../../../public/architect/sandbox-starts/scoutzero-start-2026-11-14-v1.json'
+);
+const NOW = () => '2026-11-30T00:00:00.000Z';
+let text: string;
+let start: SandboxStart;
+
+beforeAll(async () => {
+  text = readFileSync(FILE, 'utf8');
+  start = await parseSandboxStart(text);
+});
+afterEach(() => registerActiveSandbox(null));
+
+const openReal = () =>
+  openBrowserSandbox({
+    storage: createMemorySandboxStorage(),
+    loadStart: async () => start,
+    now: NOW,
+  });
+
+type Row = Record<string, unknown>;
+
+describe('the public Sandbox starting data', () => {
+  it('is the exact pinned file and carries no source identity', async () => {
+    expect(start.startId).toBe(SANDBOX_START_PIN.startId);
+    expect(text).not.toMatch(SOURCE_TRACE);
+    expect(text).not.toMatch(/"representation"|"original"/);
+    // The contract file has no source snapshots (the draft data's own apron
+    // "observations" are season measurements, not source copies).
+    expect(start.release).not.toHaveProperty('observations');
+    await expect(parseSandboxStart(text.replace('2026-27', '2026-28'))).rejects.toThrow(
+      SandboxStartError
+    );
+  });
+});
+
+describe('Sandbox on the real starting data', { timeout: 120_000 }, () => {
+  it('starts like a current World with complete salary books', async () => {
+    const store = await openReal();
+    const metadata = await getWorldMetadata(store.scopeId);
+    expect(metadata).toMatchObject({
+      asOfDate: '2026-11-14',
+      currentSeason: '2026-27',
+      createdBy: 'sandbox-local',
+    });
+    const teams = (await store.list('teams')).map((doc) => doc.id);
+    expect(teams).toHaveLength(30);
+    // Every team's Apron Team Salary is fully evidenced (was "needs input").
+    const state = (await loadStateForMutation(store.scopeId, 'executeTrade', {
+      asOfDate: '2026-11-14',
+      teams: teams.map((teamCode) => ({ teamCode, sends: [] })),
+      tradeCtx: { source: 'tradeMachine', asOfDate: '2026-11-14', yearKey: '2026-27' },
+    } as never)) as { teams: { teamCode: string; team: Row }[] };
+    for (const { teamCode, team } of state.teams) {
+      expect(typeof team.apronTeamSalary, teamCode).toBe('number');
+    }
+  });
+
+  it('applies a player trade and a pick trade, saved on this browser', async () => {
+    const store = await openReal();
+    const date = '2026-11-14';
+    const tradeCtx = {
+      worldId: store.scopeId,
+      seasonId: '2026-27',
+      source: 'tradeMachine',
+      asOfDate: date,
+      yearKey: '2026-27',
+    };
+    const send = async (code: string, id: string, to: string) => {
+      const team = await getTeam(store.scopeId, code);
+      const player = (team.players as Row[]).find((p) => p.id === id);
+      return {
+        teamCode: code,
+        sends: [{ ...player, playerId: id, tradeTo: to }],
+        entitlementsOut: [],
+        salaryMatchingElection: createEmptyTradeSalaryMatchingElection('EXPANDED_TPE'),
+      };
+    };
+    const playerTrade = await applyWorldMutation({
+      userId: 'anonymous-visitor',
+      worldId: store.scopeId,
+      seasonId: '2026-27',
+      mutationType: 'executeTrade',
+      payload: {
+        asOfDate: date,
+        teams: [
+          await send('LAL', 'jarred_vanderbilt', 'BOS'),
+          await send('BOS', 'sam_hauser', 'LAL'),
+        ],
+        tradeCtx,
+      },
+    });
+    expect(playerTrade.error ?? null).toBeNull();
+    expect(((await getTeam(store.scopeId, 'BOS')).players as Row[]).map((p) => p.id)).toContain(
+      'jarred_vanderbilt'
+    );
+
+    const records = (start.simulationDraft.baseline as { records: { entitlement: Row }[] })
+      .records;
+    const firsts = (team: string, to: string) =>
+      records
+        .filter(
+          ({ entitlement }) =>
+            entitlement.holderTeam === team &&
+            entitlement.seasonYear === 2028 &&
+            entitlement.round === 1
+        )
+        .map(({ entitlement }) => ({
+          ...decorateEntitlementForTrade(entitlement as never),
+          entitlementId: entitlement.id,
+          toTeamId: to,
+        }));
+    const chiFirst = firsts('CHI', 'TOR');
+    const torFirst = firsts('TOR', 'CHI');
+    expect(chiFirst).toHaveLength(1);
+    const pickTrade = await applyWorldMutation({
+      userId: 'anonymous-visitor',
+      worldId: store.scopeId,
+      seasonId: '2026-27',
+      mutationType: 'executeTrade',
+      operationId: 'sandbox_pick_trade_1',
+      payload: {
+        asOfDate: date,
+        tradeCtx,
+        teams: [
+          { teamCode: 'CHI', sends: [], picksOut: [], entitlementsOut: chiFirst },
+          { teamCode: 'TOR', sends: [], picksOut: [], entitlementsOut: torFirst },
+        ],
+      },
+    });
+    expect(pickTrade.error ?? null).toBeNull();
+    const tor = await getTeam(store.scopeId, 'TOR');
+    expect(tor.entitlementIds).toContain(chiFirst[0].entitlementId);
+    expect(store.version.revision).toBe(2);
+  });
+
+  it('replaces an untouched Sandbox on older data, and keeps one with moves', async () => {
+    const storage = createMemorySandboxStorage();
+    const old = await openSandbox({
+      storage,
+      currentSourceVersion: 'older-start-v1',
+      now: NOW,
+      buildBaseline: async (_version, scopeId) => ({ '': { worldId: scopeId } }),
+    });
+    registerActiveSandbox(null);
+    const replaced = await openBrowserSandbox({ storage, loadStart: async () => start, now: NOW });
+    expect(replaced.version.sourceVersion).toBe(SANDBOX_START_PIN.startId);
+    expect(replaced.scopeId).not.toBe(old.scopeId);
+
+    const kept = createMemorySandboxStorage();
+    const withMoves = await openSandbox({
+      storage: kept,
+      currentSourceVersion: 'older-start-v1',
+      now: NOW,
+      buildBaseline: async (_version, scopeId) => ({ '': { worldId: scopeId } }),
+    });
+    await withMoves.runTransaction(async (tx) => {
+      tx.update('', { lastModifiedTeams: ['LAL'] });
+    });
+    registerActiveSandbox(null);
+    const reopened = await openBrowserSandbox({ storage: kept, loadStart: async () => start, now: NOW });
+    expect(reopened.version.sourceVersion).toBe('older-start-v1');
+  });
+
+  it('keeps a move another tab saved while the upgrade was being decided', async () => {
+    const real = createMemorySandboxStorage();
+    const old = await openSandbox({
+      storage: real,
+      currentSourceVersion: 'older-start-v1',
+      now: NOW,
+      buildBaseline: async (_version, scopeId) => ({ '': { worldId: scopeId } }),
+    });
+    const untouched = await real.readCheckpoint();
+    // Another tab saves its first move after this tab saw revision 0.
+    await old.runTransaction(async (tx) => {
+      tx.update('', { lastModifiedTeams: ['LAL'] });
+    });
+    registerActiveSandbox(null);
+    let firstRead = true;
+    const racing = {
+      ...real,
+      readCheckpoint: async () => {
+        if (firstRead) {
+          firstRead = false;
+          return untouched;
+        }
+        return real.readCheckpoint();
+      },
+    };
+    const reopened = await openBrowserSandbox({ storage: racing, loadStart: async () => start, now: NOW });
+    expect(reopened.version).toMatchObject({ sourceVersion: 'older-start-v1', revision: 1 });
+    expect(await reopened.get('')).toMatchObject({ lastModifiedTeams: ['LAL'] });
+  });
+});

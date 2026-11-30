@@ -1,19 +1,12 @@
 /**
  * Opens this browser's Sandbox: the stored one if it exists, otherwise a new
- * one built from the pinned public contract release by the same starting-
- * world builder a saved World uses (PLAN_FINAL §3.1, §5). No account,
- * network write or Firestore document is involved.
+ * one built from the pinned public starting data by the same starting-world
+ * builder a current World uses (PLAN_FINAL §3.1, §5). No account, network
+ * write or Firestore document is involved.
  *
- * The starting state is the no-package World: the release's contract
- * baselines and metadata, with untouched teams read from the same base
- * teams a no-package World falls back to.
+ * The starting data is the current World's: 2026-27 contracts, every team's
+ * finances and salary books, and draft picks (see sandboxStart.ts).
  */
-import {
-  BUNDLED_CONTRACT_SOURCE_RELEASE_PIN,
-  loadBundledContractSourceRelease,
-} from '@/features/architect/utils/contractSource/contractSourceRelease';
-import type { ContractSourceRelease } from '@/schemas/contractSourceRelease';
-import { resolveFreshWorldSeason } from '../../../../functions/src/architect/contractBaselineDocuments';
 import { planFreshWorld } from '../../../../functions/src/architect/startingWorldDocuments';
 import {
   createIndexedDbSandboxStorage,
@@ -22,29 +15,32 @@ import {
 } from './indexedDbSandboxStorage';
 import { baselineFromStartingPlan } from './sandboxBaseline';
 import {
+  SANDBOX_START_PIN,
+  loadSandboxStart,
+  type SandboxStart,
+} from './sandboxStart';
+import {
+  SANDBOX_OWNER,
   openSandbox,
   resetSandbox,
   type SandboxCheckpointStorage,
   type SandboxStore,
 } from './sandboxStore';
 import { registerActiveSandbox } from './workspaceRegistry';
+import { WorkspaceStoreError } from './workspaceStore';
 import type { WorkspaceData } from './workspaceStore';
 
-/** The owner recorded in a Sandbox's metadata. It grants nothing. */
-export const SANDBOX_OWNER = 'sandbox-local';
+export { SANDBOX_OWNER };
 export const SANDBOX_NAME = 'Sandbox';
 
-export function sandboxSourceVersion(
-  release: Pick<ContractSourceRelease, 'releaseId' | 'releaseVersion'>
-): string {
-  return `${release.releaseId}@v${release.releaseVersion}`;
-}
+/** The source version a new Sandbox starts on. */
+export const CURRENT_SANDBOX_SOURCE_VERSION = SANDBOX_START_PIN.startId;
 
 export type BrowserSandboxDeps = {
   storage?: SandboxCheckpointStorage;
-  /** The pinned release a new Sandbox starts from. */
-  releasePin?: Pick<ContractSourceRelease, 'releaseId' | 'releaseVersion'>;
-  loadRelease?: () => Promise<ContractSourceRelease>;
+  /** The starting data's version (tests may pin another). */
+  sourceVersion?: string;
+  loadStart?: () => Promise<SandboxStart>;
   now?: () => string;
   newInstanceId?: () => string;
 };
@@ -60,21 +56,21 @@ function defaultStorage(): Promise<SandboxCheckpointStorage> {
 }
 
 /**
- * Builds a new Sandbox's starting documents. The release is fetched only
- * here: an existing Sandbox reopens from its own stored baseline.
+ * Builds a new Sandbox's starting documents. The starting data is fetched
+ * only here: an existing Sandbox reopens from its own stored baseline.
  */
 function baselineBuilder(
-  loadRelease: () => Promise<ContractSourceRelease>,
+  loadStart: () => Promise<SandboxStart>,
   now: () => string
 ): (
   sourceVersion: string,
   scopeId: string
 ) => Promise<Record<string, WorkspaceData>> {
   return async (sourceVersion, scopeId) => {
-    const release = await loadRelease();
-    if (sourceVersion !== sandboxSourceVersion(release)) {
+    const start = await loadStart();
+    if (sourceVersion !== start.startId) {
       throw new Error(
-        `Sandbox starting data ${sourceVersion} is not the loaded release.`
+        `Sandbox starting data ${sourceVersion} is not the loaded data.`
       );
     }
     return baselineFromStartingPlan(
@@ -83,12 +79,12 @@ function baselineBuilder(
         worldName: SANDBOX_NAME,
         description: '',
         userId: SANDBOX_OWNER,
-        season: resolveFreshWorldSeason(release, null),
-        release,
-        simulation: null,
+        season: start.seasonId,
+        release: start.release,
+        simulation: start.simulation,
         fixture: null,
-        simulationDraft: null,
-        financialSha256: undefined,
+        simulationDraft: start.simulationDraft,
+        financialSha256: SANDBOX_START_PIN.sha256,
         serverTimestamp: now,
       })
     );
@@ -98,10 +94,8 @@ function baselineBuilder(
 function resolveDeps(deps: BrowserSandboxDeps) {
   return {
     storage: deps.storage ? Promise.resolve(deps.storage) : defaultStorage(),
-    sourceVersion: sandboxSourceVersion(
-      deps.releasePin ?? BUNDLED_CONTRACT_SOURCE_RELEASE_PIN
-    ),
-    loadRelease: deps.loadRelease ?? loadBundledContractSourceRelease,
+    sourceVersion: deps.sourceVersion ?? CURRENT_SANDBOX_SOURCE_VERSION,
+    loadStart: deps.loadStart ?? (() => loadSandboxStart()),
     now: deps.now ?? (() => new Date().toISOString()),
   };
 }
@@ -111,19 +105,49 @@ export async function openBrowserSandbox(
   deps: BrowserSandboxDeps = {}
 ): Promise<SandboxStore> {
   const resolved = resolveDeps(deps);
-  const store = await openSandbox({
-    storage: await resolved.storage,
+  const storage = await resolved.storage;
+  const buildBaseline = baselineBuilder(resolved.loadStart, resolved.now);
+  let store = await openSandbox({
+    storage,
     currentSourceVersion: resolved.sourceVersion,
-    buildBaseline: baselineBuilder(resolved.loadRelease, resolved.now),
+    buildBaseline,
     now: resolved.now,
     newInstanceId: deps.newInstanceId,
   });
+  // A Sandbox with no moves on older starting data has nothing to keep, so
+  // it starts again on the current data. One with moves keeps its own data
+  // until the visitor resets it.
+  if (
+    store.version.sourceVersion !== resolved.sourceVersion &&
+    store.version.revision === 0
+  ) {
+    try {
+      // Replace only the exact untouched checkpoint checked above: a move
+      // another tab saved in between keeps the Sandbox as it is.
+      store = await resetSandbox({
+        storage,
+        sourceVersion: resolved.sourceVersion,
+        buildBaseline,
+        now: resolved.now,
+        expected: { generation: store.version.generation, revision: 0 },
+      });
+    } catch (error) {
+      if (!(error instanceof WorkspaceStoreError) || error.code !== 'conflict')
+        throw error;
+      store = await openSandbox({
+        storage,
+        currentSourceVersion: resolved.sourceVersion,
+        buildBaseline,
+        now: resolved.now,
+      });
+    }
+  }
   registerActiveSandbox(store);
   if (!deps.storage) void requestPersistentSandboxStorage();
   return store;
 }
 
-/** Reset: a fresh generation on the current release; old moves are gone. */
+/** Reset: a fresh generation on the current data; old moves are gone. */
 export async function resetBrowserSandbox(
   deps: BrowserSandboxDeps = {}
 ): Promise<SandboxStore> {
@@ -131,7 +155,7 @@ export async function resetBrowserSandbox(
   const store = await resetSandbox({
     storage: await resolved.storage,
     sourceVersion: resolved.sourceVersion,
-    buildBaseline: baselineBuilder(resolved.loadRelease, resolved.now),
+    buildBaseline: baselineBuilder(resolved.loadStart, resolved.now),
     now: resolved.now,
   });
   registerActiveSandbox(store);
