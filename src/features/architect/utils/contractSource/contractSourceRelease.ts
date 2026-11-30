@@ -26,9 +26,6 @@ import {
   contractSourceReleaseDigestMaterial,
 } from './contractSourceReleaseBuilder';
 
-export const BUNDLED_CONTRACT_SOURCE_RELEASE_URL =
-  '/architect/contract-source-releases/salaryswish-retained-2026-06-05-v1.json';
-
 export const BUNDLED_CONTRACT_SOURCE_RELEASE_PIN: ContractSourceReleasePin =
   Object.freeze({
     releaseId: 'salaryswish-retained-2026-06-05',
@@ -38,15 +35,12 @@ export const BUNDLED_CONTRACT_SOURCE_RELEASE_PIN: ContractSourceReleasePin =
   });
 
 let releaseLoaderOverride: (() => Promise<ContractSourceRelease>) | null = null;
-let bundledReleasePromise: Promise<ContractSourceRelease> | null = null;
-const BUNDLED_RELEASE_TIMEOUT_MS = 15_000;
 
 /** Test harness injection; production callers never set this boundary. */
 export function setContractSourceReleaseLoaderForTests(
   loader: (() => Promise<ContractSourceRelease>) | null
 ): void {
   releaseLoaderOverride = loader;
-  bundledReleasePromise = null;
 }
 
 export class ContractSourceReleaseError extends Error {
@@ -165,43 +159,16 @@ export async function verifyContractSourceRelease(
   return Object.freeze(release);
 }
 
+/**
+ * The accepted June 5 release is server-only: World creation reads it from
+ * server/assets. The browser reads only the clean public contract history
+ * (publicContractHistory.ts). Tests inject a release through the hook above.
+ */
 export async function loadBundledContractSourceRelease(): Promise<ContractSourceRelease> {
   if (releaseLoaderOverride) return releaseLoaderOverride();
-  if (!bundledReleasePromise) {
-    const loadPromise = (async () => {
-      const controller = new AbortController();
-      const timeoutId = globalThis.setTimeout(
-        () => controller.abort(),
-        BUNDLED_RELEASE_TIMEOUT_MS
-      );
-      try {
-        const response = await fetch(BUNDLED_CONTRACT_SOURCE_RELEASE_URL, {
-          cache: 'force-cache',
-          signal: controller.signal,
-        });
-        if (!response.ok) {
-          throw new ContractSourceReleaseError(
-            `bundled release could not be loaded (${response.status})`
-          );
-        }
-        return await verifyContractSourceRelease(await response.json());
-      } catch (error) {
-        if (controller.signal.aborted) {
-          throw new ContractSourceReleaseError(
-            `bundled release load timed out after ${BUNDLED_RELEASE_TIMEOUT_MS}ms`
-          );
-        }
-        throw error;
-      } finally {
-        globalThis.clearTimeout(timeoutId);
-      }
-    })();
-    bundledReleasePromise = loadPromise.catch((error) => {
-      bundledReleasePromise = null;
-      throw error;
-    });
-  }
-  return bundledReleasePromise;
+  throw new ContractSourceReleaseError(
+    'the June 5 release is server-only; the browser uses the public contract history'
+  );
 }
 
 function documentDigest(value: unknown): string {

@@ -1,6 +1,5 @@
 export {
   BUNDLED_CONTRACT_SOURCE_RELEASE_PIN,
-  BUNDLED_CONTRACT_SOURCE_RELEASE_URL,
   ContractSourceReleaseError,
   branchContractBaselineTeamDocument,
   buildContractBaselineTeamDocuments,

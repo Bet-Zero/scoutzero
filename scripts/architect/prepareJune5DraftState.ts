@@ -424,7 +424,7 @@ export async function compileJune5DraftState(paths: {
   );
   const contractPath = join(
     repo,
-    'public/architect/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'
+    'server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'
   );
   const contract = read(contractPath);
   const financialMissing = [

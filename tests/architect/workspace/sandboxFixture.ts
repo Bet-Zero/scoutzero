@@ -20,7 +20,7 @@ import type { TrustedContractRelease } from '../../../functions/src/architect/co
 export const SANDBOX_NOW = () => '2026-11-29T12:00:00.000Z';
 const RELEASE = join(
   __dirname,
-  '../../../public/architect/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'
+  '../../../server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'
 );
 
 export async function sandboxFromJune5(

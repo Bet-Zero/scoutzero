@@ -22,7 +22,7 @@ vi.mock('@/features/architect/utils/draftPickRealReview', () => ({
 const contractRelease = JSON.parse(
   readFileSync(
     new URL(
-      '../../public/architect/contract-source-releases/salaryswish-retained-2026-06-05-v1.json',
+      '../../server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json',
       import.meta.url
     ),
     'utf8'

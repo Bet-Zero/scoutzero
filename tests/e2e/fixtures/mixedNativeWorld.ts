@@ -29,7 +29,7 @@ export async function seedMixedNativeWorld(uid: string, worldId: string) {
   const release = await verifyContractSourceRelease(
     JSON.parse(
       fs.readFileSync(
-        'public/architect/contract-source-releases/salaryswish-retained-2026-06-05-v1.json',
+        'server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json',
         'utf8'
       )
     ),

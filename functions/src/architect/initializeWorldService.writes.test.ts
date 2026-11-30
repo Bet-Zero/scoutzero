@@ -21,7 +21,7 @@ vi.mock('./trustedContractBaseline', async (importOriginal) => {
       readFileSync(
         join(
           __dirname,
-          '../../../public/architect/contract-source-releases',
+          '../../../server/assets/contract-source-releases',
           descriptor.filename
         )
       ),

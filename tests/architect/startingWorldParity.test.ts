@@ -20,7 +20,7 @@ import { planFreshWorld } from '../../functions/src/architect/startingWorldDocum
 
 const RELEASE_PATH = join(
   __dirname,
-  '../../public/architect/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'
+  '../../server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'
 );
 
 async function bundledRelease() {

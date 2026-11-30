@@ -31,7 +31,7 @@ async function fingerprints(root: string) {
   const inputs = JSON.parse(await readFile(path.join(root, 'functions/lib/certifiedSeason.inputs.json'), 'utf8'));
   if (!Array.isArray(inputs) || !inputs.length || inputs.some((p: unknown) => typeof p !== 'string' || !p.startsWith('src/') || p.split('/').some((part: string) => part === '..' || !part))) throw new Error('Missing valid certified server input inventory');
   const sources = ['functions/package.json', 'functions/package-lock.json', 'functions/tsconfig.json', 'package.json', 'package-lock.json', 'tsconfig.json', 'scripts/buildCertifiedSeason.mjs',
-    ...await tree(root, 'functions/src'), ...await tree(root, 'public/architect/contract-source-releases'), ...inputs];
+    ...await tree(root, 'functions/src'), ...await tree(root, 'server/assets/contract-source-releases'), ...inputs];
   return { sourceHash: await hashFiles(root, sources), compiledHash: await hashFiles(root, await tree(root, 'functions/lib')) };
 }
 export async function recordFunctionsBuild(root = process.cwd()) {

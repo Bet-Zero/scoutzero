@@ -97,7 +97,7 @@ describe('ordinary saved-world future firsts on real Firestore', () => {
     release = await verifyContractSourceRelease(
       JSON.parse(
         readFileSync(
-          'public/architect/contract-source-releases/salaryswish-retained-2026-06-05-v1.json',
+          'server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json',
           'utf8'
         )
       ),

@@ -223,7 +223,7 @@ test('a Functions cache is invalidated by a changed bundled source, compiled byt
   const files: Record<string, string> = {
     'functions/package.json': '{}', 'functions/package-lock.json': '{}', 'functions/tsconfig.json': '{}',
     'package.json': '{}', 'package-lock.json': '{}', 'tsconfig.json': '{}', 'scripts/buildCertifiedSeason.mjs': 'export {};',
-    'functions/src/index.ts': 'export {};', 'public/architect/contract-source-releases/release.json': '{}',
+    'functions/src/index.ts': 'export {};', 'server/assets/contract-source-releases/release.json': '{}',
     'src/core.ts': 'export const value = 1;', 'functions/lib/index.js': 'compiled',
     'functions/lib/certifiedSeason.inputs.json': JSON.stringify(['src/core.ts']),
   };

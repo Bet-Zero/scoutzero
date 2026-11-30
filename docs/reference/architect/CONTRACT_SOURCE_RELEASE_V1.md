@@ -1,7 +1,7 @@
 # Governed contract-source release v1
 
 This is the readable receipt for the immutable retained source artifact at
-`/architect/contract-source-releases/salaryswish-retained-2026-06-05-v1.json`.
+`server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json` (server-only).
 The JSON release is the source of record and names every observation, baseline
 contract, evidence path, state digest, missing fact, and later-route blocker.
 

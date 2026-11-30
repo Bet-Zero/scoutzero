@@ -49,7 +49,7 @@ const SEASON_TRANSITION_AT = '2026-07-01T00:00:00-04:00';
 const SEASON_TRANSITION_COMMITTED_AT = '2026-07-01T00:00:01-04:00';
 const RETAINED_CONTRACT_RELEASE_PATH = path.resolve(
   process.cwd(),
-  'public/architect/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'
+  'server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'
 );
 
 const isRecord = (value: unknown): value is RecordLike =>
