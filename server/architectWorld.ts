@@ -61,7 +61,7 @@ const retainedContracts = new TrustedContractReleaseRegistry({
   releases: RETAINED_TRUSTED_CONTRACT_RELEASES,
   defaultRelease: DEFAULT_TRUSTED_CONTRACT_RELEASE,
   readArtifact: ({ filename }) =>
-    readFileSync(resolve('public/architect/contract-source-releases', filename)),
+    readFileSync(resolve('server/assets/contract-source-releases', filename)),
 });
 
 export function worldHttpConfiguration(env: NodeJS.ProcessEnv) {

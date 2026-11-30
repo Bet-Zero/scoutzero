@@ -27,7 +27,7 @@ type Doc = Record<string, unknown> & {
 };
 
 const RELEASE_FILE =
-  'public/architect/contract-source-releases/salaryswish-retained-2026-06-05-v1.json';
+  'server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json';
 const args = process.argv.slice(2);
 const option = (name: string) =>
   args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);

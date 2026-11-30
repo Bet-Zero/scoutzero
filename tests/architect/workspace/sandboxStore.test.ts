@@ -324,7 +324,7 @@ describe('Sandbox baseline from the shared starting-world builder', () => {
         readFileSync(
           join(
             __dirname,
-            '../../../public/architect/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'
+            '../../../server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'
           ),
           'utf8'
         )

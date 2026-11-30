@@ -160,16 +160,13 @@ describe('BZE-274 fresh-world baseline persistence', () => {
     expect([...getAllMockData().keys()]).toEqual(before);
   });
 
-  it('does not cache a rejected bundled-release request', async () => {
+  it('never fetches the server-only June 5 release in the browser', async () => {
     setContractSourceReleaseLoaderForTests(null);
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok: false,
-      status: 503,
-    } as Response);
-
-    await expect(loadBundledContractSourceRelease()).rejects.toThrow('(503)');
-    await expect(loadBundledContractSourceRelease()).rejects.toThrow('(503)');
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    await expect(loadBundledContractSourceRelease()).rejects.toThrow(
+      /server-only/
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
     fetchMock.mockRestore();
   });
 

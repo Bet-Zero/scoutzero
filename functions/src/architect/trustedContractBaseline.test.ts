@@ -21,7 +21,7 @@ import {
 
 const artifactPath = resolve(
   __dirname,
-  '../../../public/architect/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'
+  '../../../server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'
 );
 const functionsRoot = resolve(__dirname, '../..');
 const runtimeArtifactPath = resolve(

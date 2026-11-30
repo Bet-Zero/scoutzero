@@ -17,7 +17,7 @@ export const RETAINED_CONTRACT_RELEASE_FILENAME =
   'salaryswish-retained-2026-06-05-v1.json';
 export const RETAINED_CONTRACT_RELEASE_PATH = path.resolve(
   process.cwd(),
-  'public/architect/contract-source-releases',
+  'server/assets/contract-source-releases',
   RETAINED_CONTRACT_RELEASE_FILENAME
 );
 
