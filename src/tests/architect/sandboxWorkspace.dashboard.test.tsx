@@ -317,6 +317,8 @@ describe('unified Sandbox in the dashboard', () => {
 
 import { deriveArchitectWorkspaceContext } from '@/features/architect/GMDashboard/hooks/useArchitectWorkspaceContext';
 import { pruneRemovedMinimumAcquisitions } from '@/features/architect/hooks/useTradeMachine.helpers';
+import { deriveTeamPlanTruthPanel } from '@/features/architect/cockpit/teamPlanTrustPanelModel';
+import { deriveArchitectTeamPlanSaveState } from '@/features/architect/GMDashboard/hooks/teamPlanSaveState';
 
 describe('Sandbox presentation and trade editing', () => {
   it('labels a Sandbox scope as Sandbox, not as a saved World', () => {
@@ -340,6 +342,18 @@ describe('Sandbox presentation and trade editing', () => {
       label: 'Sandbox',
       labelSource: 'sandbox',
     });
+  });
+
+  it('names the browser Sandbox in the plan panel, not as a saved plan', () => {
+    const panel = deriveTeamPlanTruthPanel(
+      deriveArchitectTeamPlanSaveState({ worldId: SCOPE })
+    );
+    expect(panel.modeLabel).toBe('Sandbox (saved on this browser)');
+    expect(
+      deriveTeamPlanTruthPanel(
+        deriveArchitectTeamPlanSaveState({ worldId: 'world_1' })
+      ).modeLabel
+    ).toBe('Saved plan');
   });
 
   it('drops a Minimum Exception pick when its player leaves the trade', () => {

@@ -40,6 +40,7 @@ import {
   type AuthorityLabelInput,
 } from './authorityLabel';
 import {
+  BROWSER_SANDBOX_MODE_LABEL,
   deriveCapPosturePanel,
   deriveReceiptImpactPanel,
   deriveTeamPlanTruthPanel,
@@ -388,9 +389,11 @@ export const ActivityRail = forwardRef<ActivityRailHandle, ActivityRailProps>(
     const planTruth = deriveTeamPlanTruthPanel(workspace.saveState);
     // Plan header (Team Plan Hub): current team · active plan · season · save state.
     const planLabel =
-      workspace.world.status === 'sandbox'
-        ? 'What-if session'
-        : workspace.world.label;
+      workspace.world.status !== 'sandbox'
+        ? workspace.world.label
+        : workspace.world.id
+          ? BROWSER_SANDBOX_MODE_LABEL
+          : 'What-if session';
     const seasonLabel =
       workspace.seasons.selectedViewingSeasonLabel ??
       workspace.seasons.authoritativeWorldSeasonLabel;

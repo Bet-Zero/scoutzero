@@ -3,6 +3,7 @@
  * PURPOSE: Display-only view models for the Architect Team Plan trust panel.
  * OWNERSHIP: Feature: architect/cockpit
  */
+import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
 import {
   getArchitectTeamPlanUnsafeContextExitWarnings,
   type ArchitectTeamPlanSaveState,
@@ -63,6 +64,9 @@ export interface ReceiptImpactPanel {
   emptyMessage: string | null;
   rows: ReceiptImpactRow[];
 }
+
+/** The browser Sandbox keeps its moves on this browser, not the account. */
+export const BROWSER_SANDBOX_MODE_LABEL = 'Sandbox (saved on this browser)';
 
 const SAVE_STATUS_LABELS: Record<ArchitectTeamPlanSaveState['status'], string> =
   {
@@ -129,9 +133,12 @@ export function deriveTeamPlanTruthPanel(
   return {
     tone: saveTone(saveState),
     statusLabel: SAVE_STATUS_LABELS[saveState.status],
-    modeLabel: saveState.isDurableWorldMode
-      ? 'Saved plan'
-      : 'What-if session',
+    modeLabel:
+      saveState.worldId && isSandboxScopeId(saveState.worldId)
+        ? BROWSER_SANDBOX_MODE_LABEL
+        : saveState.isDurableWorldMode
+          ? 'Saved plan'
+          : 'What-if session',
     detail: saveState.detail,
     switchSafetyLabel:
       warnings.length > 0
