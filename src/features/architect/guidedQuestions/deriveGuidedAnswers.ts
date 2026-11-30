@@ -61,10 +61,10 @@ function buildScope(
     input.workspaceContext.team.status === 'available'
       ? input.workspaceContext.team.id
       : null;
-  const worldId =
-    input.workspaceContext.world.status === 'sandbox'
-      ? null
-      : input.workspaceContext.world.id;
+  // The browser Sandbox keeps its scope ID and commits real moves, so its
+  // last-action answers read like a World's. Only the old local Sandbox,
+  // with no scope, has no committed actions to report.
+  const worldId = input.workspaceContext.world.id;
   const sandbox = worldId === null;
   const season = input.workspaceContext.seasons.selectedViewingSeason;
   return {
