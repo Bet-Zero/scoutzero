@@ -242,6 +242,52 @@ describe('unified Sandbox in the dashboard', () => {
     confirm.mockRestore();
   });
 
+  it('keeps a newer selection when a reset finishes late', async () => {
+    const setActiveWorld = vi.fn();
+    let finishReset: (value: { scopeId: string }) => void = () => undefined;
+    mocks.resetBrowserSandbox.mockReturnValue(
+      new Promise((resolve) => {
+        finishReset = resolve;
+      })
+    );
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const boundary = {
+      kind: 'sandbox' as const,
+      worldId: SCOPE,
+      onReloadWorldData: async () => null,
+    };
+    const { rerender } = render(
+      <WorldSelector
+        userId="user_1"
+        activeWorldOwner={{ worldId: SCOPE, identityToken: 1, setActiveWorld }}
+        worldModeBoundary={boundary}
+      />
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Reset Sandbox' }));
+    // While the reset runs the World choice is locked.
+    expect(
+      (screen.getByLabelText(/world/i, { selector: 'select' }) as HTMLSelectElement)
+        .disabled
+    ).toBe(true);
+    // The visitor ends up on a saved World before the reset finishes.
+    rerender(
+      <WorldSelector
+        userId="user_1"
+        activeWorldOwner={{ worldId: 'world_1', identityToken: 2, setActiveWorld }}
+        worldModeBoundary={{
+          kind: 'world',
+          worldId: 'world_1',
+          onReloadWorldData: async () => null,
+        }}
+      />
+    );
+    finishReset({ scopeId: 'sandbox-abc123def456-g2' });
+    await waitFor(() => expect(mocks.resetBrowserSandbox).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(setActiveWorld).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
   it('offers no Reset for the old local Sandbox or a saved World', async () => {
     render(
       <WorldSelector

@@ -269,8 +269,12 @@ export function WorldSelector({
     if (!window.confirm(RESET_SANDBOX_CONFIRM)) return;
     setIsResettingSandbox(true);
     setError('');
+    const startedFrom = currentWorldId.current;
     try {
       const store = await resetBrowserSandbox();
+      // Open the reset Sandbox only if the visitor is still on the Sandbox
+      // they reset; a newer selection stays where it is.
+      if (currentWorldId.current !== startedFrom) return;
       setActiveWorld(store.scopeId);
       onWorldChange?.(store.scopeId);
     } catch (err) {
@@ -711,7 +715,7 @@ export function WorldSelector({
             }
             onChange={handleWorldSelect}
             className="bg-[#1a1a1a] text-white text-sm px-2 py-1 rounded border border-white/10 min-w-[140px]"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isResettingSandbox}
           >
             <option value="">
               {isBrowserSandbox
