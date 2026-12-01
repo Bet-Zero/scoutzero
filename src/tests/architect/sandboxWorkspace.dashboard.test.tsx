@@ -23,6 +23,9 @@ const mocks = vi.hoisted(() => ({
   getWorldMetadata: vi.fn(),
   getLeague: vi.fn(),
   listUserWorlds: vi.fn(),
+  resolveUsableActiveWorldId: null as
+    | null
+    | ((worldId: string | null | undefined, userId: string) => Promise<string | null>),
 }));
 
 vi.mock('@/features/architect/workspace/sandboxRollout', () => ({
@@ -52,6 +55,24 @@ vi.mock('@/features/architect/utils/teamLoader', async () => {
   >('@/features/architect/utils/teamLoader');
   return { ...actual, getLeague: mocks.getLeague };
 });
+vi.mock(
+  '@/features/architect/GMDashboard/hooks/useArchitectState.helpers',
+  async () => {
+    const actual = await vi.importActual<
+      typeof import('@/features/architect/GMDashboard/hooks/useArchitectState.helpers')
+    >('@/features/architect/GMDashboard/hooks/useArchitectState.helpers');
+    return {
+      ...actual,
+      resolveUsableActiveWorldId: (
+        worldId: string | null | undefined,
+        userId: string
+      ) =>
+        mocks.resolveUsableActiveWorldId
+          ? mocks.resolveUsableActiveWorldId(worldId, userId)
+          : actual.resolveUsableActiveWorldId(worldId, userId),
+    };
+  }
+);
 vi.mock('@/features/architect/hooks/useArchitectPlayerData', () => ({
   useArchitectPlayerData: () => ({ players: [], loading: false, error: null }),
 }));
@@ -69,6 +90,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
   mocks.enabled = false;
+  mocks.resolveUsableActiveWorldId = null;
   mocks.openBrowserSandbox.mockResolvedValue({ scopeId: SCOPE });
   mocks.loadWorldTeamData.mockResolvedValue({
     teamCode: 'LAL',
@@ -154,6 +176,36 @@ describe('unified Sandbox in the dashboard', () => {
       bio: { position: 'G' },
     });
     registerActiveSandbox(null);
+  });
+
+  it('drops the account World on sign-out and returns to the same browser Sandbox', async () => {
+    mocks.enabled = true;
+    // Signed in with a saved World selected.
+    window.localStorage.setItem(getActiveWorldStorageKey('user_1'), 'world_1');
+    // world_1 belongs to user_1 only.
+    mocks.resolveUsableActiveWorldId = async (worldId, userId) =>
+      worldId === 'world_1' && userId === 'user_1' ? 'world_1' : null;
+    const { result, rerender } = renderHook(
+      ({ userId }: { userId: string | null }) =>
+        useArchitectState({ teamId: 'LAL', userId, authLoading: false }),
+      { initialProps: { userId: 'user_1' as string | null } }
+    );
+    await waitFor(() => expect(result.current.worldId).toBe('world_1'));
+    expect(mocks.openBrowserSandbox).not.toHaveBeenCalled();
+
+    // Sign-out passes through no user, then a fresh guest session.
+    rerender({ userId: null });
+    await waitFor(() => expect(result.current.worldId).toBeNull());
+    rerender({ userId: 'guest_2' });
+
+    await waitFor(() => expect(result.current.worldId).toBe(SCOPE));
+    expect(mocks.openBrowserSandbox).toHaveBeenCalledTimes(1);
+    // The Sandbox is never reset by an account change, and the guest gets
+    // no account World.
+    expect(mocks.resetBrowserSandbox).not.toHaveBeenCalled();
+    expect(
+      window.localStorage.getItem(getActiveWorldStorageKey('guest_2'))
+    ).toBeNull();
   });
 
   it('keeps the existing Sandbox when the switch is off', async () => {
