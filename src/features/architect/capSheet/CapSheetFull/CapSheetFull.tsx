@@ -139,6 +139,8 @@ type CapSheetFullProps = {
    * base/preview mode, so no Sign & Trade affordance renders there.
    */
   onSignAndTradeFreeAgent?: ((player: CapSheetFullPlayerLike) => void) | null;
+  /** Set when no sign-and-trade can happen on the action date: the button stays disabled with this reason. */
+  signAndTradeClosedReason?: string | null;
   /**
    * Home-base enrichment: row-level launcher for waive/extend/stretch/buyout.
    * Opens the existing contract modal pre-seeded to the chosen action. Optional
@@ -547,6 +549,7 @@ export const CapSheetFull = ({
   onLaunchContractAction,
   onRenounceCapHold,
   onSignAndTradeFreeAgent = null,
+  signAndTradeClosedReason = null,
   onLaunchPlayerAction = null,
   onPlayerAction = null,
   onSelectPlayer,
@@ -975,12 +978,16 @@ export const CapSheetFull = ({
               <button
                 data-testid="cap-sheet-full-fa-sign-and-trade-button"
                 data-action-exposure-classification="V1 supported"
+                disabled={Boolean(signAndTradeClosedReason)}
                 onClick={(e) => {
                   e.stopPropagation();
-                  onSignAndTradeFreeAgent(player);
+                  if (!signAndTradeClosedReason) onSignAndTradeFreeAgent(player);
                 }}
-                className="mr-1.5 rounded border border-blue-400/30 bg-blue-500/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-blue-200 hover:bg-blue-500/30"
-                title={`Sign & Trade ${hold.playerName || ''} — assemble the deal in the Trade Machine`}
+                className="mr-1.5 rounded border border-blue-400/30 bg-blue-500/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-blue-200 hover:bg-blue-500/30 disabled:cursor-not-allowed disabled:opacity-40"
+                title={
+                  signAndTradeClosedReason ??
+                  `Sign & Trade ${hold.playerName || ''} — assemble the deal in the Trade Machine`
+                }
               >
                 Sign &amp; Trade
               </button>

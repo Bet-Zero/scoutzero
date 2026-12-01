@@ -64,7 +64,7 @@ const isRfaType = (value: unknown) => {
   return normalizedValue === 'rfa' || normalizedValue === 'restricted';
 };
 
-const isRfaOfferSheetTarget = (entry: FreeAgentModalLaunchTarget) => {
+export const isRfaOfferSheetTarget = (entry: FreeAgentModalLaunchTarget) => {
   const freeAgent = entry.freeAgent || {};
   const surfacePlayer = entry.surfacePlayer || {};
   const surfaceContract = toRecord(surfacePlayer.contract);

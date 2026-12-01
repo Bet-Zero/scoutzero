@@ -79,6 +79,7 @@ import { useArchitectActions } from './hooks/useArchitectActions';
 import { useArchitectModals } from './hooks/useArchitectModals';
 import { usePlayerRulesProfiles } from '@/features/architect/hooks/usePlayerRulesProfiles';
 import { resolveTeamCode } from '@/features/architect/utils/worldTeamData';
+import { resolveSignAndTradeWindow } from '@/features/architect/utils/tradeMachine/signAndTrade/signAndTradeWindow';
 import { useAuth } from '@/shared/hooks/useAuth';
 import {
   ARCHITECT_REVIEW_MODE,
@@ -1122,6 +1123,17 @@ export const GMDashboard = () => {
         : [],
     [worldId, teamCapSheet, playersMap, currentYear]
   );
+  // Sign-and-trade start points exist only with a scenario date. When that
+  // date is past the regular-season opening, both start points explain why
+  // instead of opening a deal that can never apply.
+  const signAndTradeClosedReason = useMemo(() => {
+    if (!worldId) return null;
+    const tradeWindow = resolveSignAndTradeWindow({
+      actionDate: worldAsOfDate,
+      teamCode: containingTeamCode || normalizedTeamId,
+    });
+    return tradeWindow.state === 'closed' ? tradeWindow.reason : null;
+  }, [containingTeamCode, normalizedTeamId, worldAsOfDate, worldId]);
   const freeAgencySectionSurface: FreeAgencySectionProps = {
     freeAgents,
     currentYear,
@@ -1144,6 +1156,7 @@ export const GMDashboard = () => {
     onSignAndTradeOwnFreeAgent: worldId
       ? (player) => openTradeForSignAndTrade(player as Record<string, unknown>)
       : null,
+    signAndTradeClosedReason,
   };
   const fullCapFreeAgentPoolEntries = useMemo(
     () =>
@@ -1446,6 +1459,7 @@ export const GMDashboard = () => {
                   openTradeForSignAndTrade(player as Record<string, unknown>)
               : null
           }
+          signAndTradeClosedReason={signAndTradeClosedReason}
           onLaunchPlayerAction={
             contractActionRouting.fullCapTable.launchPlayerAction
           }

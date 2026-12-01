@@ -270,6 +270,8 @@ Connect the existing Free Agency and own-FA sign-and-trade launchers through Tra
 
 **Exit:** lawful match/decline and supported S&T work in both modes; deadlines, retries and stale intermediate results behave correctly; pending A offers and supported A copies keep their meaning when B is published.
 
+**Nov 14, 2026 start (December 1):** neither action can happen on this snapshot, so Sandbox explains them instead of running them. Sign-and-trades closed when the 2026-27 regular season opened on Oct 20, 2026 (Canon 12.8); the Free Agency room and both Sign & Trade buttons say so in both modes. No restricted free agent exists (every pool player is unrestricted, every team's current RFA tender is $0, no offer sheet is pending), so there is nothing to make an offer sheet to, and the room says that too. ARCH-060 concerns copying saved Worlds and does not arise in Sandbox. `tests/architect/workspace/sandboxPendingActions.test.ts` fails if a new start breaks either fact: activate and prove the `signAndTrade` and offer-sheet families in Sandbox before publishing such a start.
+
 ### Stage 6 — finish the connected product
 
 Finish Roster, Cap Sheet, Full Cap Table, Trade Machine, Free Agency, Guide and Team Plan integration. Display the real source/action dates, current state, assumptions and **saved on this browser** versus account-saved World status in plain language. Keep saved-only History/Compare and their existing create/select entry points honest about that scope; creating a fresh World must not imply it imports local moves.

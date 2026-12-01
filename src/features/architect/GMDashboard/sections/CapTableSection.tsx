@@ -7,6 +7,7 @@ type ForwardedCapTableProps = Pick<
   | 'onLaunchContractAction'
   | 'onRenounceCapHold'
   | 'onSignAndTradeFreeAgent'
+  | 'signAndTradeClosedReason'
   | 'getRulesProfileForYear'
   | 'highlightPlayerId'
   | 'highlightPlayerIds'
@@ -42,6 +43,7 @@ const CapTableSection = ({
   onLaunchContractAction,
   onRenounceCapHold,
   onSignAndTradeFreeAgent = null,
+  signAndTradeClosedReason = null,
   onLaunchPlayerAction = null,
   onPlayerAction = null,
   playersMap,
@@ -73,6 +75,7 @@ const CapTableSection = ({
     onLaunchContractAction={onLaunchContractAction}
     onRenounceCapHold={onRenounceCapHold}
     onSignAndTradeFreeAgent={onSignAndTradeFreeAgent}
+    signAndTradeClosedReason={signAndTradeClosedReason}
     onLaunchPlayerAction={onLaunchPlayerAction}
     onPlayerAction={onPlayerAction}
     getRulesProfileForYear={getRulesProfileForYear}

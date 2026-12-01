@@ -19,6 +19,8 @@ export interface OwnFreeAgentsPanelProps {
   ownFreeAgents: OwnFreeAgentEntry[];
   /** Hands the free agent to the Trade Machine as a sign-and-trade seed. */
   onSignAndTrade: (player: Record<string, unknown>) => void;
+  /** Set when no sign-and-trade can happen on the action date: buttons stay disabled with this reason. */
+  signAndTradeClosedReason?: string | null;
 }
 
 const formatMoney = (amount: number) => `$${Number(amount || 0).toLocaleString()}`;
@@ -42,7 +44,9 @@ const FaTag = ({ faType }: { faType: string }) => (
 export const OwnFreeAgentsPanel = ({
   ownFreeAgents,
   onSignAndTrade,
+  signAndTradeClosedReason = null,
 }: OwnFreeAgentsPanelProps) => {
+  const signAndTradeClosed = Boolean(signAndTradeClosedReason);
   if (ownFreeAgents.length === 0) return null;
 
   return (
@@ -56,7 +60,10 @@ export const OwnFreeAgentsPanel = ({
           Your Free Agents
         </h3>
         <p className="truncate text-[10px] text-cockpit-text-muted">
-          Sign &amp; trade below · re-sign or absolve on the Full Cap Table
+          {signAndTradeClosed
+            ? 'Sign & trade closed on this date'
+            : 'Sign & trade below'}{' '}
+          · re-sign or absolve on the Full Cap Table
         </p>
       </div>
       <ul className="max-h-[150px] divide-y divide-cockpit-edge overflow-y-auto">
@@ -76,7 +83,9 @@ export const OwnFreeAgentsPanel = ({
             <button
               type="button"
               data-testid="own-free-agent-sign-and-trade-button"
+              disabled={signAndTradeClosed}
               onClick={() =>
+                !signAndTradeClosed &&
                 onSignAndTrade(
                   (entry.player ?? {
                     playerId: entry.playerId,
@@ -84,8 +93,11 @@ export const OwnFreeAgentsPanel = ({
                   }) as Record<string, unknown>
                 )
               }
-              title={`Sign & Trade ${entry.playerName} — assemble the deal in the Trade Machine`}
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-cockpit-info/40 bg-cockpit-info/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cockpit-info transition-colors hover:bg-cockpit-info/25"
+              title={
+                signAndTradeClosedReason ??
+                `Sign & Trade ${entry.playerName} — assemble the deal in the Trade Machine`
+              }
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-cockpit-info/40 bg-cockpit-info/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cockpit-info transition-colors hover:bg-cockpit-info/25 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-cockpit-info/15"
             >
               <ArrowLeftRight size={11} />
               Sign &amp; Trade
