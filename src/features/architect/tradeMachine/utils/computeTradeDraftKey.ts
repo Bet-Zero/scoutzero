@@ -37,6 +37,8 @@ interface TradeDraftTeamLike extends UnknownRecord {
 interface TradeDraftKeyParams {
   yearKey: number | string | null;
   teams?: TradeDraftTeamLike[];
+  /** The scenario date the trade is evaluated on; moving it makes a verdict stale. */
+  asOfDate?: string | null;
 }
 
 /**
@@ -54,6 +56,7 @@ interface TradeDraftKeyParams {
 export function computeTradeDraftKey({
   yearKey,
   teams = [],
+  asOfDate = null,
 }: TradeDraftKeyParams) {
   // Build a stable key from trade configuration
   // Phase 14.2: Format changed to use entitlementsOut instead of picksOut
@@ -113,7 +116,8 @@ export function computeTradeDraftKey({
     .sort() // Sort team parts for consistency regardless of order
     .join('|');
 
-  return `${yearKey}|${teamParts}`;
+  const datePart = asOfDate ? `@${asOfDate}` : '';
+  return `${yearKey}${datePart}|${teamParts}`;
 }
 
 /**

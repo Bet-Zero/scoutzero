@@ -333,7 +333,7 @@ describe('GM world-support family E103 behavior', () => {
 
     expect(
       screen.getByText(
-        'Could not advance world date. Saved world date is still 2026-03-15.'
+        'Could not advance the date. It is still 2026-03-15.'
       )
     ).toBeInTheDocument();
   });
@@ -361,7 +361,7 @@ describe('GM world-support family E103 behavior', () => {
     expect(screen.getByTestId('world-date-input')).toHaveValue('2026-03-15');
     expect(
       screen.getByText(
-        'Could not save world date. Saved world date is still 2026-03-15.'
+        'Could not save the date. It is still 2026-03-15.'
       )
     ).toBeInTheDocument();
   });

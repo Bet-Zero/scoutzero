@@ -1327,12 +1327,18 @@ export const GMDashboard = () => {
     />
   ) : null;
 
-  const worldTimeControlsSlot = userId ? (
-    <WorldTimeControls
-      worldTimeOwner={worldTimeOwner}
-      disabled={worldModeBoundary.kind !== 'world'}
-    />
-  ) : null;
+  // A saved World and the browser Sandbox both keep a scenario date that can
+  // move forward within the season; the Sandbox needs no sign-in for it.
+  const isBrowserSandbox =
+    worldModeBoundary.kind === 'sandbox' && Boolean(worldId);
+  const worldTimeControlsSlot =
+    userId || isBrowserSandbox ? (
+      <WorldTimeControls
+        worldTimeOwner={worldTimeOwner}
+        disabled={worldModeBoundary.kind !== 'world' && !isBrowserSandbox}
+        dateLabel={isBrowserSandbox ? 'Sandbox Date' : 'World Date'}
+      />
+    ) : null;
 
   const seasonSelectorSlot = (
     <label className="hidden items-center gap-1.5 text-[11px] font-medium text-cockpit-text-secondary md:flex">

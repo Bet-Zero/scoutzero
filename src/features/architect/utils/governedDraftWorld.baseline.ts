@@ -17,6 +17,7 @@ import {
 import { canPreserveDraftTradeFinances } from './tradeContext/draftFinancialPreservation';
 import { simulationPlayerMovements } from './draftReview/simulationPlayers';
 import { mutationSnapshotText } from './mutationPipeline.snapshotDigest';
+import { isDateOnlyWithinSalaryCapYear } from './governedSeason/governedTime';
 import type { ApplyWorldMutationArgs } from './mutationPipeline.types.ingress';
 import type {
   TradeContextCurrentState,
@@ -25,6 +26,24 @@ import type {
 
 export { validateGovernedDraftBaseline } from './governedDraftWorld.validation';
 import { validateGovernedDraftBaseline } from './governedDraftWorld.validation';
+
+/**
+ * A scenario date the draft baseline can serve: on or after the baseline's
+ * own date and inside its Salary Cap Year. The baseline stays immutable; a
+ * World or Sandbox moved forward within the season keeps trading from it.
+ */
+export function isDraftBaselineScenarioDate(
+  baseline: Pick<GovernedDraftWorldBaseline, 'asOf' | 'seasonId'>,
+  date: unknown
+): date is string {
+  const match = /^(\d{4})-\d{2}$/.exec(String(baseline.seasonId));
+  return (
+    match !== null &&
+    typeof date === 'string' &&
+    date >= baseline.asOf.slice(0, 10) &&
+    isDateOnlyWithinSalaryCapYear(date, Number(match[1]) + 1)
+  );
+}
 
 /** Replay only conserved, explicit custody changes; never infer new source rights. */
 export function governedDraftHolders(
@@ -41,14 +60,19 @@ export function governedDraftHolders(
       String(baseline.retainedEntitlements[id].holderTeam),
     ])
   );
+  let previousDate = '';
   for (const transfer of transfers) {
+    // Custody is replayed in commit order, and a scenario date never moves
+    // backward, so transfer dates never decrease.
     if (
       operations.has(transfer.operationId) ||
-      transfer.asOfDate !== baseline.asOf.slice(0, 10)
+      !isDraftBaselineScenarioDate(baseline, transfer.asOfDate) ||
+      transfer.asOfDate < previousDate
     )
       throw new Error(
         'Governed draft custody history has a duplicate operation or unsupported date.'
       );
+    previousDate = transfer.asOfDate;
     operations.add(transfer.operationId);
     const selected = new Set<string>();
     for (const m of transfer.movements) {

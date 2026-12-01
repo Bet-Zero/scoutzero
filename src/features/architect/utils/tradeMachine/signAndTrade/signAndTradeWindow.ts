@@ -7,7 +7,7 @@
  * and saved Worlds share this answer, so a closed window is explained the
  * same way in both instead of looking like a missing feature.
  */
-import { resolveGovernedSeasonEnvelope } from '@/features/architect/utils/governedSeason/governedSeasonEnvelope';
+import { resolveRegularSeasonCalendar } from '@/features/architect/utils/governedSeason/regularSeasonCalendar';
 
 export type SignAndTradeWindow =
   | { readonly state: 'open' }
@@ -44,12 +44,6 @@ export function formatCalendarDate(date: string): string {
   return month ? `${month} ${Number(match[3])}, ${match[1]}` : date;
 }
 
-/** End year of the Salary Cap Year (July 1 – June 30) holding a date. */
-function salaryCapYearOf(date: string): number {
-  const year = Number(date.slice(0, 4));
-  return Number(date.slice(5, 7)) >= 7 ? year + 1 : year;
-}
-
 export function resolveSignAndTradeWindow({
   actionDate,
   teamCode,
@@ -57,20 +51,10 @@ export function resolveSignAndTradeWindow({
   actionDate: string | null | undefined;
   teamCode: string | null | undefined;
 }): SignAndTradeWindow {
-  const date = typeof actionDate === 'string' ? actionDate.slice(0, 10) : '';
-  const team = typeof teamCode === 'string' ? teamCode.trim() : '';
-  if (!DATE_ONLY.test(date) || !team) return { state: 'unknown' };
-
-  const salaryCapYear = salaryCapYearOf(date);
-  const envelope = resolveGovernedSeasonEnvelope({
-    // Midday Eastern keeps the calendar day unchanged in the governing zone.
-    asOfDate: `${date}T12:00:00-05:00`,
-    salaryCapYear,
-    requiredAuthority: 'official',
-    team: { teamId: team, teamCode: team },
-  });
-  const opening = envelope.calendar.regularSeasonOpening?.value;
-  if (!opening || !DATE_ONLY.test(opening)) return { state: 'unknown' };
+  const calendar = resolveRegularSeasonCalendar(actionDate, teamCode);
+  if (!calendar || typeof actionDate !== 'string') return { state: 'unknown' };
+  const date = actionDate.slice(0, 10);
+  const { salaryCapYear, opening } = calendar;
   if (date < opening) return { state: 'open' };
 
   const season = `${salaryCapYear - 1}-${String(salaryCapYear % 100).padStart(2, '0')}`;
