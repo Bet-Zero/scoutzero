@@ -65,6 +65,8 @@ import { getWorldMetadata } from '@/features/architect/utils/worldManager';
 import { openBrowserSandbox } from '@/features/architect/workspace/browserSandbox';
 import { isSandboxWorkspaceEnabled } from '@/features/architect/workspace/sandboxRollout';
 import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
+import { sandboxStoreForScope } from '@/features/architect/workspace/workspaceRegistry';
+import { loadSandboxFreeAgents } from '@/features/architect/workspace/sandboxFreeAgentPool';
 import { resolveWorldLineageIdsFromMetadata } from '@/features/architect/utils/worldManager.readUtils';
 
 function deepClone<T>(obj: T): T {
@@ -584,7 +586,34 @@ export function useArchitectState({
   ]);
 
   // === Effect 7: Derive free agents from the player pool ===
+  // A Sandbox lists its own free-agent pool; reloading its rosters (after a
+  // move) reloads the pool too.
   useEffect(() => {
+    if (!worldId || !isSandboxScopeId(worldId)) return;
+    let isCancelled = false;
+    void Promise.resolve()
+      .then(() => {
+        const store = sandboxStoreForScope(worldId);
+        return store ? loadSandboxFreeAgents(store) : [];
+      })
+      .then((pool) => {
+        if (!isCancelled) setFreeAgents(pool);
+      })
+      .catch((err) => {
+        if (!isCancelled) {
+          setFreeAgents([]);
+          setError(
+            `The Sandbox free agents could not load: ${err instanceof Error ? err.message : String(err)}`
+          );
+        }
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [worldId, worldRosterIndex]);
+
+  useEffect(() => {
+    if (worldId && isSandboxScopeId(worldId)) return;
     if (!worldAwarePlayers || worldAwarePlayers.length === 0) return;
     if (worldId && worldRosterIndex === null) return;
     setFreeAgents(

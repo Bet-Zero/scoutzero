@@ -14,6 +14,7 @@
  */
 
 import { readDraftSourceForWorld } from '@/features/architect/utils/entitlements/draftSourceBaseline';
+import { SANDBOX_FREE_AGENTS } from '@/features/architect/workspace/sandboxFreeAgentPool';
 import {
   sandboxCollection,
   sandboxDocument,
@@ -402,7 +403,7 @@ export async function getPlayer(
 /**
  * A Sandbox player comes only from this Sandbox: the player its team document
  * carries from the starting data, with any player document a move wrote on
- * top. It never reads the shared base player collection, whose facts can
+ * top, or a free agent from the Sandbox's free-agent pool. It never reads the shared base player collection, whose facts can
  * differ from the Sandbox's own starting data.
  */
 async function getSandboxPlayer(
@@ -432,6 +433,15 @@ async function getSandboxPlayer(
     : null;
   if (!carried) {
     if (override) return override;
+    // A free agent belongs to no team: the Sandbox's free-agent pool holds him.
+    const agentPath = `${SANDBOX_FREE_AGENTS}/${playerId}`;
+    const agent = await sandboxDocument(sandbox, agentPath);
+    if (agent.exists())
+      return readPlayerDoc(
+        agent.data(),
+        playerId,
+        `architect_worlds/${worldId}/${agentPath}`
+      );
     throw new Error(`Player ${playerId} is not on ${teamCode} in this Sandbox.`);
   }
   return mergePlayerOverride(
