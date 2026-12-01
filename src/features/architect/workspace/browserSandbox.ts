@@ -28,13 +28,12 @@ import {
   type SandboxStore,
 } from './sandboxStore';
 import { registerActiveSandbox } from './workspaceRegistry';
+import { SANDBOX_FREE_AGENTS } from './sandboxFreeAgentPool';
 import { WorkspaceStoreError } from './workspaceStore';
 import type { WorkspaceData } from './workspaceStore';
 
 export { SANDBOX_OWNER };
 export const SANDBOX_NAME = 'Sandbox';
-/** Where a Sandbox keeps its free-agent pool. */
-export const SANDBOX_FREE_AGENTS = 'freeAgents';
 
 /** The source version a new Sandbox starts on. */
 export const CURRENT_SANDBOX_SOURCE_VERSION = SANDBOX_START_PIN.startId;

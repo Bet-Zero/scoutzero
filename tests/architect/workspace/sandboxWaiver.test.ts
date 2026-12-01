@@ -210,5 +210,10 @@ describe('waivers in the Sandbox', { timeout: 120_000 }, () => {
     await expect(getPlayer(store.scopeId, 'LAL', 'sam_hauser')).rejects.toThrow(
       /not on LAL in this Sandbox/
     );
+    // A free agent comes from the Sandbox's free-agent pool.
+    expect(await getPlayer(store.scopeId, 'LAL', 'aaron_holiday')).toMatchObject({
+      id: 'aaron_holiday',
+      displayName: 'Aaron Holiday',
+    });
   });
 });

@@ -29,6 +29,7 @@ export type PlayerRulesProfileInputBio = NonNullable<
 > & {
   playerId?: string | null;
   displayName?: string | null;
+  position?: string | null;
 };
 
 export type PlayerRulesProfileInputContract = NonNullable<

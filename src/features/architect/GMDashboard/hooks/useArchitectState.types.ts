@@ -159,7 +159,8 @@ export const mergeWorldPlayerOverride = (
 
 /** Free agent with additional derived fields */
 export interface FreeAgent extends ArchitectPlayer {
-  previousSalary: number;
+  /** Null when the previous salary is not known (shown as N/A). */
+  previousSalary: number | null;
   birdRights: string;
   freeAgentType: 'UFA' | 'RFA' | 'PO' | 'TO';
 }

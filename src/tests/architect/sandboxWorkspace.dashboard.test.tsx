@@ -61,6 +61,7 @@ import { getActiveWorldStorageKey } from '@/features/architect/GMDashboard/hooks
 import { deriveArchitectModePresentation } from '@/features/architect/GMDashboard/hooks/useArchitectModePresentation';
 import { WorldSelector } from '@/features/architect/GMDashboard/components/WorldSelector';
 import { applyWorldMutation } from '@/features/architect/utils/mutationPipeline';
+import { registerActiveSandbox } from '@/features/architect/workspace/workspaceRegistry';
 
 const SCOPE = 'sandbox-abc123def456-g1';
 
@@ -115,6 +116,44 @@ describe('unified Sandbox in the dashboard', () => {
     expect(
       window.localStorage.getItem(getActiveWorldStorageKey('user_1'))
     ).toBeNull();
+  });
+
+  it('lists the Sandbox free-agent pool, not the shared player collection', async () => {
+    mocks.enabled = true;
+    const pool = [
+      {
+        path: 'freeAgents/aaron_holiday',
+        id: 'aaron_holiday',
+        data: {
+          id: 'aaron_holiday',
+          playerId: 'aaron_holiday',
+          name: 'Aaron Holiday',
+          displayName: 'Aaron Holiday',
+          lastTeam: 'HOU',
+          bio: { position: 'G', yearsOfService: null },
+        },
+      },
+    ];
+    registerActiveSandbox({
+      scopeId: SCOPE,
+      list: async (path: string) => (path === 'freeAgents' ? pool : []),
+    } as never);
+    const { result } = renderState();
+    await waitFor(() =>
+      expect(result.current.freeAgents.map((agent) => agent.id)).toEqual([
+        'aaron_holiday',
+      ])
+    );
+    expect(result.current.freeAgents[0]).toMatchObject({
+      name: 'Aaron Holiday',
+      teamCode: null,
+      freeAgentType: 'UFA',
+      yearsOfService: null,
+      // Unknown, shown as N/A, never an invented $0.
+      previousSalary: null,
+      bio: { position: 'G' },
+    });
+    registerActiveSandbox(null);
   });
 
   it('keeps the existing Sandbox when the switch is off', async () => {
