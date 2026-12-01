@@ -24,6 +24,7 @@ import {
   type WorldTransaction,
 } from '@/features/architect/workspace/worldTransaction';
 import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
+import { SANDBOX_FREE_AGENTS } from '@/features/architect/workspace/sandboxFreeAgentPool';
 import {
   writeBatch,
   serverTimestamp,
@@ -827,6 +828,27 @@ export async function persistWorldMutation(
       );
       writes.push({ kind: 'delete', ref: playerRef });
       playerIdsPatched.add(normalizedPlayerId);
+    }
+
+    // 2.3 A Sandbox signing takes the player out of its free-agent pool in
+    // the same commit, so he cannot be signed twice or shown as available.
+    if (isSandbox && mutationType === 'signFreeAgent') {
+      for (const { playerId, player } of playerUpdates) {
+        const signedId = String(
+          playerId || (player ? getMutationPlayerId(player) : '') || ''
+        ).trim();
+        if (!signedId) continue;
+        writes.push({
+          kind: 'delete',
+          ref: doc(
+            db,
+            ARCHITECT_WORLDS_COLLECTION,
+            worldId,
+            SANDBOX_FREE_AGENTS,
+            signedId
+          ),
+        });
+      }
     }
 
     // 2.5 TM-PICKS-E1: Write entitlement overrides (holderTeam patches)
