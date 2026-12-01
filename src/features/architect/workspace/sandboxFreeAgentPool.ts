@@ -33,9 +33,10 @@ export function sandboxFreeAgentRow(
     teamName: null,
     position: text(bio.position),
     yearsOfService,
-    bio: { playerId, displayName: name },
+    bio: { playerId, displayName: name, position: text(bio.position) },
     contract: null,
-    previousSalary: 0,
+    // No previous salary is recorded for a free agent here: unknown, not $0.
+    previousSalary: null,
     birdRights: 'None',
     freeAgentType: 'UFA',
   };

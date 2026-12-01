@@ -149,6 +149,9 @@ describe('unified Sandbox in the dashboard', () => {
       teamCode: null,
       freeAgentType: 'UFA',
       yearsOfService: null,
+      // Unknown, shown as N/A, never an invented $0.
+      previousSalary: null,
+      bio: { position: 'G' },
     });
     registerActiveSandbox(null);
   });
