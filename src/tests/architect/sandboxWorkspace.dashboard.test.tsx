@@ -344,7 +344,7 @@ describe('unified Sandbox in the dashboard', () => {
       userId: 'user_1',
       worldId: SCOPE,
       seasonId: '2025-26',
-      mutationType: 'signFreeAgent',
+      mutationType: 'extendPlayer',
       payload: { teamCode: 'LAL' },
     });
     expect(result.success).toBe(false);

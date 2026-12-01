@@ -21,7 +21,6 @@
  * LINKS:
  *  - Plan: plans/cap-sheet-contract-rules-phase-7-2/plan.md
  */
-import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
 import { useCallback, useMemo } from 'react';
 import {
   toEndYear,
@@ -572,11 +571,7 @@ export function useArchitectActions({
   // saved-world standard FA lane while parking advanced Free Agency transaction
   // lanes from the normal user path.
   const freeAgentModalAvailability = useMemo<FreeAgentModalAvailability>(() => {
-    // A Sandbox has no dated free-agent pool yet, so its signings stop before
-    // apply; the label says so instead of presenting a supported action.
-    const sandboxSigningPending = Boolean(worldId && isSandboxScopeId(worldId));
-    const standardSigningIsWorldSupported =
-      Boolean(worldId) && !sandboxSigningPending;
+    const standardSigningIsWorldSupported = Boolean(worldId);
     const offerSheetInitiation = freeAgencyWorldOnlyModalActionOwner
       ? {
           getOfferSheetPreflight:
@@ -590,9 +585,7 @@ export function useArchitectActions({
       actionLabelsOverride: {
         signNew: standardSigningIsWorldSupported
           ? 'Sign Free Agent'
-          : sandboxSigningPending
-            ? 'Sign Free Agent (not in Sandbox yet)'
-            : 'Sign Free Agent (Preview)',
+          : 'Sign Free Agent (Preview)',
       },
       standardSigningExposureClassification: standardSigningIsWorldSupported
         ? 'V1 supported'
