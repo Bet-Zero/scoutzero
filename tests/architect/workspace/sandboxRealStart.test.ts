@@ -38,10 +38,11 @@ import {
 } from '@/features/architect/workspace/sandboxStore';
 import { registerActiveSandbox } from '@/features/architect/workspace/workspaceRegistry';
 import { SOURCE_TRACE } from '../../../scripts/architect/publicSandboxStart';
+import { buildSandboxFreeAgents } from '../../../scripts/architect/sandboxFreeAgents';
 
 const FILE = join(
   __dirname,
-  '../../../public/architect/sandbox-starts/scoutzero-start-2026-11-14-v1.json'
+  '../../../public/architect/sandbox-starts/scoutzero-start-2026-11-14-v2.json'
 );
 const NOW = () => '2026-11-30T00:00:00.000Z';
 let text: string;
@@ -73,6 +74,50 @@ describe('the public Sandbox starting data', () => {
     await expect(parseSandboxStart(text.replace('2026-27', '2026-28'))).rejects.toThrow(
       SandboxStartError
     );
+  });
+});
+
+describe('the Sandbox free-agent pool', { timeout: 120_000 }, () => {
+  it('is rebuilt exactly from the free-agent list and the June 5 records', async () => {
+    const list = JSON.parse(
+      readFileSync(
+        join(__dirname, '../../../scripts/architect/data/sandbox-free-agents-2026-11-14.json'),
+        'utf8'
+      )
+    );
+    const rebuilt = await buildSandboxFreeAgents({
+      june5Release: JSON.parse(
+        readFileSync(
+          join(
+            __dirname,
+            '../../../server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'
+          ),
+          'utf8'
+        )
+      ),
+      players: list.players,
+      rosteredPlayerIds: new Set(start.release.records.map((record) => record.playerId)),
+    });
+    expect(start.freeAgents).toEqual(rebuilt);
+    expect(start.freeAgents).toHaveLength(197);
+    // Years of service waits for the league's own count.
+    expect(start.freeAgents.every((agent) => agent.bio.yearsOfService === null)).toBe(true);
+  });
+
+  it('is stored in a new Sandbox, apart from every roster', async () => {
+    const store = await openReal();
+    const pool = await store.list('freeAgents');
+    expect(pool).toHaveLength(start.freeAgents.length);
+    expect(await store.get('freeAgents/aaron_holiday')).toMatchObject({
+      displayName: 'Aaron Holiday',
+      lastTeam: 'HOU',
+      bio: { draftYear: '2018', yearsOfService: null },
+    });
+    const rostered = new Set<string>();
+    for (const team of await store.list('teams'))
+      for (const player of ((await getTeam(store.scopeId, team.id)).players as Row[]))
+        rostered.add(String(player.id));
+    expect(pool.filter((agent) => rostered.has(agent.id))).toEqual([]);
   });
 });
 

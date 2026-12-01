@@ -29,7 +29,7 @@ const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 const HISTORY = 'public/architect/contract-history/scoutzero-contract-history-2026-06-05-v1.json';
 const JUNE5 =
   'server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json';
-const START = 'public/architect/sandbox-starts/scoutzero-start-2026-11-14-v1.json';
+const START = 'public/architect/sandbox-starts/scoutzero-start-2026-11-14-v2.json';
 
 type Release = {
   effectiveAt: string;

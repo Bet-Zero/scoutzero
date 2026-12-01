@@ -1,0 +1,104 @@
+/**
+ * Adds the free-agent pool to the public Sandbox start: players who were
+ * under contract on June 5, 2026, are on no team's roster in the Nov 14
+ * starting data, and were confirmed unsigned (data/sandbox-free-agents-*.json).
+ *
+ * Each free agent carries plain bio facts from the accepted June 5 release and
+ * the properly cased name from the free-agent list. Years of service is deliberately null: the June 5 value is cut off
+ * for 10+ year players and does not include 2025-26, so it waits for the
+ * league's own count instead of a guess.
+ */
+import { createHash } from 'node:crypto';
+import { canonicalStringify } from '../../src/features/architect/utils/contractSource/deterministicDigest';
+import { verifyContractSourceRelease } from '../../src/features/architect/utils/contractSource/contractSourceRelease';
+import { assertNoSourceTraces } from './publicSandboxStart';
+
+export type SandboxFreeAgent = {
+  id: string;
+  playerId: string;
+  name: string;
+  displayName: string;
+  lastTeam: string | null;
+  bio: {
+    position: string | null;
+    height: string | null;
+    weight: string | null;
+    birthdate: string | null;
+    draftYear: string | null;
+    draftRound: number | null;
+    draftPick: number | null;
+    draftedBy: string | null;
+    /** Null until the league's own count is available. */
+    yearsOfService: null;
+  };
+};
+
+type JsonObject = Record<string, unknown>;
+const text = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() ? value.trim() : null;
+const int = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isInteger(value) ? value : null;
+
+/** The free agents, from the verified June 5 release's player records. */
+export async function buildSandboxFreeAgents(args: {
+  june5Release: unknown;
+  players: readonly { playerId: string; displayName: string }[];
+  rosteredPlayerIds: ReadonlySet<string>;
+}): Promise<SandboxFreeAgent[]> {
+  const release = (await verifyContractSourceRelease(
+    args.june5Release
+  )) as unknown as { observations: { playerId: string; artifactContent: string }[] };
+  const byPlayer = new Map(
+    release.observations.map((observation) => [
+      observation.playerId,
+      JSON.parse(observation.artifactContent) as JsonObject,
+    ])
+  );
+  const names = new Map(
+    args.players.map((player) => [player.playerId, player.displayName])
+  );
+  const agents = [...names.keys()].sort().map((playerId) => {
+    if (args.rosteredPlayerIds.has(playerId))
+      throw new Error(`${playerId} is on a roster in the starting data.`);
+    const record = byPlayer.get(playerId);
+    if (!record) throw new Error(`${playerId} has no June 5 player record.`);
+    const bio = (record.bio ?? {}) as JsonObject;
+    const name = text(names.get(playerId)) ?? text(record.displayName) ?? playerId;
+    return {
+      id: playerId,
+      playerId,
+      name,
+      displayName: name,
+      lastTeam: text(record.teamCode),
+      bio: {
+        position: text(bio.position),
+        height: text(bio.height),
+        weight: text(bio.weight),
+        birthdate: text(bio.birthdate),
+        draftYear: text(bio.draftYear),
+        draftRound: int(bio.draftRound),
+        draftPick: int(bio.draftPick),
+        draftedBy: text(bio.draftedBy),
+        yearsOfService: null,
+      },
+    } satisfies SandboxFreeAgent;
+  });
+  assertNoSourceTraces(agents, 'Sandbox free agents');
+  return agents;
+}
+
+/** The next start version: the same start plus its free-agent pool. */
+export function withFreeAgents(
+  start: JsonObject,
+  freeAgents: readonly SandboxFreeAgent[],
+  startId: string
+): { start: JsonObject; text: string; sha256: string } {
+  const next = { ...start, startId, freeAgents };
+  assertNoSourceTraces(next, 'Sandbox start');
+  const serialized = canonicalStringify(next);
+  return {
+    start: next,
+    text: serialized,
+    sha256: `sha256:${createHash('sha256').update(serialized).digest('hex')}`,
+  };
+}
