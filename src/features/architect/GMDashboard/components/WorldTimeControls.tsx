@@ -10,11 +10,14 @@ import type { ArchitectWorldTimeOwner } from '@/features/architect/GMDashboard/h
 type WorldTimeControlsProps = {
   worldTimeOwner: ArchitectWorldTimeOwner;
   disabled?: boolean;
+  /** "World Date" for a saved World, "Sandbox Date" for the browser Sandbox. */
+  dateLabel?: string;
 };
 
 export function WorldTimeControls({
   worldTimeOwner,
   disabled,
+  dateLabel = 'World Date',
 }: WorldTimeControlsProps) {
   const {
     worldId,
@@ -55,7 +58,7 @@ export function WorldTimeControls({
       setMutationError(
         error instanceof Error && error.name === 'WorldDateChangeError'
           ? error.message
-          : `Could not advance world date. Saved world date is still ${savedDateLabel}.`
+          : `Could not advance the date. It is still ${savedDateLabel}.`
       );
     }
   };
@@ -78,7 +81,7 @@ export function WorldTimeControls({
       setMutationError(
         error instanceof Error && error.name === 'WorldDateChangeError'
           ? error.message
-          : `Could not save world date. Saved world date is still ${savedDateLabel}.`
+          : `Could not save the date. It is still ${savedDateLabel}.`
       );
     }
   };
@@ -89,7 +92,7 @@ export function WorldTimeControls({
       data-testid="world-time-controls"
     >
       <div className="flex items-center gap-1">
-        <label className="text-xs text-white/70 font-medium">World Date</label>
+        <label className="text-xs text-white/70 font-medium">{dateLabel}</label>
         {!hasActiveWorld && (
           <span className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-white/45">
             World-only

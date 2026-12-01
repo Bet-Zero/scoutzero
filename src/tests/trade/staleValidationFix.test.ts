@@ -504,3 +504,18 @@ describe('Stale Validation State Scenarios', () => {
     expect(isValidationCurrent(withoutPlayer, withPlayer)).toBe(false);
   });
 });
+
+describe('trade draft key and the scenario date', () => {
+  it('changes when the scenario date moves, and is unchanged without one', async () => {
+    const { computeTradeDraftKey } = await import(
+      '@/features/architect/tradeMachine/utils/computeTradeDraftKey'
+    );
+    const teams = [{ team: { id: 'BOS' }, sends: [{ id: 'p1' }] }];
+    const undated = computeTradeDraftKey({ yearKey: 2027, teams });
+    expect(computeTradeDraftKey({ yearKey: 2027, teams, asOfDate: null })).toBe(undated);
+    const nov = computeTradeDraftKey({ yearKey: 2027, teams, asOfDate: '2026-11-14' });
+    const dec = computeTradeDraftKey({ yearKey: 2027, teams, asOfDate: '2026-12-15' });
+    expect(nov).not.toBe(undated);
+    expect(nov).not.toBe(dec);
+  });
+});

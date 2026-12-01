@@ -296,8 +296,13 @@ describe('E109 dashboard/world boundary compatibility guardrails', () => {
     expect(gmDashboardSource).toContain('activeWorldOwner,');
     expect(gmDashboardSource).toContain('worldTimeOwner,');
     expect(gmDashboardSource).toContain('worldModeBoundary,');
+    // The date control is gated on the mode boundary: a saved World, or the
+    // browser Sandbox (which keeps its own scenario date).
     expect(gmDashboardSource).toContain(
-      "disabled={worldModeBoundary.kind !== 'world'}"
+      "disabled={worldModeBoundary.kind !== 'world' && !isBrowserSandbox}"
+    );
+    expect(gmDashboardSource).toContain(
+      "worldModeBoundary.kind === 'sandbox' && Boolean(worldId)"
     );
     expect(gmDashboardSource).not.toContain(
       "{userId && worldModeBoundary.kind === 'world' && ("

@@ -20,6 +20,7 @@ import { GOVERNED_DRAFT_WORLD_FIXTURE_PIN as pin } from './governedDraftWorldPin
 import {
   validateGovernedDraftBaseline,
   governedDraftHolders,
+  isDraftBaselineScenarioDate,
 } from './governedDraftWorld.baseline';
 import {
   canonicalStringify,
@@ -165,7 +166,7 @@ export async function loadGovernedDraftWorld(
           ? { assumptions: baseline.assumptions }
           : {}),
       }) ||
-    metadata.asOfDate !== baseline.asOf.slice(0, 10) ||
+    !isDraftBaselineScenarioDate(baseline, metadata.asOfDate) ||
     metadata.currentSeason !== baseline.seasonId ||
     !copiedLineageMatches(metadata, expected.classification)
   )
@@ -177,6 +178,10 @@ export async function loadGovernedDraftWorld(
     baseline,
     metadata.draftWorldTransfers
   );
+  if (transfers.some((transfer) => transfer.asOfDate > metadata.asOfDate))
+    throw new Error(
+      'Draft custody history is dated after the saved-world date.'
+    );
   const documentSnapshots: Record<string, string | null> = {
     [ref.path]: mutationSnapshotText(metadata),
     [sourceRef.path]: mutationSnapshotText(source.data()),

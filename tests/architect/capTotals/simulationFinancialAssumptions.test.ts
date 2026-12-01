@@ -131,6 +131,37 @@ describe('dated public-data SIMULATION assumptions', () => {
     );
     expect(resolve(inputs(), date, 'TOR').status).toBe('needs-input');
   });
+  it('carries a Regular Season start forward through that Regular Season only', () => {
+    // 2026-27 Regular Season (governed calendar): Oct 20, 2026 – Apr 11, 2027.
+    const november = () => {
+      const i = inputs();
+      i.salaryCapYear = 2027;
+      i.simulationAssumptions!.asOfDate = '2026-11-14';
+      i.simulationAssumptions!.checkedAt = '2026-11-14T12:00:00Z';
+      return i;
+    };
+    expect(resolve(november(), '2026-11-14').status).toBe('ready');
+    expect(resolve(november(), '2026-12-15T00:00:00-05:00').status).toBe('ready');
+    expect(resolve(november(), '2027-04-11').status).toBe('ready');
+    // Never before the start, after the season's last day, or in another season.
+    expect(resolve(november(), '2026-11-13').status).toBe('needs-input');
+    expect(resolve(november(), '2027-04-12').status).toBe('needs-input');
+    expect(resolve(november(), '2027-11-14').status).toBe('needs-input');
+    // A signal that starts after the start day blocks from its own date on.
+    const i = november();
+    i.simulationAssumptions!.signals = [
+      {
+        id: 'later',
+        category: 'CBA2-C07.4',
+        status: 'documented-liability',
+        effectiveFrom: '2027-01-10',
+        effectiveUntil: null,
+        evidenceReference: 'retained report',
+      },
+    ];
+    expect(resolve(i, '2026-12-15').status).toBe('ready');
+    expect(resolve(i, '2027-01-10').status).toBe('needs-input');
+  });
   it('keeps other unresolved evidence and source/fixture separation', () => {
     const i = inputs();
     i.apronAdjustments = {

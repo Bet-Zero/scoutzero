@@ -117,8 +117,8 @@ export const useTradeMachine = (
 
   // Stale validation fix: Compute current draft key whenever trade config changes
   const currentDraftKey = useMemo(() => {
-    return computeTradeDraftKey({ yearKey, teams });
-  }, [yearKey, teams]);
+    return computeTradeDraftKey({ yearKey, teams, asOfDate: worldAsOfDate });
+  }, [yearKey, teams, worldAsOfDate]);
   const lastObservedDraftKeyRef = useRef(currentDraftKey);
   const realDraftReview = useRealDraftReview(teams, worldAsOfDate, worldId);
 
