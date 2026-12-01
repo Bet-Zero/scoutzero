@@ -17,7 +17,12 @@
  *  - Return Package: return_packages/trade_machine/TM_VALIDATOR_TS_FREE_AGENCY_OFFER_SHEET_SURFACE_E91_RETURN_PACKAGE.md
  *  - Master Doc: docs/architect/TRADE_MACHINE_MASTER.md
  */
+import { useMemo } from 'react';
 import { FreeAgentPool } from '@/features/architect/freeAgency/FreeAgentPool';
+import {
+  buildFreeAgentSurfaceEntry,
+  isRfaOfferSheetTarget,
+} from '@/features/architect/freeAgency/FreeAgentPool/FreeAgentPool';
 import { OfferSheetList } from '@/features/architect/GMDashboard/components/OfferSheetList';
 import { OwnFreeAgentsPanel } from '@/features/architect/freeAgency/OwnFreeAgentsPanel/OwnFreeAgentsPanel';
 import type { FreeAgentPoolProps } from '@/features/architect/freeAgency/FreeAgentPool/types';
@@ -59,6 +64,7 @@ const FreeAgencySection = ({
   poolManagement,
   ownFreeAgents,
   onSignAndTradeOwnFreeAgent,
+  signAndTradeClosedReason = null,
 }: FreeAgencySectionProps) => {
   const offerSheetSectionAvailability = actionOwner.offerSheetSectionAvailability;
   const offerSheetLifecycleActionOwner =
@@ -124,6 +130,34 @@ const FreeAgencySection = ({
     (incomingOfferSheets?.length ?? 0) > 0 ||
     (outgoingOfferSheets?.length ?? 0) > 0;
 
+  // Offer sheets go only to restricted free agents. When offer sheets are
+  // possible here but nobody in the pool is restricted, say so rather than
+  // leave the option silently missing.
+  const offerSheetsPossible =
+    actionOwner.freeAgentModalAvailability.showOfferSheetToggle;
+  const poolHasRestrictedFreeAgent = useMemo(
+    () =>
+      (freeAgents ?? []).some((freeAgent) =>
+        isRfaOfferSheetTarget(
+          buildFreeAgentSurfaceEntry(
+            freeAgent as Parameters<typeof buildFreeAgentSurfaceEntry>[0],
+            (playersMap ?? {}) as Parameters<
+              typeof buildFreeAgentSurfaceEntry
+            >[1]
+          )
+        )
+      ),
+    [freeAgents, playersMap]
+  );
+  const noRestrictedFreeAgentNotice =
+    offerSheetsPossible && !hasOfferSheets && !poolHasRestrictedFreeAgent
+      ? 'Offer sheets: no restricted free agent is in the pool, so there is no one to make an offer sheet to.'
+      : null;
+  const closedActionNotices = [
+    onSignAndTradeOwnFreeAgent ? signAndTradeClosedReason : null,
+    noRestrictedFreeAgentNotice,
+  ].filter((notice): notice is string => Boolean(notice));
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 px-4 py-3">
       {/*
@@ -131,6 +165,17 @@ const FreeAgencySection = ({
         mutations. This wrapper renders the published gating state and routes
         UI events into the lifecycle owner; it does not own those mutations.
       */}
+      {closedActionNotices.length > 0 ? (
+        <div
+          data-testid="free-agency-closed-actions"
+          className="shrink-0 space-y-0.5 text-xs text-cockpit-text-muted"
+        >
+          {closedActionNotices.map((notice) => (
+            <p key={notice}>{notice}</p>
+          ))}
+        </div>
+      ) : null}
+
       {hasOfferSheets &&
       offerSheetSectionAvailability.actionsDisabled &&
       offerSheetLifecycleDisabledReason ? (
@@ -170,6 +215,7 @@ const FreeAgencySection = ({
         <OwnFreeAgentsPanel
           ownFreeAgents={ownFreeAgents ?? []}
           onSignAndTrade={onSignAndTradeOwnFreeAgent}
+          signAndTradeClosedReason={signAndTradeClosedReason}
         />
       ) : null}
 

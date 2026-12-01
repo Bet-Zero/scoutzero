@@ -93,4 +93,10 @@ export interface FreeAgencySectionProps {
   onSignAndTradeOwnFreeAgent?:
     | ((player: Record<string, unknown>) => void)
     | null;
+  /**
+   * Why no sign-and-trade can happen on the action date (the regular season
+   * has opened), or null when the window is open or unknown. Shown in the
+   * room and on the Sign & Trade buttons instead of a working start point.
+   */
+  signAndTradeClosedReason?: string | null;
 }

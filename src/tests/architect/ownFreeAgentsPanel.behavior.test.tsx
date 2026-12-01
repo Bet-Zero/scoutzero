@@ -65,6 +65,24 @@ describe('OwnFreeAgentsPanel (BZE-249)', () => {
     });
   });
 
+  it('keeps Sign & Trade disabled with the reason when the window is closed', () => {
+    const onSignAndTrade = vi.fn();
+    const reason = 'Sign-and-trades are closed on Nov 14, 2026.';
+    render(
+      <OwnFreeAgentsPanel
+        ownFreeAgents={[grantEntry]}
+        onSignAndTrade={onSignAndTrade}
+        signAndTradeClosedReason={reason}
+      />
+    );
+
+    const button = screen.getByTestId('own-free-agent-sign-and-trade-button');
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('title', reason);
+    fireEvent.click(button);
+    expect(onSignAndTrade).not.toHaveBeenCalled();
+  });
+
   it('renders nothing when the team has no own free agents', () => {
     const { container } = render(
       <OwnFreeAgentsPanel ownFreeAgents={[]} onSignAndTrade={vi.fn()} />

@@ -51,6 +51,7 @@ import { createDraftReviewCommitGate } from '@/features/architect/utils/draftRev
 import type { PersistWorldMutationArgs } from './mutationPipeline.persist';
 import { sandboxStoreForScope } from '@/features/architect/workspace/workspaceRegistry';
 import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
+import { resolveSignAndTradeWindow } from '@/features/architect/utils/tradeMachine/signAndTrade/signAndTradeWindow';
 
 /** Action families that run in Sandbox through this pipeline. */
 export const SANDBOX_ACTIVATED_MUTATION_TYPES: ReadonlySet<string> = new Set([
@@ -378,6 +379,21 @@ export async function applyWorldMutation({
     isSandboxScopeId(worldId) &&
     !SANDBOX_ACTIVATED_MUTATION_TYPES.has(mutationType)
   ) {
+    // A sign-and-trade on a date past the regular-season opening is refused
+    // for that real reason, the same one a saved World gives.
+    if (mutationType === 'signAndTrade') {
+      const closed = resolveSignAndTradeWindow({
+        actionDate: await loadWorldAsOfDate(worldId),
+        teamCode: String(
+          (payload as { teamCode?: unknown }).teamCode ?? ''
+        ),
+      });
+      if (closed.state === 'closed') {
+        return buildMutationFailureResult(
+          `${closed.reason} Nothing was changed.`
+        );
+      }
+    }
     return buildMutationFailureResult(
       "This action isn't available in Sandbox yet. Nothing was changed."
     );

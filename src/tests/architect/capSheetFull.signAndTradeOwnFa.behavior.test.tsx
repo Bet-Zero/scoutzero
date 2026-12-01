@@ -87,6 +87,26 @@ describe('CapSheetFull own-FA sign-and-trade entry (BZE-190)', () => {
     );
   });
 
+  it('keeps Sign & Trade disabled with the reason when the window is closed', () => {
+    const onSignAndTradeFreeAgent = vi.fn();
+    const reason = 'Sign-and-trades are closed on Nov 14, 2026.';
+    render(
+      <CapSheetFull
+        teamCapSheet={ownFaTeamCapSheet}
+        currentYear={CURRENT_YEAR}
+        playersMap={playersMap}
+        onSignAndTradeFreeAgent={onSignAndTradeFreeAgent}
+        signAndTradeClosedReason={reason}
+      />
+    );
+
+    const button = screen.getByTestId('cap-sheet-full-fa-sign-and-trade-button');
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('title', reason);
+    fireEvent.click(button);
+    expect(onSignAndTradeFreeAgent).not.toHaveBeenCalled();
+  });
+
   it('omits Sign & Trade in base/preview mode (no handler wired)', () => {
     render(
       <CapSheetFull
