@@ -39,3 +39,25 @@ Commit the new file next to the old one and update the pin. Never edit a
 published version in place. Existing Sandboxes keep their own data until the
 visitor resets; an untouched Sandbox moves to the new version on its own.
 Keep the private inputs out of Git.
+
+## The free-agent pool
+
+A start also carries its free-agent pool: players who were under contract on
+June 5, 2026, are on no team's roster in the start, and were confirmed
+unsigned. The list (player ID and display name) is committed at
+`scripts/architect/data/sandbox-free-agents-2026-11-14.json`. Each free agent's
+bio comes from the accepted June 5 release.
+
+Add the pool to a start built by the step above:
+
+```bash
+npx tsx scripts/architect/buildSandboxStartWithFreeAgents.cli.ts \
+  <start.json> scripts/architect/data/sandbox-free-agents-2026-11-14.json \
+  server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json \
+  <new-start-id> public/architect/sandbox-starts/<new-start-id>.json
+```
+
+Years of service is left empty (`null`) on purpose. The June 5 value cuts off
+the second digit for 10+ year players and does not count 2025-26. When the
+league's own count (`SEASON_EXP`) is available, add it to the list file, set
+it in `sandboxFreeAgents.ts`, and publish a new start version the same way.

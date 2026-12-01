@@ -1,0 +1,795 @@
+{
+  "schemaVersion": 1,
+  "description": "Players under contract on June 5, 2026 who are on no team's roster in the Nov 14, 2026 starting data and were confirmed unsigned on Nov 30, 2026.",
+  "checkedAt": "2026-11-30",
+  "players": [
+    {
+      "playerId": "aaron_holiday",
+      "displayName": "Aaron Holiday"
+    },
+    {
+      "playerId": "adam_flagler",
+      "displayName": "Adam Flagler"
+    },
+    {
+      "playerId": "adama_bal",
+      "displayName": "Adama Bal"
+    },
+    {
+      "playerId": "aj_lawson",
+      "displayName": "A.J. Lawson"
+    },
+    {
+      "playerId": "alec_burks",
+      "displayName": "Alec Burks"
+    },
+    {
+      "playerId": "aleksej_pokusevski",
+      "displayName": "Aleksej Pokusevski"
+    },
+    {
+      "playerId": "alex_antetokounmpo",
+      "displayName": "Alex Antetokounmpo"
+    },
+    {
+      "playerId": "alex_ducas",
+      "displayName": "Alex Ducas"
+    },
+    {
+      "playerId": "alex_len",
+      "displayName": "Alex Len"
+    },
+    {
+      "playerId": "alex_reese",
+      "displayName": "Alex Reese"
+    },
+    {
+      "playerId": "alex_toohey",
+      "displayName": "Alex Toohey"
+    },
+    {
+      "playerId": "alondes_williams",
+      "displayName": "Alondes Williams"
+    },
+    {
+      "playerId": "amir_coffey",
+      "displayName": "Amir Coffey"
+    },
+    {
+      "playerId": "andre_jackson_jr",
+      "displayName": "Andre Jackson Jr."
+    },
+    {
+      "playerId": "anton_watson",
+      "displayName": "Anton Watson"
+    },
+    {
+      "playerId": "antonio_reeves",
+      "displayName": "Antonio Reeves"
+    },
+    {
+      "playerId": "bez_mbeng",
+      "displayName": "Bez Mbeng"
+    },
+    {
+      "playerId": "bismack_biyombo",
+      "displayName": "Bismack Biyombo"
+    },
+    {
+      "playerId": "blake_hinson",
+      "displayName": "Blake Hinson"
+    },
+    {
+      "playerId": "bobi_klintman",
+      "displayName": "Bobi Klintman"
+    },
+    {
+      "playerId": "bol_bol",
+      "displayName": "Bol Bol"
+    },
+    {
+      "playerId": "brandon_boston",
+      "displayName": "Brandon Boston Jr."
+    },
+    {
+      "playerId": "braxton_key",
+      "displayName": "Braxton Key"
+    },
+    {
+      "playerId": "bruce_brown",
+      "displayName": "Bruce Brown"
+    },
+    {
+      "playerId": "buddy_boeheim",
+      "displayName": "Buddy Boeheim"
+    },
+    {
+      "playerId": "caleb_houstan",
+      "displayName": "Caleb Houstan"
+    },
+    {
+      "playerId": "cam_reddish",
+      "displayName": "Cam Reddish"
+    },
+    {
+      "playerId": "cam_thomas",
+      "displayName": "Cam Thomas"
+    },
+    {
+      "playerId": "cameron_payne",
+      "displayName": "Cameron Payne"
+    },
+    {
+      "playerId": "cedi_osman",
+      "displayName": "Cedi Osman"
+    },
+    {
+      "playerId": "chimezie_metu",
+      "displayName": "Chimezie Metu"
+    },
+    {
+      "playerId": "chris_boucher",
+      "displayName": "Chris Boucher"
+    },
+    {
+      "playerId": "chris_livingston",
+      "displayName": "Chris Livingston"
+    },
+    {
+      "playerId": "chris_paul",
+      "displayName": "Chris Paul"
+    },
+    {
+      "playerId": "christian_koloko",
+      "displayName": "Christian Koloko"
+    },
+    {
+      "playerId": "christian_wood",
+      "displayName": "Christian Wood"
+    },
+    {
+      "playerId": "chucky_hepburn",
+      "displayName": "Chucky Hepburn"
+    },
+    {
+      "playerId": "chuma_okeke",
+      "displayName": "Chuma Okeke"
+    },
+    {
+      "playerId": "cj_huntley",
+      "displayName": "CJ Huntley"
+    },
+    {
+      "playerId": "cody_zeller",
+      "displayName": "Cody Zeller"
+    },
+    {
+      "playerId": "colby_jones",
+      "displayName": "Colby Jones"
+    },
+    {
+      "playerId": "cole_anthony",
+      "displayName": "Cole Anthony"
+    },
+    {
+      "playerId": "cole_swider",
+      "displayName": "Cole Swider"
+    },
+    {
+      "playerId": "cory_joseph",
+      "displayName": "Cory Joseph"
+    },
+    {
+      "playerId": "curtis_jones",
+      "displayName": "Curtis Jones"
+    },
+    {
+      "playerId": "dalano_banton",
+      "displayName": "Dalano Banton"
+    },
+    {
+      "playerId": "dalen_terry",
+      "displayName": "Dalen Terry"
+    },
+    {
+      "playerId": "damion_baugh",
+      "displayName": "Damion Baugh"
+    },
+    {
+      "playerId": "damion_lee",
+      "displayName": "Damion Lee"
+    },
+    {
+      "playerId": "daniel_theis",
+      "displayName": "Daniel Theis"
+    },
+    {
+      "playerId": "dante_exum",
+      "displayName": "Dante Exum"
+    },
+    {
+      "playerId": "dariq_whitehead",
+      "displayName": "Dariq Whitehead"
+    },
+    {
+      "playerId": "darius_brown",
+      "displayName": "Darius Brown II"
+    },
+    {
+      "playerId": "david_duke_jr",
+      "displayName": "David Duke Jr."
+    },
+    {
+      "playerId": "david_roddy",
+      "displayName": "David Roddy"
+    },
+    {
+      "playerId": "delon_wright",
+      "displayName": "Delon Wright"
+    },
+    {
+      "playerId": "dillon_jones",
+      "displayName": "Dillon Jones"
+    },
+    {
+      "playerId": "dj_wilson",
+      "displayName": "D.J. Wilson"
+    },
+    {
+      "playerId": "doug_mcdermott",
+      "displayName": "Doug McDermott"
+    },
+    {
+      "playerId": "drew_eubanks",
+      "displayName": "Drew Eubanks"
+    },
+    {
+      "playerId": "drew_peterson",
+      "displayName": "Drew Peterson"
+    },
+    {
+      "playerId": "duane_washington_jr",
+      "displayName": "Duane Washington Jr."
+    },
+    {
+      "playerId": "dwight_powell",
+      "displayName": "Dwight Powell"
+    },
+    {
+      "playerId": "ej_liddell",
+      "displayName": "E.J. Liddell"
+    },
+    {
+      "playerId": "elfrid_payton",
+      "displayName": "Elfrid Payton"
+    },
+    {
+      "playerId": "eli_john_ndiaye",
+      "displayName": "Eli Ndiaye"
+    },
+    {
+      "playerId": "emanuel_miller",
+      "displayName": "Emanuel Miller"
+    },
+    {
+      "playerId": "emoni_bates",
+      "displayName": "Emoni Bates"
+    },
+    {
+      "playerId": "enrique_freeman",
+      "displayName": "Enrique Freeman"
+    },
+    {
+      "playerId": "eric_gordon",
+      "displayName": "Eric Gordon"
+    },
+    {
+      "playerId": "ethan_thompson",
+      "displayName": "Ethan Thompson"
+    },
+    {
+      "playerId": "eugene_omoruyi",
+      "displayName": "Eugene Omoruyi"
+    },
+    {
+      "playerId": "garrison_mathews",
+      "displayName": "Garrison Mathews"
+    },
+    {
+      "playerId": "gary_harris",
+      "displayName": "Gary Harris"
+    },
+    {
+      "playerId": "guerschon_yabusele",
+      "displayName": "Guerschon Yabusele"
+    },
+    {
+      "playerId": "hayden_gray",
+      "displayName": "Hayden Gray"
+    },
+    {
+      "playerId": "haywood_highsmith",
+      "displayName": "Haywood Highsmith"
+    },
+    {
+      "playerId": "hunter_dickinson",
+      "displayName": "Hunter Dickinson"
+    },
+    {
+      "playerId": "hunter_sallis",
+      "displayName": "Hunter Sallis"
+    },
+    {
+      "playerId": "hunter_tyson",
+      "displayName": "Hunter Tyson"
+    },
+    {
+      "playerId": "isaiah_livers",
+      "displayName": "Isaiah Livers"
+    },
+    {
+      "playerId": "isaiah_stevens",
+      "displayName": "Isaiah Stevens"
+    },
+    {
+      "playerId": "jackson_rowe",
+      "displayName": "Jackson Rowe"
+    },
+    {
+      "playerId": "jacob_toppin",
+      "displayName": "Jacob Toppin"
+    },
+    {
+      "playerId": "jaden_ivey",
+      "displayName": "Jaden Ivey"
+    },
+    {
+      "playerId": "jaden_springer",
+      "displayName": "Jaden Springer"
+    },
+    {
+      "playerId": "jae_crowder",
+      "displayName": "Jae Crowder"
+    },
+    {
+      "playerId": "jahmir_young",
+      "displayName": "Jahmir Young"
+    },
+    {
+      "playerId": "jahmyl_telfort",
+      "displayName": "Jahmyl Telfort"
+    },
+    {
+      "playerId": "jalen_bridges",
+      "displayName": "Jalen Bridges"
+    },
+    {
+      "playerId": "jalen_hood_schifino",
+      "displayName": "Jalen Hood-Schifino"
+    },
+    {
+      "playerId": "jared_butler",
+      "displayName": "Jared Butler"
+    },
+    {
+      "playerId": "jared_rhoden",
+      "displayName": "Jared Rhoden"
+    },
+    {
+      "playerId": "jason_preston",
+      "displayName": "Jason Preston"
+    },
+    {
+      "playerId": "javonte_cooke",
+      "displayName": "Javonte Cooke"
+    },
+    {
+      "playerId": "jaylen_martin",
+      "displayName": "Jaylen Martin"
+    },
+    {
+      "playerId": "jd_davison",
+      "displayName": "JD Davison"
+    },
+    {
+      "playerId": "jeff_dowtin_jr",
+      "displayName": "Jeff Dowtin Jr."
+    },
+    {
+      "playerId": "jeff_green",
+      "displayName": "Jeff Green"
+    },
+    {
+      "playerId": "jeremy_sochan",
+      "displayName": "Jeremy Sochan"
+    },
+    {
+      "playerId": "joe_ingles",
+      "displayName": "Joe Ingles"
+    },
+    {
+      "playerId": "john_konchar",
+      "displayName": "John Konchar"
+    },
+    {
+      "playerId": "john_poulakidas",
+      "displayName": "John Poulakidas"
+    },
+    {
+      "playerId": "johnny_juzang",
+      "displayName": "Johnny Juzang"
+    },
+    {
+      "playerId": "jonas_valanciunas",
+      "displayName": "Jonas Valanciunas"
+    },
+    {
+      "playerId": "josh_oduro",
+      "displayName": "Josh Oduro"
+    },
+    {
+      "playerId": "josh_richardson",
+      "displayName": "Josh Richardson"
+    },
+    {
+      "playerId": "jt_thor",
+      "displayName": "JT Thor"
+    },
+    {
+      "playerId": "juan_toscano_anderson",
+      "displayName": "Juan Toscano-Anderson"
+    },
+    {
+      "playerId": "justin_jackson",
+      "displayName": "Justin Jackson"
+    },
+    {
+      "playerId": "kadary_richmond",
+      "displayName": "Kadary Richmond"
+    },
+    {
+      "playerId": "kai_jones",
+      "displayName": "Kai Jones"
+    },
+    {
+      "playerId": "keaton_wallace",
+      "displayName": "Keaton Wallace"
+    },
+    {
+      "playerId": "keita_bates_diop",
+      "displayName": "Keita Bates-Diop"
+    },
+    {
+      "playerId": "kelly_olynyk",
+      "displayName": "Kelly Olynyk"
+    },
+    {
+      "playerId": "kennedy_chandler",
+      "displayName": "Kennedy Chandler"
+    },
+    {
+      "playerId": "kessler_edwards",
+      "displayName": "Kessler Edwards"
+    },
+    {
+      "playerId": "kevin_knox_ii",
+      "displayName": "Kevin Knox II"
+    },
+    {
+      "playerId": "kevin_love",
+      "displayName": "Kevin Love"
+    },
+    {
+      "playerId": "killian_hayes",
+      "displayName": "Killian Hayes"
+    },
+    {
+      "playerId": "kj_martin",
+      "displayName": "KJ Martin"
+    },
+    {
+      "playerId": "kj_simpson",
+      "displayName": "KJ Simpson"
+    },
+    {
+      "playerId": "kobi_simmons",
+      "displayName": "Kobi Simmons"
+    },
+    {
+      "playerId": "koby_brea",
+      "displayName": "Koby Brea"
+    },
+    {
+      "playerId": "kylor_kelley",
+      "displayName": "Kylor Kelley"
+    },
+    {
+      "playerId": "lamar_stevens",
+      "displayName": "Lamar Stevens"
+    },
+    {
+      "playerId": "lester_quinones",
+      "displayName": "Lester Quinones"
+    },
+    {
+      "playerId": "lindy_waters_iii",
+      "displayName": "Lindy Waters III"
+    },
+    {
+      "playerId": "lonnie_walker_iv",
+      "displayName": "Lonnie Walker IV"
+    },
+    {
+      "playerId": "lonzo_ball",
+      "displayName": "Lonzo Ball"
+    },
+    {
+      "playerId": "lucas_williamson",
+      "displayName": "Lucas Williamson"
+    },
+    {
+      "playerId": "luka_samanic",
+      "displayName": "Luka Samanic"
+    },
+    {
+      "playerId": "luke_travers",
+      "displayName": "Luke Travers"
+    },
+    {
+      "playerId": "mac_mcclung",
+      "displayName": "Mac McClung"
+    },
+    {
+      "playerId": "malaki_branham",
+      "displayName": "Malaki Branham"
+    },
+    {
+      "playerId": "malik_beasley",
+      "displayName": "Malik Beasley"
+    },
+    {
+      "playerId": "marjon_beauchamp",
+      "displayName": "MarJon Beauchamp"
+    },
+    {
+      "playerId": "markieff_morris",
+      "displayName": "Markieff Morris"
+    },
+    {
+      "playerId": "mason_jones",
+      "displayName": "Mason Jones"
+    },
+    {
+      "playerId": "max_shulga",
+      "displayName": "Max Shulga"
+    },
+    {
+      "playerId": "maxi_kleber",
+      "displayName": "Maxi Kleber"
+    },
+    {
+      "playerId": "miles_kelly",
+      "displayName": "Miles Kelly"
+    },
+    {
+      "playerId": "miles_norris",
+      "displayName": "Miles Norris"
+    },
+    {
+      "playerId": "monte_morris",
+      "displayName": "Monte Morris"
+    },
+    {
+      "playerId": "mouhamadou_gueye",
+      "displayName": "Mouhamadou Gueye"
+    },
+    {
+      "playerId": "nate_williams",
+      "displayName": "Nate Williams"
+    },
+    {
+      "playerId": "nick_smith_jr",
+      "displayName": "Nick Smith Jr."
+    },
+    {
+      "playerId": "nigel_hayes_davis",
+      "displayName": "Nigel Hayes-Davis"
+    },
+    {
+      "playerId": "ochai_agbaji",
+      "displayName": "Ochai Agbaji"
+    },
+    {
+      "playerId": "olivier_sarr",
+      "displayName": "Olivier Sarr"
+    },
+    {
+      "playerId": "omer_yurtseven",
+      "displayName": "Omer Yurtseven"
+    },
+    {
+      "playerId": "oshae_brissett",
+      "displayName": "Oshae Brissett"
+    },
+    {
+      "playerId": "pat_connaughton",
+      "displayName": "Pat Connaughton"
+    },
+    {
+      "playerId": "patrick_baldwin_jr",
+      "displayName": "Patrick Baldwin Jr."
+    },
+    {
+      "playerId": "pj_dozier",
+      "displayName": "PJ Dozier"
+    },
+    {
+      "playerId": "reggie_jackson",
+      "displayName": "Reggie Jackson"
+    },
+    {
+      "playerId": "richaun_holmes",
+      "displayName": "Richaun Holmes"
+    },
+    {
+      "playerId": "rob_dillingham",
+      "displayName": "Rob Dillingham"
+    },
+    {
+      "playerId": "robert_covington",
+      "displayName": "Robert Covington"
+    },
+    {
+      "playerId": "russell_westbrook",
+      "displayName": "Russell Westbrook"
+    },
+    {
+      "playerId": "seth_curry",
+      "displayName": "Seth Curry"
+    },
+    {
+      "playerId": "sharife_cooper",
+      "displayName": "Sharife Cooper"
+    },
+    {
+      "playerId": "skal_labissiere",
+      "displayName": "Skal Labissiere"
+    },
+    {
+      "playerId": "spencer_dinwiddie",
+      "displayName": "Spencer Dinwiddie"
+    },
+    {
+      "playerId": "stanley_umude",
+      "displayName": "Stanley Umude"
+    },
+    {
+      "playerId": "taelon_peter",
+      "displayName": "Taelon Peter"
+    },
+    {
+      "playerId": "taj_gibson",
+      "displayName": "Taj Gibson"
+    },
+    {
+      "playerId": "talen_horton_tucker",
+      "displayName": "Talen Horton-Tucker"
+    },
+    {
+      "playerId": "tamar_bates",
+      "displayName": "Tamar Bates"
+    },
+    {
+      "playerId": "taran_armstrong",
+      "displayName": "Taran Armstrong"
+    },
+    {
+      "playerId": "terence_davis",
+      "displayName": "Terence Davis"
+    },
+    {
+      "playerId": "terquavion_smith",
+      "displayName": "Terquavion Smith"
+    },
+    {
+      "playerId": "terry_rozier",
+      "displayName": "Terry Rozier"
+    },
+    {
+      "playerId": "terry_taylor",
+      "displayName": "Terry Taylor"
+    },
+    {
+      "playerId": "thanasis_antetokounmpo",
+      "displayName": "Thanasis Antetokounmpo"
+    },
+    {
+      "playerId": "toby_okani",
+      "displayName": "Toby Okani"
+    },
+    {
+      "playerId": "torrey_craig",
+      "displayName": "Torrey Craig"
+    },
+    {
+      "playerId": "tosan_evbuomwan",
+      "displayName": "Tosan Evbuomwan"
+    },
+    {
+      "playerId": "trevelin_queen",
+      "displayName": "Trevelin Queen"
+    },
+    {
+      "playerId": "trevon_scott",
+      "displayName": "Trevon Scott"
+    },
+    {
+      "playerId": "trevor_keels",
+      "displayName": "Trevor Keels"
+    },
+    {
+      "playerId": "trey_jemison_iii",
+      "displayName": "Trey Jemison III"
+    },
+    {
+      "playerId": "tristan_enaruna",
+      "displayName": "Tristan Enaruna"
+    },
+    {
+      "playerId": "tristan_thompson",
+      "displayName": "Tristan Thompson"
+    },
+    {
+      "playerId": "tristen_newton",
+      "displayName": "Tristen Newton"
+    },
+    {
+      "playerId": "tyler_burton",
+      "displayName": "Tyler Burton"
+    },
+    {
+      "playerId": "tyler_smith",
+      "displayName": "Tyler Smith"
+    },
+    {
+      "playerId": "tyrese_martin",
+      "displayName": "Tyrese Martin"
+    },
+    {
+      "playerId": "tyson_etienne",
+      "displayName": "Tyson Etienne"
+    },
+    {
+      "playerId": "tyty_washington_jr",
+      "displayName": "TyTy Washington Jr."
+    },
+    {
+      "playerId": "ulrich_chomche",
+      "displayName": "Ulrich Chomche"
+    },
+    {
+      "playerId": "vasilije_micic",
+      "displayName": "Vasilije Micic"
+    },
+    {
+      "playerId": "vince_williams_jr",
+      "displayName": "Vince Williams Jr."
+    },
+    {
+      "playerId": "vlatko_cancar",
+      "displayName": "Vlatko Cancar"
+    },
+    {
+      "playerId": "wendell_moore_jr",
+      "displayName": "Wendell Moore Jr."
+    },
+    {
+      "playerId": "xavier_tillman",
+      "displayName": "Xavier Tillman"
+    },
+    {
+      "playerId": "yuki_kawamura",
+      "displayName": "Yuki Kawamura"
+    }
+  ]
+}

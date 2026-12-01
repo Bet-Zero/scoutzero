@@ -5,7 +5,8 @@
  * write or Firestore document is involved.
  *
  * The starting data is the current World's: 2026-27 contracts, every team's
- * finances and salary books, and draft picks (see sandboxStart.ts).
+ * finances and salary books, and draft picks (see sandboxStart.ts), plus the
+ * players on no roster, kept as the Sandbox's free-agent pool.
  */
 import { planFreshWorld } from '../../../../functions/src/architect/startingWorldDocuments';
 import {
@@ -32,6 +33,8 @@ import type { WorkspaceData } from './workspaceStore';
 
 export { SANDBOX_OWNER };
 export const SANDBOX_NAME = 'Sandbox';
+/** Where a Sandbox keeps its free-agent pool. */
+export const SANDBOX_FREE_AGENTS = 'freeAgents';
 
 /** The source version a new Sandbox starts on. */
 export const CURRENT_SANDBOX_SOURCE_VERSION = SANDBOX_START_PIN.startId;
@@ -73,7 +76,7 @@ function baselineBuilder(
         `Sandbox starting data ${sourceVersion} is not the loaded data.`
       );
     }
-    return baselineFromStartingPlan(
+    const documents = baselineFromStartingPlan(
       planFreshWorld({
         worldId: scopeId,
         worldName: SANDBOX_NAME,
@@ -88,6 +91,11 @@ function baselineBuilder(
         serverTimestamp: now,
       })
     );
+    // The free-agent pool: players on no roster at the start.
+    for (const agent of start.freeAgents) {
+      documents[`${SANDBOX_FREE_AGENTS}/${agent.playerId}`] = { ...agent };
+    }
+    return documents;
   };
 }
 

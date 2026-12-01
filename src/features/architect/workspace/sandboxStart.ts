@@ -21,11 +21,34 @@ export type SandboxStartPin = {
 };
 
 export const SANDBOX_START_PIN: SandboxStartPin = Object.freeze({
-  startId: 'scoutzero-start-2026-11-14-v1',
-  url: '/architect/sandbox-starts/scoutzero-start-2026-11-14-v1.json',
+  startId: 'scoutzero-start-2026-11-14-v2',
+  url: '/architect/sandbox-starts/scoutzero-start-2026-11-14-v2.json',
   sha256:
-    'sha256:c56bfb66064a754737743d56c0941a2f29912dd5632869660a05ecc45dae9cc3',
+    'sha256:98f1962089c3250cc7ef86d06c6e3bf3f3ae643e3e7ea2222e34bd64136b7373',
 });
+
+/**
+ * A player on no team's roster at the start: plain identity and bio facts.
+ * Years of service stays null until the league's own count is available.
+ */
+export type SandboxFreeAgent = {
+  id: string;
+  playerId: string;
+  name: string;
+  displayName: string;
+  lastTeam: string | null;
+  bio: {
+    position: string | null;
+    height: string | null;
+    weight: string | null;
+    birthdate: string | null;
+    draftYear: string | null;
+    draftRound: number | null;
+    draftPick: number | null;
+    draftedBy: string | null;
+    yearsOfService: number | null;
+  };
+};
 
 export type SandboxStart = {
   startId: string;
@@ -34,6 +57,7 @@ export type SandboxStart = {
   release: TrustedContractRelease;
   simulation: StartingFinancialPackage;
   simulationDraft: StartingDraftBaseline;
+  freeAgents: readonly SandboxFreeAgent[];
 };
 
 export class SandboxStartError extends Error {}
@@ -61,6 +85,32 @@ function isTrustedContractRelease(
   );
 }
 
+const stringOrNull = (value: unknown): value is string | null =>
+  value === null || typeof value === 'string';
+const intOrNull = (value: unknown): value is number | null =>
+  value === null || (typeof value === 'number' && Number.isInteger(value));
+
+function isSandboxFreeAgent(value: unknown): value is SandboxFreeAgent {
+  if (!isRecord(value) || !isRecord(value.bio)) return false;
+  const bio = value.bio;
+  return (
+    typeof value.id === 'string' &&
+    value.playerId === value.id &&
+    typeof value.name === 'string' &&
+    typeof value.displayName === 'string' &&
+    stringOrNull(value.lastTeam) &&
+    stringOrNull(bio.position) &&
+    stringOrNull(bio.height) &&
+    stringOrNull(bio.weight) &&
+    stringOrNull(bio.birthdate) &&
+    stringOrNull(bio.draftYear) &&
+    intOrNull(bio.draftRound) &&
+    intOrNull(bio.draftPick) &&
+    stringOrNull(bio.draftedBy) &&
+    intOrNull(bio.yearsOfService)
+  );
+}
+
 /** Verifies the exact pinned bytes, then the inputs the builder needs. */
 export async function parseSandboxStart(
   text: string,
@@ -83,7 +133,9 @@ export async function parseSandboxStart(
     !isRecord(value.financial.teams) ||
     Object.keys(value.financial.teams).length !== 30 ||
     !isRecord(value.draft) ||
-    !isRecord(value.draftMetadata)
+    !isRecord(value.draftMetadata) ||
+    !Array.isArray(value.freeAgents) ||
+    !value.freeAgents.every(isSandboxFreeAgent)
   ) {
     throw new SandboxStartError('The Sandbox starting data is incomplete.');
   }
@@ -102,6 +154,7 @@ export async function parseSandboxStart(
       baseline: value.draft as StartingDraftBaseline['baseline'],
       metadata: value.draftMetadata,
     },
+    freeAgents: value.freeAgents,
   };
 }
 
