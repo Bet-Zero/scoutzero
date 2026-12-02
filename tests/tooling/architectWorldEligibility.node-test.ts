@@ -60,6 +60,11 @@ test('a guest with no linked sign-in is refused', async () => {
   assert.deepEqual(result, { status: 403, body: { error: 'account-not-eligible' } });
 });
 
+test('a guest with only an email identity is refused', async () => {
+  const result = await send(token('anonymous', { email: ['a@example.com'] }));
+  assert.deepEqual(result, { status: 403, body: { error: 'account-not-eligible' } });
+});
+
 test('a guest that linked Google passes the account check', async () => {
   const result = await send(
     token('anonymous', { 'google.com': ['1234'], email: ['a@example.com'] })

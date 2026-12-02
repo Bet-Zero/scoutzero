@@ -394,12 +394,14 @@ function linkedProviders(user: DecodedIdToken): string[] {
  * signed in with Google keeps its account ID, and its ID token can still
  * report the session's first sign-in method, "anonymous". The token's
  * signed identities list the linked Google account, so that account is
- * eligible even though the session began as a guest.
+ * eligible even though the session began as a guest. Only a linked Google
+ * identity counts: a guest can set an email address without linking any
+ * sign-in, which adds an "email" identity, and that must not qualify.
  */
 function isGuestToken(user: DecodedIdToken): boolean {
   return (
     user.firebase.sign_in_provider === 'anonymous' &&
-    linkedProviders(user).length === 0
+    !linkedProviders(user).includes('google.com')
   );
 }
 
