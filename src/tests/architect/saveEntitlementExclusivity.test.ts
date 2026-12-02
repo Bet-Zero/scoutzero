@@ -40,18 +40,6 @@ vi.mock('@/features/architect/utils/entitlements/entitlementWriter', () => ({
     mockWriteWorldEntitlementAndAttachToTeamAtomic(...args),
 }));
 
-// Mock vacuum overlay store
-vi.mock(
-  '@/features/architect/utils/entitlements/vacuumEntitlementOverlayStore',
-  () => ({
-    applyVacuumEdit: vi.fn(),
-    applyVacuumCreate: vi.fn(),
-    rekeyVacuumCreate: vi.fn(),
-    resolveVacuumEditCollisions: vi.fn(),
-    findVacuumCreateByIdentityKey: vi.fn().mockReturnValue(null),
-  })
-);
-
 // Mock entitlement identity
 const mockGetEntitlementDeterministicId = vi.fn();
 vi.mock('@/features/architect/utils/entitlements/entitlementIdentity', () => ({

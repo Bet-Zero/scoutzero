@@ -26,19 +26,6 @@ vi.mock('@/features/architect/utils/entitlements/entitlementWriter', () => ({
   })),
 }));
 
-vi.mock(
-  '@/features/architect/utils/entitlements/vacuumEntitlementOverlayStore',
-  () => ({
-    applyVacuumEdit: vi.fn(),
-    applyVacuumCreate: vi.fn(),
-    removeEdit: vi.fn(),
-    removeCreate: vi.fn(),
-    hasEdit: () => false,
-    hasCreate: () => false,
-    makeVacuumEntitlementId: () => 'vacuum:BOS:2027:1:own:newid123',
-  })
-);
-
 vi.mock('@/features/architect/admin/pickRightWizardDraft', () => ({
   saveDraft: vi.fn(),
   loadDraft: () => null,

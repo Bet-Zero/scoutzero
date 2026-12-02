@@ -22,7 +22,6 @@ const {
   getYearsRemainingMock,
   normalizeEntitlementTermsMock,
   formatEntitlementTermsShortMock,
-  sanitizeEntitlementMock,
 } = vi.hoisted(() => ({
   downloadSpy: vi.fn(),
   formatSalaryMock: vi.fn((value: unknown) => `SALARY:${String(value)}`),
@@ -36,7 +35,6 @@ const {
   getYearsRemainingMock: vi.fn(() => 3),
   normalizeEntitlementTermsMock: vi.fn((value: unknown) => value),
   formatEntitlementTermsShortMock: vi.fn(() => 'formatted terms'),
-  sanitizeEntitlementMock: vi.fn((value: unknown) => value),
 }));
 
 vi.mock('@/shared/hooks/useImageDownload', () => ({
@@ -78,13 +76,6 @@ vi.mock('@/features/architect/utils/entitlements/entitlementTerms', () => ({
   formatEntitlementTermsShort: formatEntitlementTermsShortMock,
   normalizeEntitlementTerms: normalizeEntitlementTermsMock,
 }));
-
-vi.mock(
-  '@/features/architect/utils/entitlements/sanitizeVacuumMetadata',
-  () => ({
-    sanitizeEntitlement: sanitizeEntitlementMock,
-  })
-);
 
 type ResizeObserverInstance = {
   callback: ResizeObserverCallback;

@@ -114,7 +114,7 @@ describe('Save Routing: Unified Save Function', () => {
 
   it('vacuum mode: entitlementId generation works for new creates', () => {
     // Verify that the vacuum create flow can generate IDs
-    // (The actual makeVacuumEntitlementId is tested in vacuumEntitlementOverlayStore.test.ts)
+
     const formState = createEntitlementFormState({
       holderTeam: 'BOS',
       seasonYear: 2027,
