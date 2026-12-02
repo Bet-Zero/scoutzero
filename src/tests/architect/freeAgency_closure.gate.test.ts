@@ -863,12 +863,7 @@ describe('Gate 6: authoritative hook path keeps world-only Free Agency routes fa
   const executeWorldModeStandardSigningRegion = readRegion(
     content,
     'const executeWorldModeStandardSigning = useCallback(',
-    'const executeVacuumModeStandardSigning = useCallback('
-  );
-  const executeVacuumModeStandardSigningRegion = readRegion(
-    content,
-    'const executeVacuumModeStandardSigning = useCallback(',
-    'const applyCapAuditedTeamMutation = useCallback('
+    'const resolveStandardSigningExecutionRoute = useCallback<'
   );
   const prepareOfferSheetCreationDefinitionRegion = readRegion(
     content,
@@ -1042,17 +1037,12 @@ describe('Gate 6: authoritative hook path keeps world-only Free Agency routes fa
     expect(content).toMatch(
       /const\s+executeWorldModeSignAndTrade\s*=\s*useCallback/
     );
-    expect(content).toMatch(
+    // The old Sandbox's unsaved local signing is gone.
+    expect(content).not.toMatch(
       /const\s+executeVacuumModeStandardSigning\s*=\s*useCallback/
     );
     expect(handleSignRegion).toMatch(
       /prepareStandardSigningMutationPayload/
-    );
-    expect(executeVacuumModeStandardSigningRegion).toMatch(
-      /validateSigning\(\{\s*[\s\S]*contract:\s*standardSigningPayload\.contract,\s*[\s\S]*signedUsing:\s*standardSigningPayload\.signedUsing/
-    );
-    expect(executeVacuumModeStandardSigningRegion).toMatch(
-      /computeWorldMutation\(\{\s*[\s\S]*payload:\s*standardSigningPayload/
     );
     expect(handleSignRegion).toMatch(/resolveStandardSigningExecutionRoute/);
     expect(handleSignRegion).toMatch(/standardSigningExecutionRoute\.execute/);
@@ -1094,7 +1084,7 @@ describe('Gate 6: authoritative hook path keeps world-only Free Agency routes fa
     );
   });
 
-  it('keeps standard-sign world and vacuum execution on explicit hook-local executors plus one shared final-state applier', () => {
+  it('keeps standard-sign world execution on an explicit hook-local executor plus one shared final-state applier', () => {
     expect(content).toMatch(
       /type\s+DashboardMutationPropagationMode\s*=\s*'world-committed'\s*\|\s*'local-validated'/
     );
@@ -1203,22 +1193,6 @@ describe('Gate 6: authoritative hook path keeps world-only Free Agency routes fa
     );
     expect(executeWorldModeStandardSigningRegion).toMatch(
       /await\s+buildCommittedWorldReloadPlan\s*\(\s*'signFreeAgent'\s*,\s*result\s*\)/
-    );
-    expect(executeVacuumModeStandardSigningRegion).toMatch(/validateSigning/);
-    expect(executeVacuumModeStandardSigningRegion).toMatch(
-      /computeWorldMutation/
-    );
-    expect(executeVacuumModeStandardSigningRegion).toMatch(
-      /buildCapAuditEvaluation/
-    );
-    expect(executeVacuumModeStandardSigningRegion).toMatch(
-      /localValidatedTeam:\s*updatedTeam\s+as\s+CapSheet/
-    );
-    expect(executeVacuumModeStandardSigningRegion).toMatch(
-      /localValidatedTeamSource:\s*'compute'/
-    );
-    expect(executeVacuumModeStandardSigningRegion).not.toMatch(
-      /committedTeamSource:\s*'compute'/
     );
     expect(applyCommittedSignAndTradeStateRegion).toMatch(
       /applyCommittedWorldReload\s*\(\s*'signAndTrade'/

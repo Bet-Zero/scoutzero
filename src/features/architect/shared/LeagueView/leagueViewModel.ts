@@ -25,7 +25,7 @@ const LEAGUE_VIEW_TOTALS_BOUNDARY_LABEL =
 const LEAGUE_VIEW_PRESENTATION_BOUNDARY_LABEL =
   'Conference grouping and alphabetical order only; totals are not recomputed.';
 const LEAGUE_VIEW_TEAM_HANDOFF_BOUNDARY_LABEL =
-  'Manage Team opens the saved-world launcher for this team; sandbox is local preview only.';
+  'Manage Team opens the saved-world launcher for this team; the Sandbox is saved on this browser.';
 
 export type LeagueViewSeason = {
   endYear: number;

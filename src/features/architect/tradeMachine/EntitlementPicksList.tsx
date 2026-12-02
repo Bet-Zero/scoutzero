@@ -46,9 +46,6 @@ interface EntitlementPicksListProps {
   onEditEntitlement?: (...args: unknown[]) => void;
   onViewDetails?: (...args: unknown[]) => void;
   onCreateEntitlement?: (() => void) | null;
-  isVacuumMode?: boolean;
-  onRevertEntitlementEdit?: (...args: unknown[]) => void;
-  onDeleteSessionEntitlement?: (...args: unknown[]) => void;
   compact?: boolean;
 }
 
@@ -66,9 +63,6 @@ export const EntitlementPicksList = ({
   onEditEntitlement,
   onViewDetails,
   onCreateEntitlement,
-  isVacuumMode = false,
-  onRevertEntitlementEdit,
-  onDeleteSessionEntitlement,
   compact = false,
 }: EntitlementPicksListProps) => {
   const [openMenu, setOpenMenu] = useState<string | number | null>(null);
@@ -200,9 +194,6 @@ export const EntitlementPicksList = ({
                   onViewDetails={onViewDetails}
                   openMenu={openMenu}
                   setOpenMenu={setOpenMenu}
-                  isVacuumMode={isVacuumMode}
-                  onRevertEdit={onRevertEntitlementEdit}
-                  onDeleteSessionPickRight={onDeleteSessionEntitlement}
                   compact={compact}
                 />
               );

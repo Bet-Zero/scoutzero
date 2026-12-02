@@ -40,9 +40,11 @@ vi.mock('@/features/architect/utils/teamLoader', async () => {
 });
 
 // updated: Wave 3 export-shape change — useArchitectPlayerData is now a named export (see commits 10f5fed7, 692f4f8a)
-// Exercises the old Sandbox's base-team load (removed with the old Sandbox).
-vi.mock('@/features/architect/workspace/sandboxRollout', () => ({
-  isSandboxWorkspaceEnabled: () => false,
+// With no saved World, the dashboard opens this browser's Sandbox and loads
+// its teams through the same world loader.
+vi.mock('@/features/architect/workspace/browserSandbox', () => ({
+  openBrowserSandbox: async () => ({ scopeId: 'sandbox-abc123def456-g1' }),
+  resetBrowserSandbox: vi.fn(),
 }));
 vi.mock('@/features/architect/hooks/useArchitectPlayerData', () => ({
   useArchitectPlayerData: () => stateMocks.useArchitectPlayerData(),

@@ -1852,7 +1852,7 @@ describe('E109 dashboard/world boundary behavior', () => {
       await screen.findByLabelText('Saved World');
       expect(
         screen.getByText(
-          'Saved worlds are the primary Architect workspace. Sandbox is a local preview only; world date, season advance, and offer sheets require a saved world.'
+          'Saved on this browser until you reset it, with the same rules and money as a saved World. Actions that still need a saved World say so.'
         )
       ).toBeInTheDocument();
       expect(screen.getByTestId('world-time-controls')).toBeInTheDocument();

@@ -63,7 +63,6 @@ import {
 import { readRoomFromUrl } from './useArchitectDeskNavigation';
 import { getWorldMetadata } from '@/features/architect/utils/worldManager';
 import { openBrowserSandbox } from '@/features/architect/workspace/browserSandbox';
-import { isSandboxWorkspaceEnabled } from '@/features/architect/workspace/sandboxRollout';
 import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
 import { sandboxStoreForScope } from '@/features/architect/workspace/workspaceRegistry';
 import { loadSandboxFreeAgents } from '@/features/architect/workspace/sandboxFreeAgentPool';
@@ -418,12 +417,11 @@ export function useArchitectState({
   }, [clearActiveWorldState, setActiveWorld, userId]);
 
   // === Effect 3b: With no saved World selected, open this browser's Sandbox ===
-  // Behind the rollout switch. The Sandbox is the "no saved World" choice:
+  // The Sandbox is the "no saved World" choice:
   // its scope is never persisted as an account World and grants nothing.
-  const sandboxWorkspaceEnabled = useMemo(() => isSandboxWorkspaceEnabled(), []);
   const [sandboxOpenFailed, setSandboxOpenFailed] = useState(false);
   useEffect(() => {
-    if (!sandboxWorkspaceEnabled || !userId || !hasRestoredActiveWorld) return;
+    if (!userId || !hasRestoredActiveWorld) return;
     if (worldId) return;
     let isCancelled = false;
     void openBrowserSandbox()
@@ -444,7 +442,6 @@ export function useArchitectState({
     };
   }, [
     hasRestoredActiveWorld,
-    sandboxWorkspaceEnabled,
     setActiveWorld,
     userId,
     worldId,
@@ -556,10 +553,9 @@ export function useArchitectState({
       };
     }
 
-    // With the new Sandbox switched on, "no saved World" means that Sandbox.
-    // Never load the old local Sandbox while it opens or after it failed:
-    // a move made there would not be saved and would later disappear.
-    if (sandboxWorkspaceEnabled && !worldId) {
+    // "No saved World" means this browser's Sandbox: wait while it opens,
+    // and show its error if it failed. There is no unsaved local fallback.
+    if (!worldId) {
       if (!sandboxOpenFailed) setIsLoading(true);
       return () => {
         isCancelled = true;
@@ -579,7 +575,6 @@ export function useArchitectState({
     loadCoordinatedWorldBundle,
     prepareCoordinatedWorldLoad,
     sandboxOpenFailed,
-    sandboxWorkspaceEnabled,
     startWorldLoadRequest,
     userId,
     worldId,

@@ -54,8 +54,6 @@ export type EntitlementLike = CardEntitlementLike & {
   fromTeamId?: string | number | null;
   linkedEntitlementIds?: Array<string | number>;
   residualOfEntitlementId?: string | number | null;
-  __vacuumSessionOnly?: boolean;
-  __vacuumEdited?: boolean;
 };
 
 export type TradeTeamSlotLike = {

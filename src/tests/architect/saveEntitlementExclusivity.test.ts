@@ -487,18 +487,6 @@ describe('Save gate: exclusivity check', () => {
     );
   });
 
-  it('calls resolver with null for vacuum mode', async () => {
-    await saveEntitlementFromFormState({
-      storageMode: 'vacuum',
-      worldId: null,
-      userId: null,
-      entitlementId: undefined,
-      formState: makeFormState(),
-    });
-
-    expect(mockResolveEntitlementsForTeam).toHaveBeenCalledWith(null, 'LAL');
-  });
-
   // ── TM-EXCL-E1.1: Integrity-first — block save when validation unavailable ──
 
   it('resolver failure blocks save with EXCLUSIVITY_VALIDATION_UNAVAILABLE', async () => {

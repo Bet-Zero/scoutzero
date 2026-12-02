@@ -11,7 +11,6 @@ import { TradeTeamCard } from './TradeTeamCard';
 import {
   PrimaryButton,
   SecondaryButton,
-  SubtleButton,
   IconButton,
 } from './tradeMachineChrome.buttons';
 import {
@@ -33,13 +32,6 @@ import type {
 import { ValidationDetailsPanel } from './ValidationDetailsPanel';
 import { PickRightWizardModal } from '@/features/architect/admin/PickRightWizardModal';
 import { isEntitlementAuthoringEnabled } from '@/features/architect/utils/entitlements/entitlementWriter';
-import {
-  clearVacuumOverlay,
-  hasVacuumOverlay,
-  removeEdit,
-  removeCreate,
-  applyVacuumTransfer,
-} from '@/features/architect/utils/entitlements/vacuumEntitlementOverlayStore';
 import type { PickRuleDoc } from '@/features/architect/utils/entitlements/pickRulesResolver';
 import { validateSignAndTradeContractPayload } from '@/features/architect/utils/tradeMachine/signAndTrade/signAndTradeEligibility';
 import { GovernedSignAndTradeProposalZ } from '@/schemas/governedSignAndTrade';
@@ -145,7 +137,7 @@ export const TradeEditor = ({
     activeTeamCount,
     // TM-4: Apply entitlement overrides to local state
     applyEntitlementOverrideUpdate,
-    // TM-VACUUM-E1: Re-resolve entitlements for all active slots
+    // Re-resolve entitlements for all active slots
     refreshEntitlements,
   } = useTradeMachine(
     primaryTeam,
@@ -212,19 +204,9 @@ export const TradeEditor = ({
   const [contextBannerDismissed, setContextBannerDismissed] = useState(false);
 
   const canEditEntitlements = isEntitlementAuthoringEnabled();
-  const isVacuumMode = !worldId;
   // V1 E1: per-pick trade status in SIMULATION worlds (empty elsewhere).
   const simulationPickStatuses = useSimulationPickStatuses(worldId);
   const inSimulationDraftWorld = Object.keys(simulationPickStatuses).length > 0;
-
-  // TM-VACUUM-E1: When switching from vacuum → world mode, clear overlay once
-  const prevWorldIdRef = useRef<string | null>(worldId);
-  useEffect(() => {
-    if (prevWorldIdRef.current === null && worldId !== null) {
-      clearVacuumOverlay();
-    }
-    prevWorldIdRef.current = worldId;
-  }, [worldId]);
 
   // Meaningful-draft threshold (Slice 3, open-question #18): staged assets OR an
   // explicit objective/exception context count as in-progress; a bare overlay
@@ -361,8 +343,7 @@ export const TradeEditor = ({
       toast.error('Entitlement authoring is disabled.');
       return;
     }
-    // TM-VACUUM-E1: In world mode, require userId. In vacuum mode, allow without auth.
-    if (worldId && !userId) {
+    if (!worldId || !userId) {
       toast.error('Sign in to edit entitlements.');
       return;
     }
@@ -384,8 +365,7 @@ export const TradeEditor = ({
       toast.error('Entitlement authoring is disabled.');
       return;
     }
-    // TM-VACUUM-E1: In world mode, require userId. In vacuum mode, allow without auth.
-    if (worldId && !userId) {
+    if (!worldId || !userId) {
       toast.error('Sign in to create entitlements.');
       return;
     }
@@ -432,13 +412,6 @@ export const TradeEditor = ({
     ].filter(Boolean);
 
     toast(lines.join('\n'), { duration: 5000 });
-  };
-
-  // TM-VACUUM-E1: Clear session overlay and re-resolve entitlements
-  const handleClearVacuumOverlay = () => {
-    clearVacuumOverlay();
-    refreshEntitlements();
-    toast.success('Session pick changes cleared');
   };
 
   // Hybrid layout: measure container to compute layoutMode
@@ -648,9 +621,7 @@ export const TradeEditor = ({
         return {
           tone: 'warning',
           label: 'Ready with data warnings',
-          message: isVacuumMode
-            ? 'Review warnings before applying in this session.'
-            : 'Review warnings before applying to the active Team Plan.',
+          message: 'Review warnings before applying.',
         };
       }
 
@@ -670,12 +641,8 @@ export const TradeEditor = ({
         tone: 'success',
         label: 'Ready to apply',
         message: previewHasApplyTimeWorldChecks
-          ? isVacuumMode
-            ? 'This trade is ready. Final roster and draft-asset checks run when you apply it.'
-            : 'This move is ready. Final roster and draft-asset checks run when you apply it to the active Team Plan.'
-          : isVacuumMode
-            ? 'Applies this trade to the sandbox session.'
-            : 'Applies this move to the active Team Plan.',
+          ? 'This move is ready. Final roster and draft-asset checks run when you apply it to the active Team Plan.'
+          : 'Applies this move to the active Team Plan.',
       };
     }
 
@@ -692,7 +659,6 @@ export const TradeEditor = ({
     hasStagedTradeAssets,
     hasValidationDataIssues,
     initError,
-    isVacuumMode,
     isValidating,
     needsInputVerdict,
     previewAuthorityReason,
@@ -703,55 +669,6 @@ export const TradeEditor = ({
     verdictItems,
     verdictWarningCount,
   ]);
-
-  const resolveEntitlementTeamCode = (
-    entitlement: EntitlementLike | null | undefined
-  ) => {
-    const rawTeamCode = entitlement?.holderTeam || entitlement?.holder_team;
-    return rawTeamCode == null ? null : String(rawTeamCode);
-  };
-
-  const handleRevertEntitlementEdit = (
-    entitlement: EntitlementLike | null | undefined
-  ) => {
-    if (!isVacuumMode) return;
-    const entitlementId = entitlement?.id || entitlement?.entitlementId;
-    const teamCode = resolveEntitlementTeamCode(entitlement);
-    if (
-      !teamCode ||
-      !entitlementId ||
-      String(entitlementId).startsWith('vacuum:')
-    ) {
-      return;
-    }
-
-    removeEdit(teamCode, String(entitlementId));
-    refreshEntitlements();
-    // TM-VACUUM-E3: Auto-validate after per-item revert
-    handleValidate();
-    toast.success('Session edit reverted');
-  };
-
-  const handleDeleteSessionEntitlement = (
-    entitlement: EntitlementLike | null | undefined
-  ) => {
-    if (!isVacuumMode) return;
-    const entitlementId = entitlement?.id || entitlement?.entitlementId;
-    const teamCode = resolveEntitlementTeamCode(entitlement);
-    if (
-      !teamCode ||
-      !entitlementId ||
-      !String(entitlementId).startsWith('vacuum:')
-    ) {
-      return;
-    }
-
-    removeCreate(teamCode, String(entitlementId));
-    refreshEntitlements();
-    // TM-VACUUM-E3: Auto-validate after per-item delete
-    handleValidate();
-    toast.success('Session pick right deleted');
-  };
 
   const openTradeMachineSatModal = (
     teamIndex: number,
@@ -912,35 +829,6 @@ export const TradeEditor = ({
       if (simulation.handoff) await onApplyTrade(tradeData, simulation.handoff);
       else await onApplyTrade(tradeData);
 
-      // TMAPPLY-01: In vacuum/sandbox mode, persist entitlement transfers
-      // to localStorage ONLY after the trade actually applied — so a
-      // blocked/failed apply doesn't leave picks moved while players don't.
-      // World mode persists via the mutation pipeline.
-      //
-      // TMAPPLY-04 (decision): sandbox is an ephemeral preview for ROSTERS
-      // (players reload from base on refresh), but pick ownership uses this
-      // session overlay — the only sandbox mechanism for pick moves — which
-      // survives refresh. The "Clear session pick changes" button (shown in
-      // the header) is the reset. Unifying durability across players + picks
-      // would require new persistence and isn't worth it for a sandbox edge.
-      if (isVacuumMode) {
-        for (const teamEntry of tradeData) {
-          const outgoing = teamEntry.outgoingEntitlements || [];
-          for (const ent of outgoing) {
-            const entId = ent.entitlementId || ent.id;
-            const fromTeam = ent.fromTeamId || teamEntry.teamId;
-            const toTeam = ent.toTeamId;
-            if (entId && fromTeam && toTeam) {
-              applyVacuumTransfer(
-                String(entId),
-                String(fromTeam),
-                String(toTeam)
-              );
-            }
-          }
-        }
-      }
-
       // TM-PICKS-E1: Re-resolve entitlements so UI reflects new ownership
       refreshEntitlements();
       // The overlay stays mounted when closed. Reload the conditional holder
@@ -1098,16 +986,6 @@ export const TradeEditor = ({
             ) : null}
           </div>
           <div className="flex items-center gap-2">
-            {/* TM-VACUUM-E1: Clear session edits button (vacuum mode only) */}
-            {isVacuumMode && hasVacuumOverlay() && (
-              <SubtleButton
-                tone="warning"
-                onClick={handleClearVacuumOverlay}
-                title="Clear all session pick changes"
-              >
-                Clear session pick changes
-              </SubtleButton>
-            )}
             <PrimaryButton
               onClick={() => void handleValidateTrade()}
               disabled={isPreparingGovernedPreview || simulation.busy}
@@ -1340,9 +1218,6 @@ export const TradeEditor = ({
                   onCreateEntitlement={
                     canEditEntitlements ? handleCreateEntitlement : null
                   }
-                  isVacuumMode={isVacuumMode}
-                  onRevertEntitlementEdit={handleRevertEntitlementEdit}
-                  onDeleteSessionEntitlement={handleDeleteSessionEntitlement}
                   incomingPlayers={incomingAssets[idx]?.players || []}
                   // Phase 14.2: Incoming entitlements instead of incoming picks
                   incomingEntitlements={incomingAssets[idx]?.entitlements || []}
@@ -1470,18 +1345,13 @@ export const TradeEditor = ({
             }
             initialDocument={entitlementEditorState.initialDocument}
             userId={userId}
-            vacuumMode={isVacuumMode}
             onClose={() => setEntitlementEditorState(null)}
             onSuccess={({ entitlementId, document }) => {
               applyEntitlementOverrideUpdate(entitlementId, document);
               setEntitlementEditorState(null);
             }}
-            onVacuumSessionMutation={() => {
-              refreshEntitlements();
-              setEntitlementEditorState(null);
-            }}
             onDuplicateAsNew={(document) => {
-              // TM-VACUUM-E3: Close current editor and open create-mode with prefilled values
+              // Close the current editor and open create mode with prefilled values
               setEntitlementEditorState({
                 entitlementId: null,
                 initialDocument: document,

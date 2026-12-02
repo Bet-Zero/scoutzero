@@ -68,10 +68,6 @@ const toastMocks = vi.hoisted(() => ({
   error: vi.fn(),
 }));
 
-// Covers the old Sandbox (no saved World), removed with that code path.
-vi.mock('@/features/architect/workspace/sandboxRollout', () => ({
-  isSandboxWorkspaceEnabled: () => false,
-}));
 vi.mock('@/features/architect/utils/mutationPipeline', () => ({
   applyWorldMutation: mutationMocks.applyWorldMutation,
   buildGeneralMutationDashboardReloadTeamSnapshot:
@@ -2789,7 +2785,7 @@ describe('useArchitectActions Free Agency SSOT wiring', () => {
     expect(mutationMocks.applyWorldMutation).not.toHaveBeenCalled();
   });
 
-  it('fails closed in base-state apply when authoritative validation is illegal', async () => {
+  it('applies nothing when no Sandbox or World is open', async () => {
     const initialTeamSnapshot = baseTeamFixture;
     const otherTeam = {
       ...baseTeamFixture,
@@ -2894,23 +2890,9 @@ describe('useArchitectActions Free Agency SSOT wiring', () => {
       }
     });
 
-    expect(caughtError).toBeTruthy();
-    const caughtErrorMessage =
-      (caughtError as { message?: string } | null)?.message || '';
-    expect(caughtErrorMessage).toContain(
-      'Trade blocked by authoritative validation'
-    );
-    expect(mutationMocks.computeWorldMutation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        mutationType: 'executeTrade',
-        payload: expect.objectContaining({
-          tradeCtx: expect.objectContaining({
-            source: 'tradeMachine',
-            worldId: null,
-          }),
-        }),
-      })
-    );
+    // The old unsaved local Apply is gone: nothing is computed or changed.
+    expect(caughtError).toBeNull();
+    expect(mutationMocks.computeWorldMutation).not.toHaveBeenCalled();
     expect(result.current.teamCapSheet).toBe(beforeApplyTeam);
     expect(
       (

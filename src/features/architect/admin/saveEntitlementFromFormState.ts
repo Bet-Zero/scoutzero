@@ -1,6 +1,6 @@
 /**
  * FILE: src/features/architect/admin/saveEntitlementFromFormState.ts
- * PURPOSE: Unified save function for entitlement editing — routes vacuum vs world mode.
+ * PURPOSE: Unified save function for entitlement editing in the open Sandbox or World.
  *          Both Simple (QuickBuilder) and Advanced (tabbed editor) views call this function.
  * OWNERSHIP: Feature: architect/admin (Entitlement Editor Unification)
  *
@@ -24,19 +24,9 @@ import {
   writeWorldEntitlementAndAttachToTeamAtomic,
 } from '../utils/entitlements/entitlementWriter';
 import {
-  applyVacuumEdit,
-  applyVacuumCreate,
-} from '../utils/entitlements/vacuumEntitlementOverlayStore';
-import {
-  rekeyVacuumCreate,
-  resolveVacuumEditCollisions,
-} from '../utils/entitlements/vacuumEntitlementOverlayStore';
-import {
   getEntitlementDeterministicId,
-  getVacuumDeterministicId,
   getEntitlementIdentityKey,
 } from '../utils/entitlements/entitlementIdentity';
-import { findVacuumCreateByIdentityKey } from '../utils/entitlements/vacuumEntitlementOverlayStore';
 import {
   validateEntitlementExclusivity,
   type EntitlementDocLike,
@@ -56,7 +46,8 @@ const __DEV_DEDUPE_LOG__ = import.meta.env.DEV;
 
 // ─── types ───────────────────────────────────────────────────────────────────
 
-export type StorageMode = 'world' | 'vacuum';
+/** Pick rights are saved to the open Sandbox or World only. */
+export type StorageMode = 'world';
 
 export interface SaveEntitlementArgs {
   storageMode: StorageMode;
@@ -72,8 +63,6 @@ export interface SaveEntitlementResult {
   document: Record<string, unknown>;
   error?: string;
   saveOperation?:
-    | 'VACUUM_CREATE'
-    | 'VACUUM_EDIT'
     | 'CREATE'
     | 'UPDATE_SAME_IDENTITY'
     | 'DUPLICATE_AS_NEW';
@@ -257,7 +246,7 @@ async function validateLinkedResidualReferences(params: {
  *
  * - Converts formState → document via buildEntitlementDocument()
  * - Validates the document
- * - Routes to vacuum overlay (localStorage) or world (Firestore) based on storageMode
+ * - Saves to the open Sandbox or World
  * - Returns { success, entitlementId, document } so callers can update their state
  */
 export async function saveEntitlementFromFormState(
@@ -447,113 +436,15 @@ export async function saveEntitlementFromFormState(
   }
 
   // 5. Route based on storage mode
-  if (storageMode === 'vacuum') {
-    return saveVacuum({
-      entitlementId: isCreate ? undefined : id,
-      originalEntitlementId: entitlementId,
-      document,
-    });
-  } else {
-    return saveWorld({
-      worldId,
-      userId,
-      entitlementId:
-        storageMode === 'world' ? worldSaveMeta.finalEntitlementId : id,
-      originalEntitlementId: entitlementId,
-      document,
-      saveOperation: worldSaveMeta.operation,
-    });
-  }
-}
-
-// ─── vacuum save ─────────────────────────────────────────────────────────────
-
-function saveVacuum(args: {
-  entitlementId: string | undefined;
-  originalEntitlementId: string | undefined;
-  document: Record<string, unknown>;
-}): SaveEntitlementResult {
-  const { entitlementId, originalEntitlementId, document } = args;
-  const teamCode = document.holderTeam as string;
-
-  if (!teamCode) {
-    toast.error('Holder team is required.');
-    return {
-      success: false,
-      entitlementId: entitlementId || '',
-      document,
-      error: 'Holder team is required.',
-    };
-  }
-
-  let finalId: string;
-  let saveOperation: SaveEntitlementResult['saveOperation'] = 'VACUUM_CREATE';
-
-  if (entitlementId && !entitlementId.startsWith('vacuum:')) {
-    // Editing an existing base entitlement — store as edit overlay
-    applyVacuumEdit(teamCode, entitlementId, document);
-    // R3: After editing a base entitlement, check for collisions against vacuum creates.
-    // The edit's effective identity must not duplicate any existing create.
-    resolveVacuumEditCollisions(teamCode, document);
-    finalId = entitlementId;
-    saveOperation = 'VACUUM_EDIT';
-  } else if (entitlementId && entitlementId.startsWith('vacuum:')) {
-    // Re-editing an existing vacuum create
-    // R3: Detect identity-change — compute new deterministic vacuum ID
-    const computedVacId = getVacuumDeterministicId(document);
-    if (originalEntitlementId && originalEntitlementId !== computedVacId) {
-      // Identity changed — rekey: move from old vacuum ID to new
-      rekeyVacuumCreate(
-        teamCode,
-        originalEntitlementId,
-        computedVacId,
-        document
-      );
-      finalId = computedVacId;
-    } else {
-      // Same identity — normal overwrite
-      applyVacuumCreate(teamCode, entitlementId, document);
-      finalId = entitlementId;
-    }
-    saveOperation = 'VACUUM_EDIT';
-  } else {
-    // Creating new — generate a deterministic vacuum-prefixed ID
-    // R1: Same logical entitlement always gets the same ID, enabling dedupe.
-    finalId = getVacuumDeterministicId(document);
-
-    // R3: identityKey dedupe safety net — even if deterministic IDs differ
-    // (e.g. legacy random-ID entry), check for an existing create with the
-    // same identity and upsert into it instead of creating a duplicate.
-    const identityKey = getEntitlementIdentityKey(document);
-    const existing = findVacuumCreateByIdentityKey(teamCode, identityKey);
-    if (existing && existing.vacuumId !== finalId) {
-      if (__DEV_DEDUPE_LOG__) {
-        console.log(
-          '[entitlement-dedupe] vacuum create: identityKey match found →',
-          existing.vacuumId,
-          '→ upsert (rekey to',
-          finalId,
-          ')'
-        );
-      }
-      // Rekey: remove the old entry, write under the new deterministic ID
-      rekeyVacuumCreate(teamCode, existing.vacuumId, finalId, document);
-    } else {
-      applyVacuumCreate(teamCode, finalId, document);
-    }
-
-    if (__DEV_DEDUPE_LOG__) {
-      console.log('[entitlement-dedupe] vacuum create: wrote', finalId);
-    }
-  }
-
-  toast.success('Saved (this session only)');
-  return {
-    success: true,
-    entitlementId: finalId,
-    document: { ...document, id: finalId },
-    saveOperation,
-  };
+  return saveWorld({
+    worldId,
+    userId,
+    entitlementId:
+      storageMode === 'world' ? worldSaveMeta.finalEntitlementId : id,
+    originalEntitlementId: entitlementId,
+    document,
+    saveOperation: worldSaveMeta.operation,
+  });
 }
 
 // ─── world save ──────────────────────────────────────────────────────────────

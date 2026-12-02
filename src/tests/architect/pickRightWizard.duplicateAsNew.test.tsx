@@ -184,25 +184,4 @@ describe('PickRightWizardModal — Duplicate as new', () => {
     expect(calledWith).toHaveProperty('holderTeam', 'BOS');
     expect(calledWith).toHaveProperty('kind', 'pick_ownership');
   });
-
-  it('shows Duplicate as new in vacuum mode edit', () => {
-    const onDuplicateAsNew = vi.fn();
-    const { container } = render(
-      <PickRightWizardModal
-        worldId={null}
-        entitlementId="ent:BOS:2027:1:own:abc"
-        initialDocument={baseDoc}
-        userId={null}
-        vacuumMode={true}
-        onClose={vi.fn()}
-        onSuccess={vi.fn()}
-        onDuplicateAsNew={onDuplicateAsNew}
-      />
-    );
-
-    const btns = container.querySelectorAll(
-      '[data-testid="wizard-duplicate-as-new"]'
-    );
-    expect(btns.length).toBe(1);
-  });
 });

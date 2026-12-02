@@ -12,7 +12,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   getEntitlementIdentityKey,
   getEntitlementDeterministicId,
-  getVacuumDeterministicId,
   isSameEntitlementIdentity,
   extractIdentityFields,
 } from '@/features/architect/utils/entitlements/entitlementIdentity';
@@ -157,23 +156,6 @@ describe('Deterministic ID Generation (R1)', () => {
 
     expect(id1).toBe(id2);
     expect(id1).toMatch(/^ent:LAL:2026:1:own:[0-9a-f]{8}$/);
-  });
-
-  it('same document produces same vacuum deterministic ID', () => {
-    const doc = {
-      holderTeam: 'BOS',
-      seasonYear: 2027,
-      round: 2,
-      kind: 'swap_right' as const,
-      swapControllerPickId: 'BOS_2027_2nd',
-      swapTargetDefinition: 'Swap target',
-    };
-
-    const id1 = getVacuumDeterministicId(doc);
-    const id2 = getVacuumDeterministicId(doc);
-
-    expect(id1).toBe(id2);
-    expect(id1).toMatch(/^vacuum:BOS:2027:2:swap:[0-9a-f]{8}$/);
   });
 
   it('different documents produce different deterministic IDs', () => {

@@ -8,7 +8,6 @@
 
 import { useCallback } from 'react';
 import toast from 'react-hot-toast';
-import { validateSigning } from '@/features/architect/utils/capLegalityValidation';
 import {
   minimumSigningSeasonDays,
   prorateSigningMinimum,
@@ -16,15 +15,11 @@ import {
 import { getCapRulesForYear } from '@/features/architect/utils/capRulesProfile';
 import {
   applyWorldMutation,
-  computeWorldMutation,
-  findUpdatedTeamSnapshot,
   resolveSigningMechanismForPipeline,
 } from '@/features/architect/utils/mutationPipeline';
 import type { ArchitectMutationPayload } from '@/features/architect/utils/mutationPipeline';
 import {
-  BASE_LOCAL_VALIDATED_CAP_AUDIT_STREAM,
   appendLocalCapAuditEvent,
-  withLocalCapAuditLifecycleState,
 } from '@/features/architect/utils/capLegality/localCapAuditLog';
 import { resolveTeamCode } from '@/features/architect/utils/worldTeamData';
 import {
@@ -34,17 +29,14 @@ import {
 import {
   MINIMUM_SIGNING_HEURISTIC,
   buildActionSeasonContext,
-  buildCapAuditEvaluation,
   buildOfferSheetCreationDefinitionFailure,
   buildSignAndTradeTransactionPreparationFailure,
   deriveSigningMechanism,
   deriveSigningYearsOfService,
   ensureContractStructure,
   filterSignedPlayerFromFreeAgents,
-  generateLocalOperationId,
   getFirstViolationMessage,
   getWorldOptimisticLockScopeKey,
-  safeCloneForAudit,
   stripPrebuiltSigningRowsForAuthority,
 } from './useArchitectActions.helpers';
 import type {
@@ -59,18 +51,13 @@ import type {
   StandardSigningExecutionRoute,
   StandardSigningMutationPayload,
   StandardSigningResolvedState,
-  TeamsByCode,
 } from './useArchitectActions.helpers';
 import {
   normalizeOptionalMutationString,
-  toFreeAgentComputeState,
-  toSigningValidationPlayer,
-  toSigningValidationTeam,
 } from './useArchitectActions.types';
 import type {
   ArchitectPlayer,
   CapSheet,
-  ComputeMutationResult,
   LocalContract,
   MutationActionResult,
   PersistMutationResult,
@@ -150,7 +137,6 @@ export function useSigningExecution({
   currentYear,
   worldAsOfDate,
   teamCapSheet,
-  playersMap,
   setTeamCapSheetSafe,
   setFreeAgents,
   startSave,
@@ -371,167 +357,6 @@ export function useSigningExecution({
       publishPostActionReceipt,
       teamCode,
     ]
-  );
-
-  const executeVacuumModeStandardSigning = useCallback(
-    async (
-      playerObj: ArchitectPlayer,
-      actionSeasonContext: ReturnType<typeof buildActionSeasonContext>,
-      standardSigningPayload: StandardSigningMutationPayload
-    ): Promise<StandardSigningExecutionResult> => {
-      const idToSign = playerObj.id || playerObj.player_id;
-
-      if (!teamCapSheet) {
-        reportMutationError(
-          'Cannot sign player in vacuum mode: team state is not loaded.',
-          {
-            playerId: idToSign,
-          }
-        );
-        return {
-          success: false,
-          message: 'Cannot sign player: team state is not loaded.',
-        };
-      }
-
-      const canonicalPlayer =
-        playersMap[playerObj.name || ''] ||
-        playersMap[playerObj.player_id || ''] ||
-        playersMap[playerObj.id || ''] ||
-        playerObj;
-      const validationTeam = toSigningValidationTeam(teamCapSheet);
-      const validationPlayer = toSigningValidationPlayer(canonicalPlayer);
-
-      if (!validationTeam || !validationPlayer) {
-        const message =
-          'Cannot sign player: the local team or player snapshot is incomplete.';
-        reportMutationError(message, {
-          playerId: idToSign,
-          teamLoaded: Boolean(teamCapSheet),
-          playerLoaded: Boolean(canonicalPlayer),
-        });
-        return { success: false, message };
-      }
-
-      const validation = validateSigning({
-        team: validationTeam,
-        player: validationPlayer,
-        contract: standardSigningPayload.contract,
-        signedUsing: standardSigningPayload.signedUsing,
-        year: actionSeasonContext.actionYear,
-      });
-
-      if (!validation.valid) {
-        const firstViolation = validation.violations?.[0];
-        const message =
-          firstViolation?.message ||
-          'Signing failed cap validation in vacuum mode.';
-        reportMutationError(message, {
-          playerId: idToSign,
-          violations: validation.violations,
-        });
-        return { success: false, message };
-      }
-
-      const freeAgentComputeState = toFreeAgentComputeState(
-        teamCapSheet,
-        canonicalPlayer,
-        teamCode
-      );
-
-      if (!freeAgentComputeState) {
-        const message =
-          'Cannot sign player: the canonical current state could not be normalized.';
-        reportMutationError(message, {
-          playerId: idToSign,
-          teamCode: teamCode ?? '',
-        });
-        return { success: false, message };
-      }
-
-      const computeResult = computeWorldMutation({
-        mutationType: 'signFreeAgent',
-        payload: standardSigningPayload,
-        currentState: freeAgentComputeState,
-        seasonId: actionSeasonContext.seasonId,
-        timestamp: Date.now(),
-      }) as ComputeMutationResult;
-
-      if (!computeResult.success) {
-        const message = String(
-          computeResult.error ||
-            'Unable to apply signing in vacuum mode with canonical compute.'
-        );
-        reportMutationError(message, {
-          playerId: idToSign,
-          computeResult,
-        });
-        return { success: false, message };
-      }
-
-      const updatedTeam = findUpdatedTeamSnapshot(
-        computeResult.teamUpdates,
-        teamCode
-      );
-
-      if (!updatedTeam) {
-        const message =
-          'Signing compute succeeded but no updated team snapshot was returned.';
-        reportMutationError(message, {
-          playerId: idToSign,
-          computeResult,
-        });
-        return { success: false, message };
-      }
-
-      const operationId = generateLocalOperationId();
-      const occurredAt = new Date().toISOString();
-      const localValidatedAudit = buildCapAuditEvaluation({
-        operationId,
-        occurredAt,
-        mutationType: 'signFreeAgent',
-        worldId: null,
-        year: actionSeasonContext.actionYear,
-        teamCodes: [teamCode],
-        playerIds: [String(idToSign)],
-        beforeTeamsByCode: {
-          [teamCode]: safeCloneForAudit(teamCapSheet as CapSheet),
-        },
-        afterTeamsByCode: {
-          [teamCode]: safeCloneForAudit(updatedTeam as CapSheet),
-        },
-      });
-      const localValidatedAuditEvent = withLocalCapAuditLifecycleState(
-        localValidatedAudit.event,
-        localValidatedAudit.validation.valid
-          ? 'local-validated-applied'
-          : 'evaluation-blocked'
-      );
-      appendLocalCapAuditEvent(localValidatedAuditEvent, {
-        storageKey: BASE_LOCAL_VALIDATED_CAP_AUDIT_STREAM.storageKey,
-      });
-
-      if (!localValidatedAudit.validation.valid) {
-        const message = getFirstViolationMessage(
-          localValidatedAudit.validation,
-          'Signing blocked by post-state cap validation in vacuum mode.'
-        );
-        reportMutationError(message, {
-          playerId: idToSign,
-          operationId,
-          violations: localValidatedAudit.validation.violations,
-        });
-        return { success: false, message };
-      }
-
-      return {
-        success: true,
-        propagationMode: 'local-validated',
-        localValidatedTeam: updatedTeam as CapSheet,
-        localValidatedTeamSource: 'compute',
-      };
-    },
-    [playersMap, reportMutationError, teamCapSheet, teamCode]
   );
 
   const resolveStandardSigningExecutionRoute = useCallback<
@@ -1074,7 +899,6 @@ export function useSigningExecution({
   return {
     applyResolvedStandardSigningState,
     executeWorldModeStandardSigning,
-    executeVacuumModeStandardSigning,
     resolveStandardSigningExecutionRoute,
     applyCapAuditedTeamMutation,
     finalizeCapMutationResult,

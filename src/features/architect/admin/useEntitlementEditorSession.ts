@@ -31,12 +31,6 @@ import {
   clearDraft,
   hasDraft,
 } from './pickRightWizardDraft';
-import {
-  hasEdit,
-  hasCreate,
-  removeEdit,
-  removeCreate,
-} from '../utils/entitlements/vacuumEntitlementOverlayStore';
 import { saveEntitlementFromFormState } from './saveEntitlementFromFormState';
 import type {
   StorageMode,
@@ -55,13 +49,11 @@ export interface EntitlementEditorSessionArgs {
   entitlementId?: string;
   initialDocument?: Record<string, unknown>;
   userId: string | null;
-  vacuumMode?: boolean;
   onSuccess: (payload: {
     entitlementId: string;
     document: Record<string, unknown>;
   }) => void;
   onClose: () => void;
-  onVacuumSessionMutation?: () => void;
 }
 
 export interface EntitlementEditorSession {
@@ -87,22 +79,16 @@ export interface EntitlementEditorSession {
 
   // ── Save state ──
   saving: boolean;
-  sessionMutating: boolean;
   storageMode: StorageMode;
 
   // ── Flags ──
   isEditMode: boolean;
-  isVacuumSession: boolean;
   isDirty: boolean;
 
   // ── Actions ──
   handleApply: () => Promise<void>;
   handleSaveDraft: () => void;
   handleApplyJson: (jsonInput: string) => { success: boolean; error?: string };
-  handleRevertThisEdit: () => void;
-  handleDeleteSessionPickRight: () => void;
-  canRevertThisEdit: boolean;
-  canDeleteSessionPickRight: boolean;
 
   // ── Context data ──
   entitlementId: string | undefined;
@@ -202,15 +188,13 @@ export function useEntitlementEditorSession(
     entitlementId,
     initialDocument,
     userId,
-    vacuumMode = false,
     onSuccess,
     onClose,
-    onVacuumSessionMutation,
   } = args;
 
   const isEditMode = entitlementId !== null && entitlementId !== undefined;
-  const isVacuumSession = vacuumMode || !worldId;
-  const storageMode: StorageMode = isVacuumSession ? 'vacuum' : 'world';
+  // Pick rights are edited in the open Sandbox or World only.
+  const storageMode: StorageMode = 'world';
 
   // ── View state ──
   const [openView, setOpenView] = useState<EditorView>('simple');
@@ -235,7 +219,6 @@ export function useEntitlementEditorSession(
 
   // ── Saving states ──
   const [saving, setSaving] = useState(false);
-  const [sessionMutating, setSessionMutating] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
 
   // ── Draft restoration ──
@@ -284,7 +267,7 @@ export function useEntitlementEditorSession(
   useEffect(() => {
     if (draftChecked) return;
     setDraftChecked(true);
-    const draftWorldKey = worldId || 'vacuum';
+    const draftWorldKey = worldId || 'none';
     const draftId = entitlementId || 'new';
     if (!hasDraft(draftWorldKey, draftId)) return;
 
@@ -311,28 +294,6 @@ export function useEntitlementEditorSession(
       }
     }
   }, [worldId, entitlementId, draftChecked]);
-
-  // ── Team code for overlay operations ──
-  const teamCodeForOverlay = String(
-    formState.holderTeam ||
-      (typeof initialDocument?.holderTeam === 'string'
-        ? initialDocument.holderTeam
-        : '')
-  ).trim();
-
-  const canRevertThisEdit = useMemo(() => {
-    if (!isVacuumSession || !isEditMode || !entitlementId) return false;
-    if (!teamCodeForOverlay) return false;
-    if (entitlementId.startsWith('vacuum:')) return false;
-    return hasEdit(teamCodeForOverlay, entitlementId);
-  }, [isVacuumSession, isEditMode, entitlementId, teamCodeForOverlay]);
-
-  const canDeleteSessionPickRight = useMemo(() => {
-    if (!isVacuumSession || !isEditMode || !entitlementId) return false;
-    if (!teamCodeForOverlay) return false;
-    if (!entitlementId.startsWith('vacuum:')) return false;
-    return hasCreate(teamCodeForOverlay, entitlementId);
-  }, [isVacuumSession, isEditMode, entitlementId, teamCodeForOverlay]);
 
   // ── Apply (unified save for both views) ──
   // R4: Double-submit protection — ignore rapid clicks while save is in progress
@@ -374,7 +335,7 @@ export function useEntitlementEditorSession(
       }
 
       // Clear draft on successful save
-      clearDraft(worldId || 'vacuum', entitlementId || 'new');
+      clearDraft(worldId || 'none', entitlementId || 'new');
       setIsDirty(false);
       onSuccess({
         entitlementId: result.entitlementId,
@@ -398,7 +359,7 @@ export function useEntitlementEditorSession(
 
   // ── Save draft ──
   const handleSaveDraft = useCallback(() => {
-    const draftWorldKey = worldId || 'vacuum';
+    const draftWorldKey = worldId || 'none';
     const draftId = entitlementId || 'new';
     saveDraft(draftWorldKey, draftId, wizardModel, formState);
     toast.success('Draft saved');
@@ -429,48 +390,6 @@ export function useEntitlementEditorSession(
     [entitlementId]
   );
 
-  // ── Revert vacuum edit ──
-  const handleRevertThisEdit = useCallback(() => {
-    if (!entitlementId || !teamCodeForOverlay) return;
-    setSessionMutating(true);
-    try {
-      removeEdit(teamCodeForOverlay, entitlementId);
-      clearDraft(worldId || 'vacuum', entitlementId);
-      onVacuumSessionMutation?.();
-      toast.success('Session edit reverted');
-      onClose();
-    } finally {
-      setSessionMutating(false);
-    }
-  }, [
-    entitlementId,
-    teamCodeForOverlay,
-    worldId,
-    onVacuumSessionMutation,
-    onClose,
-  ]);
-
-  // ── Delete vacuum session pick right ──
-  const handleDeleteSessionPickRight = useCallback(() => {
-    if (!entitlementId || !teamCodeForOverlay) return;
-    setSessionMutating(true);
-    try {
-      removeCreate(teamCodeForOverlay, entitlementId);
-      clearDraft(worldId || 'vacuum', entitlementId);
-      onVacuumSessionMutation?.();
-      toast.success('Session pick right deleted');
-      onClose();
-    } finally {
-      setSessionMutating(false);
-    }
-  }, [
-    entitlementId,
-    teamCodeForOverlay,
-    worldId,
-    onVacuumSessionMutation,
-    onClose,
-  ]);
-
   return {
     openView,
     setOpenView,
@@ -483,18 +402,12 @@ export function useEntitlementEditorSession(
     fieldErrors,
     isValid,
     saving,
-    sessionMutating,
     storageMode,
     isEditMode,
-    isVacuumSession,
     isDirty,
     handleApply,
     handleSaveDraft,
     handleApplyJson,
-    handleRevertThisEdit,
-    handleDeleteSessionPickRight,
-    canRevertThisEdit,
-    canDeleteSessionPickRight,
     entitlementId,
   };
 }

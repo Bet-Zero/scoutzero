@@ -284,31 +284,6 @@ export function getEntitlementDeterministicId(
   return `ent:${team}:${year}:${round}:${kindShort}:${hash}`;
 }
 
-/**
- * Compute a deterministic vacuum-prefixed entitlement ID.
- *
- * Format: `vacuum:{TEAM}:{YEAR}:{ROUND}:{kindShort}:{hash}`
- *
- * @param document - The entitlement document (or partial document with identity fields)
- * @returns A deterministic vacuum entitlement ID string
- */
-export function getVacuumDeterministicId(
-  document: EntitlementDocumentLike
-): string {
-  const team = normalizeTeamCode(document.holderTeam);
-  const year = normalizeNumber(document.seasonYear);
-  const round = normalizeNumber(document.round);
-  const kind = (document.kind as string) || 'pick_ownership';
-  const kindShort = KIND_SHORT[kind] || kind;
-
-  // Compute the identity key
-  const identityKey = getEntitlementIdentityKey(document);
-
-  // Generate a deterministic hash from the identity key
-  const hash = deterministicHash(identityKey);
-
-  return `vacuum:${team}:${year}:${round}:${kindShort}:${hash}`;
-}
 
 /**
  * Check if two entitlements have the same identity (represent the same logical entitlement).
