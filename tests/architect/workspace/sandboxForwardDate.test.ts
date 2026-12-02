@@ -110,7 +110,7 @@ describe('Sandbox date moved forward within the season', { timeout: 120_000 }, (
   it('moves forward only, and never into the next season', async () => {
     const store = await openReal();
     await expect(updateWorldAsOfDate(store.scopeId, '2026-11-01')).rejects.toThrow(
-      'This world cannot move backward. Choose 2026-11-14 or a later date.'
+      'The date cannot move backward. Choose 2026-11-14 or a later date.'
     );
     await expect(updateWorldAsOfDate(store.scopeId, '2027-07-02')).rejects.toThrow(
       'Changing the Salary Cap Year requires a season transition.'

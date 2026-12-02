@@ -482,8 +482,27 @@ export const TradeEditor = ({
   const previewHasApplyTimeWorldChecks =
     Array.isArray(currentPreviewAuthority?.omittedStages) &&
     currentPreviewAuthority.omittedStages.length > 0;
+  const selectedTradeTeamCount = useMemo(
+    () => teams.filter((slot) => Boolean(slot.team)).length,
+    [teams]
+  );
+  const hasStagedTradeAssets = useMemo(
+    () =>
+      teams.some(
+        (slot) =>
+          slot.sends.length > 0 ||
+          (slot.entitlementsOut?.length ?? 0) > 0 ||
+          Number(slot.cashSent ?? 0) > 0
+      ),
+    [teams]
+  );
+  // A trade needs two teams and something moving; an empty draft is never
+  // applied, even when it validates.
   const canApplyTrade =
-    hasCurrentValidation && currentPreviewAuthority?.legal === true;
+    selectedTradeTeamCount >= 2 &&
+    hasStagedTradeAssets &&
+    hasCurrentValidation &&
+    currentPreviewAuthority?.legal === true;
   const tradePlayerNameById = useMemo(() => {
     const names = new Map<string, string>();
     const candidates = [
@@ -540,20 +559,6 @@ export const TradeEditor = ({
     import.meta.env.DEV &&
     typeof window !== 'undefined' &&
     window.localStorage?.getItem(DEV_SNT_INJECTOR_FLAG) === 'true';
-  const selectedTradeTeamCount = useMemo(
-    () => teams.filter((slot) => Boolean(slot.team)).length,
-    [teams]
-  );
-  const hasStagedTradeAssets = useMemo(
-    () =>
-      teams.some(
-        (slot) =>
-          slot.sends.length > 0 ||
-          (slot.entitlementsOut?.length ?? 0) > 0 ||
-          Number(slot.cashSent ?? 0) > 0
-      ),
-    [teams]
-  );
   const validationWarningsSource = currentSnapshotValidationDetails as {
     dataWarnings?: unknown;
     hasDataIssues?: unknown;
@@ -885,6 +890,10 @@ export const TradeEditor = ({
   const handleApplyTrade = async () => {
     // TMAPPLY-02: in-flight guard against double-submit
     if (isApplying) return;
+    if (selectedTradeTeamCount < 2 || !hasStagedTradeAssets) {
+      toast.error('Add a player, draft asset, or cash consideration to the trade.');
+      return;
+    }
     if (!hasCurrentValidation) {
       toast.error('Re-validate trade before applying.');
       return;

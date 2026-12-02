@@ -1060,7 +1060,7 @@ export async function updateWorldAsOfDate(
       }
       if (normalizedAsOfDate < world.asOfDate) {
         throw new WorldDateChangeError(
-          `This world cannot move backward. Choose ${world.asOfDate} or a later date.`
+          `The date cannot move backward. Choose ${world.asOfDate} or a later date.`
         );
       }
       if (normalizedAsOfDate === world.asOfDate) return;
