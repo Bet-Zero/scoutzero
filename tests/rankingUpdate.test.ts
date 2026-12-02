@@ -15,6 +15,7 @@ import {
   movementSince,
   podsOf,
   resolveUpdate,
+  sectionLines,
   toggleLine,
   updateLineChecks,
   updateSessionName,
@@ -205,5 +206,14 @@ describe('ranking update', () => {
     const day = new Date(2026, 11, 2);
     expect(updateSessionName('My Top 100', day)).toBe('My Top 100 (updated Dec 2)');
     expect(updateSessionName('My Top 100 (updated Nov 1)', day)).toBe('My Top 100 (updated Dec 2)');
+  });
+
+  it('sets lines for re-ranking just one section', () => {
+    expect(sectionLines(100, 35, 65)).toEqual({ lines: [34, 65], modes: ['keep', 'rerank', 'keep'] });
+    expect(sectionLines(100, 1, 20)).toEqual({ lines: [20], modes: ['rerank', 'keep'] });
+    expect(sectionLines(100, 81, 100)).toEqual({ lines: [80], modes: ['keep', 'rerank'] });
+    expect(sectionLines(100, 1, 100)).toEqual({ lines: [], modes: ['rerank'] });
+    // Out-of-range numbers are pulled into the list
+    expect(sectionLines(20, 15, 99)).toEqual({ lines: [14], modes: ['keep', 'rerank'] });
   });
 });

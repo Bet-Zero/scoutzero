@@ -9,13 +9,14 @@
  * LINKS:
  *  - Used in: src/features/ranker/UpdateSession.tsx; logic: utils/rankingUpdate.ts
  */
-import React from 'react';
+import React, { useState } from 'react';
 import type { RankerPlayer } from './utils/rankingEngine';
 import { getPlayerName, getTeamLabel } from './utils/playerDisplay';
 import {
   evenLines,
   podsOf,
   rerankIds,
+  sectionLines,
   toggleLine,
   updateLineChecks,
   type RankingUpdateState,
@@ -33,6 +34,76 @@ type UpdateLinesStepProps = {
 };
 
 const POD_SIZES = [5, 10, 15, 20, 25];
+
+// "Re-rank only #__ to #__": one re-rank pod, everything else kept
+const SectionPicker = ({
+  count,
+  onPick,
+}: {
+  count: number;
+  onPick: (from: number, to: number) => void;
+}) => {
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const a = Number(from);
+  const b = Number(to);
+  const valid =
+    from !== '' &&
+    to !== '' &&
+    Number.isInteger(a) &&
+    Number.isInteger(b) &&
+    a >= 1 &&
+    b <= count &&
+    a <= b;
+  const input =
+    'w-16 h-8 px-2 rounded-lg bg-white/[0.05] border border-white/15 text-white text-sm tabular-nums focus:outline-none focus:border-white/40';
+  return (
+    <form
+      className="mt-3 flex flex-wrap items-center gap-2 text-xs"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid) onPick(a, b);
+      }}
+    >
+      <label htmlFor="update-section-from" className="text-white/45">
+        Re-rank only #
+      </label>
+      <input
+        id="update-section-from"
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={count}
+        placeholder="35"
+        value={from}
+        onChange={(e) => setFrom(e.target.value)}
+        className={input}
+      />
+      <label htmlFor="update-section-to" className="text-white/45">
+        to #
+      </label>
+      <input
+        id="update-section-to"
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={count}
+        placeholder={String(Math.min(65, count))}
+        value={to}
+        onChange={(e) => setTo(e.target.value)}
+        className={input}
+      />
+      <button
+        type="submit"
+        disabled={!valid}
+        className="h-8 px-3 rounded-lg bg-amber-400 text-black font-semibold hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed"
+      >
+        Set
+      </button>
+      <span className="text-white/35">Everything above and below is kept.</span>
+    </form>
+  );
+};
 
 const ModeToggle = ({
   mode,
@@ -100,13 +171,17 @@ export const UpdateLinesStep = ({
         {lines.length > 0 && (
           <button
             type="button"
-            onClick={() => onChange({ lines: [], modes: [modes[0] ?? 'rerank'] })}
+            onClick={() => onChange({ lines: [], modes: ['rerank'] })}
             className="h-8 px-3 rounded-lg text-white/50 hover:text-white"
           >
             Clear lines
           </button>
         )}
       </div>
+      <SectionPicker
+        count={baseOrder.length}
+        onPick={(from, to) => onChange(sectionLines(baseOrder.length, from, to))}
+      />
 
       <div className="mt-4 flex flex-col">
         {pods.map((pod, podIndex) => {

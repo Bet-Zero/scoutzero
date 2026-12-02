@@ -163,8 +163,11 @@ export const UpdateSession = ({
     );
   };
 
-  // Back to the previous line check (or to drawing lines)
+  // Back to the previous line check (or to drawing lines). Any hand-adjusted
+  // order no longer matches once those answers change.
   const backAStep = () => {
+    setIsFinished(false);
+    setAdjustments(null);
     const k = live.checksDone - 1;
     if (k < 0) {
       setResultsTo([], true);
@@ -208,7 +211,6 @@ export const UpdateSession = ({
       autosave({ results: next, isFinished: false, adjustments: null });
       return;
     }
-    setIsFinished(false);
     backAStep();
   };
 

@@ -130,6 +130,28 @@ export const evenLines = (
   return { lines, modes: Array(lines.length + 1).fill('rerank') };
 };
 
+// Re-rank only #from to #to (1-based, inclusive); everything else is kept
+export const sectionLines = (
+  count: number,
+  from: number,
+  to: number
+): Pick<RankingUpdateState, 'lines' | 'modes'> => {
+  const lo = Math.min(Math.max(Math.round(from), 1), count);
+  const hi = Math.min(Math.max(Math.round(to), lo), count);
+  const lines: number[] = [];
+  const modes: UpdatePodMode[] = [];
+  if (lo > 1) {
+    lines.push(lo - 1);
+    modes.push('keep');
+  }
+  modes.push('rerank');
+  if (hi < count) {
+    lines.push(hi);
+    modes.push('keep');
+  }
+  return { lines, modes };
+};
+
 export const podsOf = (
   baseOrder: readonly string[],
   lines: readonly number[]

@@ -125,4 +125,81 @@ describe('UpdateSession', () => {
     expect(screen.getByText('Start update')).toBeTruthy();
     expect(autosave.mock.lastCall?.[0].results).toEqual([]);
   });
+
+  const renderSession = (over: Record<string, unknown> = {}, props: Record<string, unknown> = {}) => {
+    const base = session();
+    const merged = { ...base, ...over } as ReturnType<typeof session>;
+    const cache = createClosureCache();
+    cache.rebuild(merged.results);
+    merged.closureCache = cache;
+    const autosave = vi.fn();
+    render(
+      <UpdateSession
+        playerPool={players}
+        session={merged}
+        autosave={autosave}
+        saveAdjustments={vi.fn()}
+        markFinished={vi.fn()}
+        onExit={vi.fn()}
+        onStartUpdate={vi.fn()}
+        isOwner={false}
+        saveToFirestore={vi.fn()}
+        saveStatus={null}
+        saveAsList={vi.fn()}
+        listSaveStatus={null}
+        savedListMeta={null}
+        {...props}
+      />
+    );
+    return autosave;
+  };
+
+  it('sets up one re-ranked section from the shortcut', () => {
+    const autosave = renderSession();
+    fireEvent.change(screen.getByLabelText('Re-rank only #'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('to #'), { target: { value: '4' } });
+    fireEvent.click(screen.getByText('Set'));
+    expect(autosave.mock.lastCall?.[0].setupData.update).toMatchObject({
+      lines: [1, 4],
+      modes: ['keep', 'rerank', 'keep'],
+    });
+    expect(screen.getByText('Pod 3')).toBeTruthy();
+    expect(screen.getByText((_, el) => el?.textContent === '3 to re-rank · 2 line checks' && el.tagName === 'P')).toBeTruthy();
+  });
+
+  it('drops a hand-adjusted order when undo goes back into the line checks', () => {
+    // Three one-player pods, settled entirely by the two line checks
+    const base = session();
+    const update = {
+      ...base.setupData.update,
+      baseOrder: ['a', 'b', 'c'],
+      lines: [1, 2],
+      modes: ['rerank', 'rerank', 'rerank'] as const,
+      stage: 'ranking' as const,
+      checksDone: 2,
+      checkStarts: [0, 2],
+      topN: 3,
+    };
+    const results = [
+      { winner: 'a', loser: 'b' },
+      { winner: 'a', loser: 'c' },
+      { winner: 'b', loser: 'c' },
+    ];
+    renderSession({
+      playerPoolIds: ['a', 'b', 'c'],
+      setupData: { update },
+      results,
+      seedCount: 3,
+      isFinished: true,
+      finishedAt: Date.now(),
+      adjustments: ['c', 'b', 'a'],
+    });
+    const order = () =>
+      Array.from(document.querySelectorAll('.sm\\:hidden .font-medium')).map((n) => n.textContent);
+    expect(order()).toEqual(['Gamma', 'Beta', 'Alpha']);
+    fireEvent.click(screen.getByText('↶ Undo last step'));
+    expect(screen.getByText('Who is better than Beta right now?')).toBeTruthy();
+    fireEvent.click(screen.getByText('Done, start matchups'));
+    expect(order()).toEqual(['Alpha', 'Beta', 'Gamma']);
+  });
 });
