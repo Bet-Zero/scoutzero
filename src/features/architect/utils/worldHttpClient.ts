@@ -6,7 +6,9 @@ export class WorldHttpError extends Error {
     public readonly code?: string
   ) {
     super(
-      code === 'world-outside-lifecycle-scope'
+      code === 'account-not-eligible'
+        ? 'Sign in with Google to create or change saved Worlds.'
+        : code === 'world-outside-lifecycle-scope'
         ? 'This world uses an older storage setup and cannot be deleted here.'
         : code === 'world-has-children'
         ? 'Delete the child worlds first.'
