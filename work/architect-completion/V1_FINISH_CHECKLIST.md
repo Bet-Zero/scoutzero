@@ -80,15 +80,12 @@ changes V1 scope.
 ## Phase 2: deliver on the normal site
 
 - [x] D1 First-round Apply enabled for simulation worlds (local; production is D2).
-- [ ] D2 Create World uses the current 2026–27 baseline with a normal ScoutZero
-      account on the main site ([BZE-359](https://linear.app/bzero/issue/BZE-359)).
-      Local ordinary Create uses reproducible private inputs. The dated
-      owner-only hosted proof and lifecycle code are retained in
-      [#668](https://github.com/Bet-Zero/scoutzero/pull/668). Establish trusted
-      runtime access to the pinned inputs, compare the shared Firebase setup
-      and verify normal-account create, save, History, reload and owner
-      isolation. The normal hosted 2026–27 baseline is pending. Routine
-      website updates already use Vercel Git delivery from `main`.
+- [x] D2 A normal account created a 2026–27 world on the main ScoutZero site,
+      saved a pick trade, and verified the received pick and History entry after
+      reload. Rename, archive, restore and delete also passed. [Owner-account live proof](https://linear.app/bzero/issue/BZE-359#comment-ce366e61-c323-4e94-b59c-2696fd920b61).
+      A second signed-in account saw only Sandbox in the world selector. Direct
+      access denial was tested locally. The deployed Rules were independently
+      checked against the reviewed Rules. [Two-account live proof](https://linear.app/bzero/issue/BZE-359#comment-a9cf35ef-8fe4-4663-8415-8f2092e447f3).
 - [x] D3 Existing worlds left unmigrated and still readable.
 - [x] D4 "Simulation" label and assumption notes visible in the product.
 - [x] D5 Light manual intake for rare events (grievances, DPE grants, tenders).
@@ -228,7 +225,7 @@ a world.
 BZE-345's Done status records delivered simulation integration and a closed
 bounded investigation. Its historical financial completeness limitation remains,
 and it does not certify historical NBA legality. B1 and B5 were completed by
-later work; D2 and E2 remain open.
+later work. D2 is complete. E2 remains open.
 
 ## Post-V1 (not gaps)
 
