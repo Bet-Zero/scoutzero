@@ -201,11 +201,27 @@ const REVIEW_MODE_CONFIG: FirebaseOptions = {
 };
 
 /**
+ * Sites that serve Firebase's sign-in pages from their own address
+ * (vercel.json forwards /__/auth/* to the project's firebaseapp.com host).
+ * Browsers that partition third-party storage drop the Google sign-in result
+ * when the pop-up runs on a different site than the page: the pop-up closes
+ * and the sign-in reads as cancelled. Same-site sign-in avoids that.
+ */
+const SAME_SITE_AUTH_HOSTS = new Set(['scoutzero.vercel.app']);
+
+const resolveAuthDomain = (): string | undefined => {
+  const host = typeof window === 'undefined' ? '' : window.location.host;
+  return SAME_SITE_AUTH_HOSTS.has(host)
+    ? host
+    : import.meta.env.VITE_FIREBASE_AUTH_DOMAIN;
+};
+
+/**
  * Production config from environment variables.
  */
 const PRODUCTION_CONFIG: FirebaseOptions = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  authDomain: resolveAuthDomain(),
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,

@@ -7,6 +7,8 @@
   },
   "routes": [
     { "handle": "filesystem" },
+    { "src": "/__/auth/(.*)", "dest": "https://scoutzero-bf1ae.firebaseapp.com/__/auth/$1" },
+    { "src": "/__/firebase/(.*)", "dest": "https://scoutzero-bf1ae.firebaseapp.com/__/firebase/$1" },
     { "src": "/api/(.*)", "status": 404 },
     { "src": "/(.*)", "dest": "/index.html" }
   ]
