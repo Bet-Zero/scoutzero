@@ -121,9 +121,15 @@ export const UpdateLineCheck = ({
                       : 'bg-white/[0.04] border-white/10 text-white/80 hover:border-white/30'
                   }`}
                 >
-                  <span className="w-7 text-right text-xs tabular-nums text-white/45">
-                    {oldRank.get(p.id)}
-                  </span>
+                  {oldRank.has(p.id) ? (
+                    <span className="w-7 text-right text-xs tabular-nums text-white/45">
+                      {oldRank.get(p.id)}
+                    </span>
+                  ) : (
+                    <span className="w-7 text-right text-[10px] font-bold tracking-wider text-sky-300">
+                      NEW
+                    </span>
+                  )}
                   <span className="flex-1 min-w-0 truncate">{getPlayerName(p)}</span>
                   <span className={`text-xs ${on ? 'text-green-300' : 'text-transparent'}`}>
                     ✓

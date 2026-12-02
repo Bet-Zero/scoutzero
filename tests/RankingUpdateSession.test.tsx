@@ -202,4 +202,33 @@ describe('UpdateSession', () => {
     fireEvent.click(screen.getByText('Done, start matchups'));
     expect(order()).toEqual(['Alpha', 'Beta', 'Gamma']);
   });
+
+  it('adds a new player who knocks the last player out of the Top 6', () => {
+    const hotel = { id: 'h', name: 'Hotel' };
+    const allPlayers = Object.fromEntries([...players, hotel].map((p) => [p.id, p]));
+    const autosave = renderSession({}, { allPlayers });
+
+    // Keep the whole old order; only Hotel needs placing
+    fireEvent.click(screen.getByText('Keep'));
+    fireEvent.change(screen.getByLabelText('Add new players'), { target: { value: 'hot' } });
+    fireEvent.click(screen.getByText('Hotel'));
+    expect(screen.getByLabelText('Remove Hotel')).toBeTruthy();
+    expect(autosave.mock.lastCall?.[0].playerPoolIds).toEqual([...players.map((p) => p.id), 'h']);
+    expect(
+      screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === '0 to re-rank · 1 new')
+    ).toBeTruthy();
+    fireEvent.click(screen.getByText('Start update'));
+
+    // Hotel is truly #2
+    const truth = ['a', 'h', 'b', 'c', 'd', 'e', 'f'];
+    for (let i = 0; i < 10 && document.querySelector('.compare-button'); i++) {
+      const [left, right] = Array.from(document.querySelectorAll('.compare-button'));
+      const pickLeft = truth.indexOf(idOf(left)) < truth.indexOf(idOf(right));
+      fireEvent.click(pickLeft ? left : right);
+    }
+    expect(screen.getByText('Your Top 6')).toBeTruthy();
+    expect(screen.getAllByLabelText('New').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Not in your Top 6 now/)).toBeTruthy();
+    expect(screen.getByText('Foxtrot')).toBeTruthy();
+  });
 });

@@ -7,6 +7,7 @@ import {
   type RankerComparison,
 } from '@/features/ranker/utils/rankingEngine';
 import {
+  addedIds,
   buildKeepSeeds,
   createUpdateState,
   evenLines,
@@ -37,12 +38,14 @@ const runUpdate = (
   baseOrder: string[],
   truth: string[],
   lines: number[],
-  modes: UpdatePodMode[]
+  modes: UpdatePodMode[],
+  added: string[] = []
 ) => {
   const state: RankingUpdateState = {
     ...createUpdateState({ fromSessionId: null, fromName: 'x', fromDate: null, baseOrder }),
     lines,
     modes,
+    added,
   };
   const rank = new Map(truth.map((id, i) => [id, i]));
   const cache = createClosureCache();
@@ -215,5 +218,44 @@ describe('ranking update', () => {
     expect(sectionLines(100, 1, 100)).toEqual({ lines: [], modes: ['rerank'] });
     // Out-of-range numbers are pulled into the list
     expect(sectionLines(20, 15, 99)).toEqual({ lines: [14], modes: ['keep', 'rerank'] });
+  });
+
+  it('places added players anywhere, around kept and re-ranked pods', () => {
+    const random = createRandom(23);
+    for (let trial = 0; trial < 60; trial++) {
+      const n = 8 + Math.floor(random() * 50);
+      const base = ids(n);
+      const { lines } = evenLines(n, 3 + Math.floor(random() * 10));
+      const modes: UpdatePodMode[] = podsOf(base, lines).map(() =>
+        random() < 0.5 ? 'keep' : 'rerank'
+      );
+      const pods = podsOf(base, lines);
+      const kept = pods.flatMap((pod, i) => (modes[i] === 'keep' ? pod : []));
+      const moving = pods.flatMap((pod, i) => (modes[i] === 'rerank' ? pod : []));
+      const added = Array.from({ length: 1 + Math.floor(random() * 4) }, (_, i) => `new${i}`);
+      const truth = [...kept];
+      [...moving, ...added].forEach((id) =>
+        truth.splice(Math.floor(random() * (truth.length + 1)), 0, id)
+      );
+      const { order } = runUpdate(base, truth, lines, modes, added);
+      expect(order).toEqual(truth);
+    }
+  });
+
+  it('adds new players to an otherwise unchanged list in a few matchups each', () => {
+    const base = ids(100);
+    const truth = [...base];
+    truth.splice(7, 0, 'rookie');
+    truth.splice(60, 0, 'breakout');
+    const { order, matchups, screens } = runUpdate(base, truth, [], ['keep'], ['rookie', 'breakout']);
+    expect(order).toEqual(truth);
+    expect(screens).toBe(0);
+    // About log2(100) each
+    expect(matchups).toBeLessThanOrEqual(16);
+  });
+
+  it('ignores an added player who was already in the list', () => {
+    const base = ids(5);
+    expect(addedIds({ baseOrder: base, added: ['p2', 'x', 'x'] })).toEqual(['x']);
   });
 });

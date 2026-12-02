@@ -36,6 +36,9 @@ type RankingResultsProps = {
   previousLabel?: string | null;
   // Start an update of this ranking
   onStartUpdate?: ((ranking: RankerPlayer[]) => void) | null;
+  // Wording for the players below the list (defaults suit a Top-N ranking)
+  cutTitle?: string | null;
+  cutNote?: string | null;
 };
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -52,6 +55,8 @@ export const RankingResults = ({
   previousOrder = null,
   previousLabel = null,
   onStartUpdate = null,
+  cutTitle = null,
+  cutNote = null,
 }: RankingResultsProps) => {
   const [viewType, setViewType] = useState('list');
   const [isAdjustMode, setIsAdjustMode] = useState(false);
@@ -155,10 +160,10 @@ export const RankingResults = ({
   const previousRank = previousOrder
     ? new Map(previousOrder.map((id, i) => [id, i]))
     : null;
-  const moveOf = (id: string, idx: number): number | null => {
+  const moveOf = (id: string, idx: number): number | 'new' | null => {
     if (!previousRank) return null;
     const was = previousRank.get(id);
-    return was === undefined ? null : was - idx;
+    return was === undefined ? 'new' : was - idx;
   };
 
   // ── Columns helper for list view ─────────────────────────────────────────────
@@ -298,10 +303,10 @@ export const RankingResults = ({
         {cutPlayers.length > 0 && (
           <details className="mt-6 rounded-lg border border-white/[0.08] bg-white/[0.02] p-4">
             <summary className="cursor-pointer text-sm text-white/60">
-              Didn&apos;t make your Top {topN} ({cutPlayers.length})
+              {cutTitle ?? <>Didn&apos;t make your Top {topN}</>} ({cutPlayers.length})
             </summary>
             <p className="mt-2 text-xs text-white/35">
-              Not ranked against each other; closest to making it first.
+              {cutNote ?? 'Not ranked against each other; closest to making it first.'}
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {cutPlayers.map((p) => (

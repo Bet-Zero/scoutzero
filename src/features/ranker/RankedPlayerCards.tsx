@@ -21,13 +21,21 @@ import {
 export type RankedColumnItem = {
   player: RankerPlayer;
   rank: number;
-  // Spots moved since the previous version (positive = up); omitted when there's none
-  move?: number | null;
+  // Spots moved since the previous version (positive = up), 'new' if he
+  // wasn't in it; omitted when there's no previous version
+  move?: number | 'new' | null;
 };
 
 // ▲3 / ▼2 / – beside a rank on an updated ranking
-export const MoveBadge = ({ move }: { move: number | null | undefined }) => {
+export const MoveBadge = ({ move }: { move: number | 'new' | null | undefined }) => {
   if (move === undefined || move === null) return null;
+  if (move === 'new') {
+    return (
+      <span className="text-[10px] font-bold tracking-wider text-sky-300" aria-label="New">
+        NEW
+      </span>
+    );
+  }
   if (move === 0) {
     return (
       <span className="text-xs text-white/35 tabular-nums" aria-label="No change">
