@@ -396,7 +396,15 @@ function logFailure(stage: string, error: unknown) {
     error && typeof error === 'object' && 'code' in error
       ? String((error as { code: unknown }).code).slice(0, 80)
       : 'none';
-  const message = (error instanceof Error ? error.message : String(error))
+  // A JSON SyntaxError quotes the text it failed on, which could be part of
+  // the service-account credential, so its message is never logged.
+  const raw =
+    error instanceof SyntaxError
+      ? '[omitted]'
+      : error instanceof Error
+        ? error.message
+        : typeof error;
+  const message = raw
     .replace(/-----BEGIN[\s\S]*?-----END[^-]*-----/g, '[redacted]')
     .replace(/Bearer\s+\S+/g, 'Bearer [redacted]')
     .slice(0, 300);
