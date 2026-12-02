@@ -53,6 +53,11 @@ export const SavedSessionsPanel = ({
           >
             <div className="flex-1 min-w-0">
               <p className="text-sm text-white truncate">{session.name}</p>
+              {session.setupData?.update && (
+                <p className="text-xs text-amber-200/70 truncate">
+                  Update of {session.setupData.update.fromName}
+                </p>
+              )}
               <p className="text-xs text-white/40">
                 {session.isFinished ? 'Finished' : 'In progress'} ·{' '}
                 {session.playerPoolIds.length} players ·{' '}

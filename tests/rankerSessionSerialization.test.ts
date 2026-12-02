@@ -176,3 +176,26 @@ describe('resume with skippedPairs', () => {
     }
   });
 });
+
+describe('ranking update setup', () => {
+  it('keeps an update through the saved-session schema', async () => {
+    const { RankerSetupDataZ } = await import('@/firebase/rankerHelpers');
+    const { createUpdateState } = await import('@/features/ranker/utils/rankingUpdate');
+    const update = {
+      ...createUpdateState({
+        fromSessionId: 'old',
+        fromName: 'My Top 100',
+        fromDate: 1761523200000,
+        topN: 100,
+        baseOrder: ['a', 'b', 'c'],
+      }),
+      lines: [1],
+      modes: ['keep', 'rerank'] as const,
+      stage: 'checks' as const,
+      checksDone: 0,
+      checkStarts: [],
+    };
+    const parsed = RankerSetupDataZ.parse({ update });
+    expect(parsed.update).toEqual(update);
+  });
+});

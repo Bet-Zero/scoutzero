@@ -15,6 +15,18 @@ import { poolBestFirst } from './utils/fieldBuilder';
 import { resolveLinkedList } from './utils/saveAsListBridge';
 import type { RosterManagerPlayer } from '@/features/roster/hooks/useRosterManager';
 import type { HydratedRankerDraft } from './hooks/useRankerSession';
+import { UpdateSession } from './UpdateSession';
+import { createUpdateState, updateSessionName } from './utils/rankingUpdate';
+import type { RankingUpdateState } from './utils/rankingUpdate';
+import type { RankerSetupData } from './utils/rankerLocalDraft';
+import type { RankerPlayer } from './utils/rankingEngine';
+
+type UpdateDraft = HydratedRankerDraft & {
+  setupData: RankerSetupData & { update: RankingUpdateState };
+};
+
+const isUpdateDraft = (draft: HydratedRankerDraft | null): draft is UpdateDraft =>
+  Boolean(draft?.setupData?.update);
 
 // The pool column; on phones it sits below the results, so a bar jumps to it
 const POOL_PANEL_ID = 'ranker-pool';
@@ -29,6 +41,7 @@ export const RankingBuilder = () => {
     userId,
     isOwner,
     localDraft,
+    firestoreSessionId,
     hasLocalSession,
     loadingFirestore,
     firestoreSessions,
@@ -165,6 +178,60 @@ export const RankingBuilder = () => {
     setStarted(true);
   }, [pool, listSize, pullScores, createLocalDraft, confirmReplaceDraft]);
 
+  // Start an update of the finished ranking on screen. Owners: it's saved
+  // first, so the version being updated is never lost. Others keep only one
+  // ranking in the browser, so they're asked first.
+  const [startingUpdate, setStartingUpdate] = useState(false);
+  const handleStartUpdate = useCallback(
+    async (ranking: RankerPlayer[], topN: number | null) => {
+      if (!localDraft || startingUpdate) return;
+      const baseOrder = ranking.map((p) => p.id).filter((id) => playersMap[id]);
+      if (baseOrder.length < 2) {
+        setResumeError('This ranking has fewer than 2 players still available to update.');
+        return;
+      }
+      let fromSessionId = firestoreSessionId;
+      if (isOwner) {
+        setStartingUpdate(true);
+        fromSessionId = await saveToFirestore();
+        setStartingUpdate(false);
+        if (!fromSessionId) return;
+      } else if (
+        !window.confirm(
+          'Updating replaces this ranking in this browser (the update keeps its order to compare against). Continue?'
+        )
+      ) {
+        return;
+      }
+      const fromName = localDraft.name || 'My Rankings';
+      createLocalDraft({
+        playerPoolIds: baseOrder,
+        name: updateSessionName(fromName),
+        setupData: {
+          update: createUpdateState({
+            fromSessionId,
+            fromName,
+            fromDate: localDraft.finishedAt ?? Date.now(),
+            topN,
+            baseOrder,
+          }),
+        },
+      });
+      startFromDraft(loadAndHydrateLocalDraft());
+    },
+    [
+      localDraft,
+      startingUpdate,
+      playersMap,
+      firestoreSessionId,
+      isOwner,
+      saveToFirestore,
+      createLocalDraft,
+      startFromDraft,
+      loadAndHydrateLocalDraft,
+    ]
+  );
+
   // Discard the tab's draft (the banner confirms first)
   const handleDiscardDraft = useCallback(() => {
     deleteLocalDraft();
@@ -190,6 +257,27 @@ export const RankingBuilder = () => {
     );
   }
 
+  if (started && isUpdateDraft(resumedSessionData)) {
+    return (
+      <UpdateSession
+        key={resumedSessionData.draftUpdatedAt}
+        playerPool={pool}
+        session={resumedSessionData}
+        autosave={updateLocalDraft}
+        saveAdjustments={saveAdjustments}
+        markFinished={markFinished}
+        onExit={handleExitSession}
+        onStartUpdate={(r, topN) => void handleStartUpdate(r, topN)}
+        isOwner={isOwner}
+        saveToFirestore={() => void saveToFirestore()}
+        saveStatus={saveStatus}
+        saveAsList={saveAsList}
+        listSaveStatus={listSaveStatus}
+        savedListMeta={linkedList}
+      />
+    );
+  }
+
   if (started) {
     return (
       <RankingSession
@@ -207,6 +295,7 @@ export const RankingBuilder = () => {
         saveAsList={saveAsList}
         listSaveStatus={listSaveStatus}
         savedListMeta={linkedList}
+        onStartUpdate={(r, topN) => void handleStartUpdate(r, topN)}
       />
     );
   }

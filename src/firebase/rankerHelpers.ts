@@ -67,6 +67,20 @@ const RankerFieldZ = z.object({
   order: z.array(RankerPlayerIdZ).optional(),
 });
 
+// An update of an older ranking (src/features/ranker/utils/rankingUpdate.ts)
+const RankingUpdateZ = z.object({
+  fromSessionId: RankerSessionIdZ.nullable(),
+  fromName: z.string(),
+  fromDate: z.number().nullable(),
+  topN: z.number().int().positive().nullable().optional(),
+  baseOrder: z.array(RankerPlayerIdZ).min(2),
+  lines: z.array(z.number().int().positive()),
+  modes: z.array(z.enum(['rerank', 'keep'])).min(1),
+  stage: z.enum(['lines', 'checks', 'ranking']),
+  checksDone: z.number().int().nonnegative(),
+  checkStarts: z.array(z.number().int().nonnegative()),
+});
+
 const RankerSetupBaseZ = z
   .object({
     topTier: z.array(RankerPlayerIdZ).optional(),
@@ -84,6 +98,8 @@ const RankerSetupBaseZ = z
     field: RankerFieldZ.optional(),
     // The ranking setup screen has been completed (only meaningful with `field`)
     configured: z.boolean().optional(),
+    // Updating an older ranking instead of ranking from scratch
+    update: RankingUpdateZ.optional(),
   });
 
 // The session just before a step button was pressed (undo takes it back)
