@@ -1117,6 +1117,44 @@ describe('TradeEditor — verdict at the point of decision (BZE-247)', () => {
     expect(screen.getByTestId('trade-preview-modal')).toBeInTheDocument();
   });
 
+  it('never applies an empty trade, even after it validates', () => {
+    const exportCurrentTrade = vi.fn(() => []);
+    useTradeMachineMock.mockReturnValue(
+      buildHookReturn({
+        teams: [
+          { team: { id: 'LAL', players: [] }, sends: [], entitlementsOut: [] },
+          { team: { id: 'BOS', players: [] }, sends: [], entitlementsOut: [] },
+        ],
+        exportCurrentTrade,
+        hasCurrentValidation: true,
+        previewAuthority: {
+          legal: true,
+          reason: 'Preview authority passed',
+          violations: [],
+          omittedStages: [],
+        },
+        snapshotValidationDetails: {
+          teamResults: [],
+          dataWarnings: [],
+          hasDataIssues: false,
+        },
+      })
+    );
+    const onApplyTrade = vi.fn();
+
+    render(
+      <TradeEditor {...baseProps} worldId="world-1" onApplyTrade={onApplyTrade} />
+    );
+
+    expect(screen.getByTestId('trade-readiness-summary')).toHaveTextContent(
+      'Setup required'
+    );
+    const apply = screen.getByRole('button', { name: /^Apply Trade$/i });
+    expect(apply).toBeDisabled();
+    fireEvent.click(apply);
+    expect(onApplyTrade).not.toHaveBeenCalled();
+  });
+
   it('keeps the Trade Summary button disabled until the trade is validated legal', () => {
     useTradeMachineMock.mockReturnValue(buildHookReturn({}));
 

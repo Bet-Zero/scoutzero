@@ -369,6 +369,27 @@ describe('OffseasonSection world-advance aftermath behavior', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('keeps season advance unavailable in the browser Sandbox, with the reason', async () => {
+    await renderOffseasonSectionWithGate({
+      props: {
+        worldId: 'sandbox-abc123def456-g1',
+        worldSeason: '2026-27',
+      },
+    });
+
+    expect(
+      screen.getByText(
+        'The Sandbox stays in its current season. Season advance and draft positions are for saved Worlds.'
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Advance Season' })
+    ).toBeDisabled();
+    expect(
+      screen.queryByTestId('mock-season-advance-modal')
+    ).not.toBeInTheDocument();
+  });
+
   it('passes one world-backed draft positions authority seam and separate validation callback', async () => {
     const props = await renderOffseasonSectionWithGate();
     expect(mockDraftPositionsInput).toHaveBeenCalled();

@@ -75,7 +75,7 @@ export const SeasonAdvanceMenuSection = ({
             title={
               hasActiveWorld
                 ? 'Enter draft positions used by season advance'
-                : 'Select a world to enter draft positions.'
+                : (disabledReason ?? 'Select a world to enter draft positions.')
             }
             className="rounded border border-cockpit-edge bg-cockpit-slab px-2 py-1 text-[11px] font-medium text-cockpit-text-secondary transition-colors hover:bg-cockpit-raised hover:text-cockpit-text-primary disabled:cursor-not-allowed disabled:text-cockpit-text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
           >

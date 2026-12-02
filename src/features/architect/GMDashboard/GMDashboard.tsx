@@ -80,6 +80,11 @@ import { useArchitectModals } from './hooks/useArchitectModals';
 import { usePlayerRulesProfiles } from '@/features/architect/hooks/usePlayerRulesProfiles';
 import { resolveTeamCode } from '@/features/architect/utils/worldTeamData';
 import { resolveSignAndTradeWindow } from '@/features/architect/utils/tradeMachine/signAndTrade/signAndTradeWindow';
+import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
+import {
+  withSandboxPersistence,
+  type ArchitectPostActionReceipt,
+} from './postActionHandoff/types';
 import { useAuth } from '@/shared/hooks/useAuth';
 import {
   ARCHITECT_REVIEW_MODE,
@@ -659,6 +664,17 @@ export const GMDashboard = () => {
     [setActiveTab, openHistoryRoot, openTrade]
   );
 
+  // A Sandbox move is saved on this browser, not to an account World with
+  // History and Compare; its receipt says so.
+  const publishReceipt = postActionReceipt.publish;
+  const publishPostActionReceipt = useCallback(
+    (receipt: ArchitectPostActionReceipt) =>
+      publishReceipt(
+        isSandboxScopeId(worldId) ? withSandboxPersistence(receipt) : receipt
+      ),
+    [publishReceipt, worldId]
+  );
+
   const actions = useArchitectActions({
     teamId: normalizedTeamId,
     userId,
@@ -669,7 +685,7 @@ export const GMDashboard = () => {
     worldId,
     worldLineage,
     seasonId: toSeasonCode(currentYear),
-    publishPostActionReceipt: postActionReceipt.publish,
+    publishPostActionReceipt: publishPostActionReceipt,
   });
 
   const handleOffseasonAdvanceApplied = useCallback(
@@ -1373,7 +1389,10 @@ export const GMDashboard = () => {
   const seasonAdvanceAvailability =
     getOffseasonWorldAdvanceAvailability(worldId);
   const canAdvanceWorldSeason = Boolean(
-    worldId && seasonAdvanceDraftContext && !worldMetadataLoading
+    worldId &&
+      seasonAdvanceAvailability.hasActiveWorld &&
+      seasonAdvanceDraftContext &&
+      !worldMetadataLoading
   );
   const seasonAdvanceSlot = userId ? (
     <SeasonAdvanceMenuSection

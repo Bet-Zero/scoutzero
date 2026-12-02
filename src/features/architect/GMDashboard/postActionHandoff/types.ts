@@ -212,6 +212,23 @@ const PERSISTENCE_BY_AUTHORITY: Record<
   },
 };
 
+/** A move committed to the browser Sandbox: saved there, not to an account World. */
+const SANDBOX_SAVED_PERSISTENCE: ArchitectPostActionPersistence = {
+  status: 'world-saved',
+  saveStateStatus: 'saved',
+  label: 'Saved on this browser',
+  detail:
+    'Saved on this browser until you reset the Sandbox. Team History and Compare are for saved Worlds.',
+};
+
+/** Describe a committed receipt's saving honestly when it was a Sandbox move. */
+export function withSandboxPersistence(
+  receipt: ArchitectPostActionReceipt
+): ArchitectPostActionReceipt {
+  if (receipt.authority !== 'committed-world') return receipt;
+  return { ...receipt, persistence: SANDBOX_SAVED_PERSISTENCE };
+}
+
 export function kindForMutationType(
   mutationType: string
 ): ArchitectPostActionReceiptKind {
