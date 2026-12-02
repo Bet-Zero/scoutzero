@@ -176,10 +176,8 @@ export const UpdateLinesStep = ({
                           disabled={!canLine}
                           aria-hidden={!canLine}
                           tabIndex={canLine ? undefined : -1}
-                          className={`ml-1 text-[11px] px-2 py-0.5 rounded border border-white/10 text-white/35 hover:text-orange-200 hover:border-orange-400/60 ${
-                            canLine
-                              ? 'sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100'
-                              : 'invisible'
+                          className={`ml-1 text-[11px] px-2 py-0.5 rounded border border-white/[0.07] text-white/30 group-hover:text-white/60 group-hover:border-white/20 hover:!text-orange-200 hover:!border-orange-400/60 ${
+                            canLine ? '' : 'invisible'
                           }`}
                         >
                           Line below
