@@ -18,6 +18,7 @@ import {
   signInWithGoogle,
   signOutOfGoogle,
 } from '@/shared/utils/googleSignIn';
+import { preloadGoogleIdentity } from '@/shared/utils/googleIdentity';
 
 export const AccountMenu = () => {
   const { user, loading } = useAuth();
@@ -27,6 +28,13 @@ export const AccountMenu = () => {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const toggleRef = useRef<HTMLButtonElement | null>(null);
+
+  // Google's pop-up must open inside the click, so its script loads first.
+  useEffect(() => {
+    preloadGoogleIdentity().catch(() => {
+      /* Firebase's pop-up is used instead */
+    });
+  }, []);
 
   useEffect(() => {
     if (!open) return;

@@ -11,13 +11,21 @@
  */
 import {
   GoogleAuthProvider,
+  linkWithCredential,
   linkWithPopup,
   signInWithCredential,
   signInWithPopup,
   signOut,
+  type AuthCredential,
 } from 'firebase/auth';
 import { auth } from '@/firebaseConfig';
 import { getAnonymousUser } from '@/shared/hooks/useAuth';
+import {
+  GoogleIdentityError,
+  isGoogleIdentityReady,
+  requestGoogleAccessToken,
+  usesGoogleIdentityPopup,
+} from '@/shared/utils/googleIdentity';
 
 export type GoogleSignInResult =
   // The guest became this Google account: same ID, every save carries over
@@ -68,6 +76,13 @@ export const signInWithGoogle = async ({
   // Asked before leaving a guest session whose saves won't carry over
   confirmSwitch?: () => boolean;
 } = {}): Promise<GoogleSignInResult> => {
+  // On the live site, Google's own pop-up returns the account to this page
+  // directly. It must open inside the click, so it is requested before any
+  // await. Elsewhere (previews, local), or if Google's script has not loaded,
+  // Firebase's pop-up is used as before.
+  if (usesGoogleIdentityPopup() && isGoogleIdentityReady()) {
+    return signInWithGoogleToken(requestGoogleAccessToken(), confirmSwitch);
+  }
   const current = auth.currentUser;
   try {
     if (current?.isAnonymous) {
@@ -92,6 +107,47 @@ export const signInWithGoogle = async ({
   } catch (error) {
     const code = errorCode(error);
     if (CANCELLED.has(code)) return { kind: 'cancelled' };
+    console.warn('🔐 Google sign-in failed:', code || error);
+    return { kind: 'error', message: friendlyError(code) };
+  }
+};
+
+const signInWithGoogleToken = async (
+  accessToken: Promise<string>,
+  confirmSwitch: () => boolean
+): Promise<GoogleSignInResult> => {
+  try {
+    const credential = GoogleAuthProvider.credential(null, await accessToken);
+    const current = auth.currentUser;
+    if (current?.isAnonymous) {
+      try {
+        await linkWithCredential(current, credential);
+        return { kind: 'linked' };
+      } catch (error) {
+        if (errorCode(error) !== 'auth/credential-already-in-use') throw error;
+        const switchTo: AuthCredential =
+          GoogleAuthProvider.credentialFromError(
+            error as Parameters<typeof GoogleAuthProvider.credentialFromError>[0]
+          ) ?? credential;
+        if (!confirmSwitch()) return { kind: 'cancelled' };
+        await signInWithCredential(auth, switchTo);
+        return { kind: 'switched' };
+      }
+    }
+    await signInWithCredential(auth, credential);
+    return { kind: 'signedIn' };
+  } catch (error) {
+    if (error instanceof GoogleIdentityError) {
+      if (error.kind === 'cancelled') return { kind: 'cancelled' };
+      console.warn('🔐 Google sign-in failed:', error.kind);
+      return {
+        kind: 'error',
+        message: friendlyError(
+          error.kind === 'blocked' ? 'auth/popup-blocked' : ''
+        ),
+      };
+    }
+    const code = errorCode(error);
     console.warn('🔐 Google sign-in failed:', code || error);
     return { kind: 'error', message: friendlyError(code) };
   }
