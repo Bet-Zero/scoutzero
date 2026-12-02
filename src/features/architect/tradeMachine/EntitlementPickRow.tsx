@@ -38,8 +38,6 @@ type EntitlementLike = {
   underlyingStatus?: string | null;
   linkedEntitlementIds?: Array<string | number>;
   residualOfEntitlementId?: string | number | null;
-  __vacuumSessionOnly?: boolean;
-  __vacuumEdited?: boolean;
 };
 
 type TeamOptionLike = {
@@ -66,9 +64,6 @@ interface EntitlementPickRowProps {
   onViewDetails?: ((entitlement: EntitlementLike) => void) | null;
   openMenu?: string | number | null;
   setOpenMenu?: ((menuId: string | number | null) => void) | null;
-  isVacuumMode?: boolean;
-  onRevertEdit?: ((entitlement: EntitlementLike) => void) | null;
-  onDeleteSessionPickRight?: ((entitlement: EntitlementLike) => void) | null;
   compact?: boolean;
   incoming?: boolean;
 }
@@ -86,9 +81,6 @@ export const EntitlementPickRow = ({
   onViewDetails,
   openMenu = null,
   setOpenMenu,
-  isVacuumMode = false,
-  onRevertEdit,
-  onDeleteSessionPickRight,
   compact = false,
   incoming = false,
 }: EntitlementPickRowProps) => {
@@ -145,10 +137,6 @@ export const EntitlementPickRow = ({
   const kindTag = getEntitlementKindTag(entitlement.kind);
   const isEncumbered = entitlement.underlyingStatus === 'encumbered';
   const isPooled = entitlement.underlyingStatus === 'pooled';
-  const isSessionOnly =
-    entitlement?.__vacuumSessionOnly === true ||
-    String(entitlementId || '').startsWith('vacuum:');
-  const isEditedSession = entitlement?.__vacuumEdited === true;
 
   const linkedEntitlementIds = entitlement.linkedEntitlementIds;
   const hasLinkedEntitlements =
@@ -300,17 +288,6 @@ export const EntitlementPickRow = ({
             </span>
           )}
 
-          {!compact && isVacuumMode && isSessionOnly && (
-            <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-cockpit-info/30 text-cockpit-info border border-cockpit-info/30">
-              Session-only
-            </span>
-          )}
-          {!compact && isVacuumMode && isEditedSession && !isSessionOnly && (
-            <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-cockpit-watch/30 text-cockpit-watch border border-cockpit-watch/30">
-              Edited (this session)
-            </span>
-          )}
-
           <span
             className={`px-2 py-0.5 rounded text-[10px] font-medium ${kindTag.colorClass}`}
           >
@@ -382,33 +359,6 @@ export const EntitlementPickRow = ({
                   View Details
                 </button>
 
-                {isVacuumMode && (isEditedSession || isSessionOnly) && (
-                  <>
-                    <div className="border-t border-cockpit-edge my-1" />
-                    {isEditedSession && !isSessionOnly && onRevertEdit && (
-                      <button
-                        onClick={() => {
-                          onRevertEdit(entitlement);
-                          setOpenMenu?.(null);
-                        }}
-                        className="block w-full text-left px-3 py-1.5 hover:bg-cockpit-edge text-cockpit-watch"
-                      >
-                        Revert this edit
-                      </button>
-                    )}
-                    {isSessionOnly && onDeleteSessionPickRight && (
-                      <button
-                        onClick={() => {
-                          onDeleteSessionPickRight(entitlement);
-                          setOpenMenu?.(null);
-                        }}
-                        className="block w-full text-left px-3 py-1.5 hover:bg-cockpit-edge text-cockpit-danger"
-                      >
-                        Delete this session pick right
-                      </button>
-                    )}
-                  </>
-                )}
               </div>
             )}
           </div>

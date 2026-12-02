@@ -13,7 +13,6 @@ import {
   formatEntitlementTermsShort,
   normalizeEntitlementTerms,
 } from '@/features/architect/utils/entitlements/entitlementTerms';
-import { sanitizeEntitlement } from '@/features/architect/utils/entitlements/sanitizeVacuumMetadata';
 import { projectEntitlementToPickRow } from '@/features/architect/utils/entitlements/entitlementPickRowProjection';
 import type {
   IncomingTradeAssets,
@@ -87,12 +86,10 @@ const TradeExportCapture = React.forwardRef<HTMLDivElement, TradeExportCapturePr
               !e.toTeamId ||
               e.toTeamId === targetTeamId
             ) {
-              entitlements.push(
-                sanitizeEntitlement({
-                  ...e,
-                  fromTeamId: e.fromTeamId || sourceTeam.id,
-                }) as TradePreviewEntitlementLike
-              );
+              entitlements.push({
+                ...e,
+                fromTeamId: e.fromTeamId || sourceTeam.id,
+              } as TradePreviewEntitlementLike);
             }
           });
         }

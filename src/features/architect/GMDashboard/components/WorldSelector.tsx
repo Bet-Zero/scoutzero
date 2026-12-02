@@ -116,10 +116,7 @@ type WorldModalProps = {
 };
 
 const WORLD_SELECTOR_LABEL = 'Saved World';
-const SANDBOX_OPTION_LABEL = 'Sandbox (local preview, no saved world)';
-const SANDBOX_HELPER_COPY =
-  'Saved worlds are the primary Architect workspace. Sandbox is a local preview only; world date, season advance, and offer sheets require a saved world.';
-// The unified Sandbox (rollout switch on): saved on this browser, same rules.
+// The Sandbox: saved on this browser, same rules and money as a saved World.
 const BROWSER_SANDBOX_OPTION_LABEL = 'Sandbox (saved on this browser)';
 const RESET_SANDBOX_CONFIRM =
   'Reset the Sandbox? Every move saved on this browser will be gone, and the Sandbox starts again from the current NBA data. This cannot be undone.';
@@ -718,9 +715,7 @@ export function WorldSelector({
             disabled={isSubmitting || isResettingSandbox}
           >
             <option value="">
-              {isBrowserSandbox
-                ? BROWSER_SANDBOX_OPTION_LABEL
-                : SANDBOX_OPTION_LABEL}
+              {BROWSER_SANDBOX_OPTION_LABEL}
             </option>
             {worlds.filter((world) => !world.isArchived && !world.worldLifecycle).map((world) => (
               <option key={world.worldId} value={world.worldId}>
@@ -760,9 +755,7 @@ export function WorldSelector({
         )}
         {!isWorldBacked && (
           <span className="text-[10px] text-white/40 pl-0.5">
-            {isBrowserSandbox
-              ? BROWSER_SANDBOX_HELPER_COPY
-              : SANDBOX_HELPER_COPY}
+            {BROWSER_SANDBOX_HELPER_COPY}
           </span>
         )}
         {isBrowserSandbox && (

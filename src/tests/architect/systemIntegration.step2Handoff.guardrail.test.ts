@@ -95,7 +95,7 @@ describe('Architect System Integration Step 2 handoff guardrails', () => {
     );
   });
 
-  it('keeps Trade apply on explicit action-layer normalize/commit/base-apply seams', () => {
+  it('keeps Trade apply on explicit action-layer normalize/commit seams, with no unsaved local apply', () => {
     expect(actionsHookSource).toContain('type TradeExecutionHandoff = {');
     expect(actionsHookSource).toContain(
       'const runAuthoritativeWorldMutationWithDashboardSync = useCallback('
@@ -106,7 +106,7 @@ describe('Architect System Integration Step 2 handoff guardrails', () => {
     expect(actionsHookSource).toContain(
       'const commitTradeExecutionHandoff = useCallback('
     );
-    expect(actionsHookSource).toContain(
+    expect(actionsHookSource).not.toContain(
       'const applyTradeExecutionHandoffToBaseState = useCallback('
     );
     expect(actionsHookSource).toContain(

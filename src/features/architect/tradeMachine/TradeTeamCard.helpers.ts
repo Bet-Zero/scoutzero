@@ -52,8 +52,6 @@ export type EntitlementLike = HookTradeEntitlement & {
   toTeamId?: string | number | null;
   linkedEntitlementIds?: Array<string | number>;
   residualOfEntitlementId?: string | number | null;
-  __vacuumSessionOnly?: boolean;
-  __vacuumEdited?: boolean;
 };
 export type TeamOptionLike = Omit<
   ChildTeamOptionLike & ChildEntitlementTeamOptionLike,
@@ -169,9 +167,6 @@ export interface TradeTeamCardProps {
   onEditEntitlement?: ((entitlement: EntitlementLike) => void) | null;
   onViewEntitlementDetails?: ((entitlement: EntitlementLike) => void) | null;
   onCreateEntitlement?: ((teamId?: string | null) => void) | null;
-  isVacuumMode?: boolean;
-  onRevertEntitlementEdit?: ((entitlement: EntitlementLike) => void) | null;
-  onDeleteSessionEntitlement?: ((entitlement: EntitlementLike) => void) | null;
   worldId?: string | null;
   worldAsOfDate?: string | null;
   compact?: boolean;

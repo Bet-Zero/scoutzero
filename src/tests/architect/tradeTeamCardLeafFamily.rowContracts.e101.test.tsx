@@ -427,11 +427,7 @@ describe('E101 Trade Team Card leaf-family row and list contracts', () => {
     const onToggle = vi.fn();
     const onEdit = vi.fn();
     const onViewDetails = vi.fn();
-    const onRevertEdit = vi.fn();
-    const entitlement = {
-      ...BASE_ENTITLEMENT,
-      __vacuumEdited: true,
-    };
+    const entitlement = { ...BASE_ENTITLEMENT };
 
     render(
       <EntitlementPickRow
@@ -446,8 +442,6 @@ describe('E101 Trade Team Card leaf-family row and list contracts', () => {
         onSetDestination={vi.fn()}
         onEdit={onEdit}
         onViewDetails={onViewDetails}
-        isVacuumMode={true}
-        onRevertEdit={onRevertEdit}
       />
     );
 
@@ -462,49 +456,15 @@ describe('E101 Trade Team Card leaf-family row and list contracts', () => {
       'Undo Trade',
       'Modify',
       'View Details',
-      'Revert this edit',
     ]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo Trade' }));
     fireEvent.click(screen.getByRole('button', { name: 'Modify' }));
     fireEvent.click(screen.getByRole('button', { name: 'View Details' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Revert this edit' }));
 
     expect(onToggle.mock.calls[0]).toEqual([entitlement]);
     expect(onEdit.mock.calls[0]).toEqual([entitlement]);
     expect(onViewDetails.mock.calls[0]).toEqual([entitlement]);
-    expect(onRevertEdit.mock.calls[0]).toEqual([entitlement]);
-  });
-
-  it('EntitlementPickRow preserves session-only delete wording and callback argument order', () => {
-    const onDeleteSessionPickRight = vi.fn();
-    const entitlement = {
-      ...BASE_ENTITLEMENT,
-      id: 'vacuum:LAL:2027:1:own',
-      __vacuumSessionOnly: true,
-    };
-
-    render(
-      <EntitlementPickRow
-        entitlement={entitlement}
-        teamId="LAL"
-        otherTeams={OTHER_TEAMS}
-        openMenu={entitlement.id}
-        setOpenMenu={vi.fn()}
-        onToggle={vi.fn()}
-        onSetDestination={vi.fn()}
-        onEdit={vi.fn()}
-        onViewDetails={vi.fn()}
-        isVacuumMode={true}
-        onDeleteSessionPickRight={onDeleteSessionPickRight}
-      />
-    );
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Delete this session pick right' })
-    );
-
-    expect(onDeleteSessionPickRight.mock.calls[0]).toEqual([entitlement]);
   });
 
   it('EntitlementPicksList preserves grouping, dedupe, filtering, and row callback propagation', () => {

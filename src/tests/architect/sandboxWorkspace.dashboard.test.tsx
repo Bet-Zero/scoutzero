@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /**
- * The unified Sandbox in the dashboard (behind its rollout switch): with no
+ * The unified Sandbox in the dashboard: with no
  * saved World selected, the dashboard opens this browser's Sandbox, presents
  * it as Sandbox, never stores it as the account's World, and the selector
- * treats it as the Sandbox choice. With the switch off nothing changes.
+ * treats it as the Sandbox choice.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
@@ -16,7 +16,6 @@ import {
 } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
-  enabled: false,
   openBrowserSandbox: vi.fn(),
   resetBrowserSandbox: vi.fn(),
   loadWorldTeamData: vi.fn(),
@@ -28,9 +27,6 @@ const mocks = vi.hoisted(() => ({
     | ((worldId: string | null | undefined, userId: string) => Promise<string | null>),
 }));
 
-vi.mock('@/features/architect/workspace/sandboxRollout', () => ({
-  isSandboxWorkspaceEnabled: () => mocks.enabled,
-}));
 vi.mock('@/features/architect/workspace/browserSandbox', () => ({
   openBrowserSandbox: mocks.openBrowserSandbox,
   resetBrowserSandbox: mocks.resetBrowserSandbox,
@@ -89,7 +85,6 @@ const SCOPE = 'sandbox-abc123def456-g1';
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
-  mocks.enabled = false;
   mocks.resolveUsableActiveWorldId = null;
   mocks.openBrowserSandbox.mockResolvedValue({ scopeId: SCOPE });
   mocks.loadWorldTeamData.mockResolvedValue({
@@ -117,7 +112,6 @@ const renderState = () =>
 
 describe('unified Sandbox in the dashboard', () => {
   it('opens this browser Sandbox when no saved World is selected', async () => {
-    mocks.enabled = true;
     const { result } = renderState();
 
     await waitFor(() => expect(result.current.worldId).toBe(SCOPE));
@@ -141,7 +135,6 @@ describe('unified Sandbox in the dashboard', () => {
   });
 
   it('lists the Sandbox free-agent pool, not the shared player collection', async () => {
-    mocks.enabled = true;
     const pool = [
       {
         path: 'freeAgents/aaron_holiday',
@@ -179,7 +172,6 @@ describe('unified Sandbox in the dashboard', () => {
   });
 
   it('drops the account World on sign-out and returns to the same browser Sandbox', async () => {
-    mocks.enabled = true;
     // Signed in with a saved World selected.
     window.localStorage.setItem(getActiveWorldStorageKey('user_1'), 'world_1');
     // world_1 belongs to user_1 only.
@@ -208,19 +200,7 @@ describe('unified Sandbox in the dashboard', () => {
     ).toBeNull();
   });
 
-  it('keeps the existing Sandbox when the switch is off', async () => {
-    const { result } = renderState();
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(mocks.openBrowserSandbox).not.toHaveBeenCalled();
-    expect(result.current.worldId).toBeNull();
-    expect(result.current.worldModeBoundary).toMatchObject({
-      kind: 'sandbox',
-      worldId: null,
-    });
-  });
-
   it('reports an honest error when the Sandbox cannot open', async () => {
-    mocks.enabled = true;
     mocks.openBrowserSandbox.mockRejectedValue(new Error('storage blocked'));
     const { result } = renderState();
     await waitFor(() =>
@@ -235,7 +215,6 @@ describe('unified Sandbox in the dashboard', () => {
   });
 
   it('stays loading, without the old Sandbox, while the Sandbox opens', async () => {
-    mocks.enabled = true;
     mocks.openBrowserSandbox.mockReturnValue(new Promise(() => undefined));
     const { result } = renderState();
     await waitFor(() => expect(mocks.openBrowserSandbox).toHaveBeenCalled());

@@ -10,35 +10,17 @@ import { useCallback } from 'react';
 import { buildTradeExecutionHandoff as createTradeExecutionHandoff } from './useArchitectActions.tradeHandoff';
 import {
   applyWorldMutation,
-  computeWorldMutation,
-  findUpdatedTeamSnapshot,
   preflightSignAndTradeMutation,
   preflightOfferSheetMutation,
   type ArchitectMutationPayload,
   type SignAndTradePreflightResult,
   type OfferSheetPreflightResult,
 } from '@/features/architect/utils/mutationPipeline';
-import {
-  loadWorldTeamData,
-  resolveTeamCode,
-} from '@/features/architect/utils/worldTeamData';
-import {
-  BASE_LOCAL_VALIDATED_CAP_AUDIT_STREAM,
-  appendLocalCapAuditEvent,
-  withLocalCapAuditLifecycleState,
-} from '@/features/architect/utils/capLegality/localCapAuditLog';
 import toast from 'react-hot-toast';
-import { isSandboxWorkspaceEnabled } from '@/features/architect/workspace/sandboxRollout';
 import {
   buildActionSeasonContext,
-  buildCapAuditEvaluation,
-  buildBlockedSignAndTradePreflightResult,
-  buildOfferSheetPreflightResult,
-  generateLocalOperationId,
-  getFirstViolationMessage,
   isOfferSheetCreationDefinitionFailure,
   isSignAndTradeTransactionPreparationFailure,
-  safeCloneForAudit,
   type CommittedWorldReloadResult,
   type CommittedWorldReloadSeed,
   type FreeAgencyWorldOnlyActionKind,
@@ -51,20 +33,16 @@ import {
   type SignAndTradeMutationPayload,
   type StandardSigningExecutionRoute,
   type StandardSigningResolvedState,
-  type TeamsByCode,
 } from './useArchitectActions.helpers';
 import type {
   ArchitectPlayer,
   CapSheet,
-  ComputeMutationResult,
-  ExecuteTradeCurrentState,
   MutationActionResult,
   MutationTruthResult,
   PersistMutationResult,
   SigningDetails,
   TradeDataItem,
   TradeExecutionHandoff,
-  TradeExecutionPayload,
 } from './useArchitectActions.types';
 
 export type UseTradeActionsParams = {
@@ -142,14 +120,11 @@ export type UseTradeActionsParams = {
 
 export function useTradeActions({
   currentYear,
-  seasonId,
-  teamCode,
   userId,
   worldId,
   worldAsOfDate,
   startSave,
   finishSave,
-  setTeamCapSheetSafe,
   reportMutationError,
   getFreeAgencyWorldOnlyMessage,
   requireActiveWorldForFreeAgencyWorldOnlyCommit,
@@ -205,172 +180,9 @@ export function useTradeActions({
     [runAuthoritativeWorldMutationWithDashboardSync]
   );
 
-  const applyTradeExecutionHandoffToBaseState = useCallback(
-    async (tradeExecutionHandoff: TradeExecutionHandoff): Promise<void> => {
-      // With the new Sandbox switched on, the old local Apply is retired: a
-      // move applied here would not be saved on this browser.
-      if (isSandboxWorkspaceEnabled()) {
-        toast.error(
-          'Sandbox is not open on this browser yet. Nothing was applied.'
-        );
-        return;
-      }
-      const { resolvedTeamCodes, payload } = tradeExecutionHandoff;
-      const teams = payload.teams;
-
-      try {
-        const loadedTeams = await Promise.all(
-          resolvedTeamCodes.map(async (resolvedTeamCode, index) => {
-            const baseTeamSnapshot = await loadWorldTeamData(
-              null,
-              resolvedTeamCode
-            );
-            if (!baseTeamSnapshot) {
-              throw new Error(
-                `Unable to load base-state snapshot for team ${resolvedTeamCode} (trade index ${index})`
-              );
-            }
-            return {
-              teamCode: resolvedTeamCode,
-              team: baseTeamSnapshot,
-            };
-          })
-        );
-
-        const tradePayload = {
-          ...payload,
-          tradeCtx: {
-            ...payload.tradeCtx,
-            worldId: null,
-          },
-        } satisfies TradeExecutionPayload;
-
-        const tradeCurrentState = {
-          teams: loadedTeams,
-        } as ExecuteTradeCurrentState;
-
-        const computeResult = computeWorldMutation({
-          mutationType: 'executeTrade',
-          payload: tradePayload,
-          currentState: tradeCurrentState,
-          seasonId,
-          timestamp: Date.now(),
-          asOfDate: worldAsOfDate || undefined,
-        }) as ComputeMutationResult;
-
-        if (!computeResult?.success) {
-          throw new Error(
-            String(
-              computeResult?.error ||
-                'Base-state trade apply failed authoritative compute.'
-            )
-          );
-        }
-
-        const validatedContext = computeResult._validatedTradeContext;
-
-        if (!validatedContext?._isValidatedTradeContext) {
-          throw new Error(
-            'Base-state trade apply failed: missing authoritative validated trade context.'
-          );
-        }
-
-        if (!validatedContext.legal) {
-          throw new Error(
-            validatedContext.error ||
-              validatedContext.reason ||
-              'Base-state trade apply blocked by authoritative validation.'
-          );
-        }
-
-        // TMAPPLY-03 (decision): sandbox/base mode is single-team scoped. The GM
-        // Dashboard displays only the primary team (`teamCode`), so only its
-        // computed snapshot is applied here. Other teams' updates are computed
-        // (and captured in the cap audit above) but intentionally not surfaced —
-        // base mode has no multi-team roster view and never writes their base data.
-        const updatedTeam = findUpdatedTeamSnapshot(
-          computeResult.teamUpdates,
-          teamCode
-        );
-
-        if (!updatedTeam) {
-          throw new Error(
-            `Base-state trade apply failed: authoritative compute did not return team snapshot for ${teamCode}.`
-          );
-        }
-
-        const beforeTeamsByCode: TeamsByCode = {};
-        for (const loadedTeam of loadedTeams) {
-          if (loadedTeam?.teamCode && loadedTeam?.team) {
-            beforeTeamsByCode[loadedTeam.teamCode] = safeCloneForAudit(
-              loadedTeam.team as CapSheet
-            );
-          }
-        }
-
-        const afterTeamsByCode: TeamsByCode = {};
-        for (const update of computeResult.teamUpdates || []) {
-          if (update?.teamCode && update?.team) {
-            afterTeamsByCode[update.teamCode] = safeCloneForAudit(
-              update.team as CapSheet
-            );
-          }
-        }
-
-        const tradePlayerIds = Array.from(
-          new Set(
-            teams.flatMap((team) =>
-              (team?.sends || [])
-                .map((player) => String(player?.playerId || ''))
-                .filter((playerId) => playerId.length > 0)
-            )
-          )
-        );
-        const operationId = generateLocalOperationId();
-        const occurredAt = new Date().toISOString();
-        const localValidatedAudit = buildCapAuditEvaluation({
-          operationId,
-          occurredAt,
-          mutationType: 'executeTrade',
-          worldId: null,
-          year: currentYear,
-          teamCodes: resolvedTeamCodes,
-          playerIds: tradePlayerIds,
-          beforeTeamsByCode,
-          afterTeamsByCode,
-        });
-        const localValidatedAuditEvent = withLocalCapAuditLifecycleState(
-          localValidatedAudit.event,
-          localValidatedAudit.validation.valid
-            ? 'local-validated-applied'
-            : 'evaluation-blocked'
-        );
-        appendLocalCapAuditEvent(localValidatedAuditEvent, {
-          storageKey: BASE_LOCAL_VALIDATED_CAP_AUDIT_STREAM.storageKey,
-        });
-
-        if (!localValidatedAudit.validation.valid) {
-          throw new Error(
-            getFirstViolationMessage(
-              localValidatedAudit.validation,
-              'Base-state trade apply blocked by post-state cap validation.'
-            )
-          );
-        }
-
-        setTeamCapSheetSafe(updatedTeam as CapSheet);
-      } catch (error) {
-        console.error('[Architect][Trade][BaseStateApply] failed', {
-          teamCode,
-          seasonId,
-          currentYear,
-          error,
-        });
-        throw error;
-      }
-    },
-    [currentYear, seasonId, setTeamCapSheetSafe, teamCode, worldAsOfDate]
-  );
+  // With no Sandbox or World open there is nothing to save a trade to, so
+  // nothing is applied. (The old unsaved local Apply was removed with the
+  // old Sandbox.)
 
   const applyTradeToCapSheet = useCallback(
     async (
@@ -384,7 +196,7 @@ export function useTradeActions({
       /* TRADE APPLY CONTRACT:
          - TradeSection/TradeEditor hand off a staged draft only.
          - This action layer normalizes the authoritative executeTrade payload.
-         - World-mode commit and base-mode preview apply branch here, not in the wrapper. */
+         - It commits to the open Sandbox or World; with neither open, nothing is applied. */
       const tradeExecutionHandoff = buildTradeExecutionHandoff(tradeData);
 
       if (worldId) {
@@ -392,10 +204,9 @@ export function useTradeActions({
         return;
       }
 
-      await applyTradeExecutionHandoffToBaseState(tradeExecutionHandoff);
+      toast.error('Sandbox is not open on this browser yet. Nothing was applied.');
     },
     [
-      applyTradeExecutionHandoffToBaseState,
       buildTradeExecutionHandoff,
       commitTradeExecutionHandoff,
       worldId,

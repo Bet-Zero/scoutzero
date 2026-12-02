@@ -84,10 +84,6 @@ export const TradeTeamCard = ({
   onViewEntitlementDetails,
   // TM-7: Entitlement create callback
   onCreateEntitlement,
-  // TM-VACUUM-E2: Vacuum mode + per-item session controls
-  isVacuumMode = false,
-  onRevertEntitlementEdit,
-  onDeleteSessionEntitlement,
   worldId = null,
   worldAsOfDate = null,
   // Multi-team layout compact mode
@@ -764,19 +760,6 @@ export const TradeTeamCard = ({
           }
           onCreateEntitlement={
             onCreateEntitlement ? () => onCreateEntitlement(team.id) : undefined
-          }
-          isVacuumMode={isVacuumMode}
-          onRevertEntitlementEdit={
-            onRevertEntitlementEdit
-              ? (entitlement) =>
-                  onRevertEntitlementEdit(entitlement as EntitlementLike)
-              : undefined
-          }
-          onDeleteSessionEntitlement={
-            onDeleteSessionEntitlement
-              ? (entitlement) =>
-                  onDeleteSessionEntitlement(entitlement as EntitlementLike)
-              : undefined
           }
           compact={compact}
         />

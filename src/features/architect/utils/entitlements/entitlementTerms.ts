@@ -317,10 +317,8 @@ export const decorateEntitlementForTrade = (
   const terms = normalizeEntitlementTerms(entitlementDoc);
   const termsShort = formatEntitlementTermsShort(terms);
   const draftKey = getEntitlementDraftKey(entitlementDoc, terms);
-  // TM-VACUUM-E3: Strip vacuum resolver metadata before payload/receipt
-  const { __vacuumEdited, __vacuumSessionOnly, ...cleanDoc } = entitlementDoc;
   return {
-    ...cleanDoc,
+    ...entitlementDoc,
     terms,
     termsShort,
     draftKey,

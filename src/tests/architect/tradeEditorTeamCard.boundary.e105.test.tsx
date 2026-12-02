@@ -122,7 +122,6 @@ type PickRightWizardModalMockProps = {
     entitlementId: string | number;
     document: Record<string, unknown>;
   }) => void;
-  onVacuumSessionMutation?: () => void;
   onDuplicateAsNew?: (document: { holderTeam: string; kind: string }) => void;
 };
 
@@ -151,11 +150,6 @@ const harness = vi.hoisted(() => {
   return {
     toast,
     useTradeMachineMock: vi.fn(),
-    hasVacuumOverlayMock: vi.fn(() => false),
-    clearVacuumOverlayMock: vi.fn(),
-    removeEditMock: vi.fn(),
-    removeCreateMock: vi.fn(),
-    applyVacuumTransferMock: vi.fn(),
     validateSntMock: vi.fn(() => ({
       valid: true,
       contract: {
@@ -249,16 +243,6 @@ vi.mock('@/features/architect/utils/entitlements/entitlementWriter', () => ({
   isEntitlementAuthoringEnabled: harness.entitlementAuthoringEnabledMock,
 }));
 
-vi.mock(
-  '@/features/architect/utils/entitlements/vacuumEntitlementOverlayStore',
-  () => ({
-    clearVacuumOverlay: harness.clearVacuumOverlayMock,
-    hasVacuumOverlay: harness.hasVacuumOverlayMock,
-    removeEdit: harness.removeEditMock,
-    removeCreate: harness.removeCreateMock,
-    applyVacuumTransfer: harness.applyVacuumTransferMock,
-  })
-);
 
 vi.mock(
   '@/features/architect/utils/tradeMachine/signAndTrade/signAndTradeEligibility',
@@ -677,7 +661,6 @@ async function loadTradeEditor() {
       initialDocument,
       onClose,
       onSuccess,
-      onVacuumSessionMutation,
       onDuplicateAsNew,
     }: PickRightWizardModalMockProps) => (
       <div data-testid="mock-pick-right-wizard-modal">
@@ -696,9 +679,6 @@ async function loadTradeEditor() {
           }
         >
           Wizard Success
-        </button>
-        <button onClick={() => onVacuumSessionMutation?.()}>
-          Wizard Vacuum Mutation
         </button>
         <button
           onClick={() => onDuplicateAsNew?.({ holderTeam: 'BOS', kind: 'swap_right' })}
@@ -793,7 +773,6 @@ function resetHarness() {
   vi.clearAllMocks();
   vi.resetModules();
   harness.editorTradeTeamCardProps.length = 0;
-  harness.hasVacuumOverlayMock.mockReturnValue(false);
   harness.entitlementAuthoringEnabledMock.mockReturnValue(true);
   harness.validateSntMock.mockReturnValue({
     valid: true,
@@ -843,7 +822,6 @@ describe('TradeEditor boundary E105', () => {
     const tradeMachine = makeTradeMachineReturn();
     const onApplyTrade = vi.fn().mockResolvedValue({ success: true });
     harness.useTradeMachineMock.mockReturnValue(tradeMachine);
-    harness.hasVacuumOverlayMock.mockReturnValue(true);
 
     const TradeEditor = await loadTradeEditor();
 
@@ -860,7 +838,8 @@ describe('TradeEditor boundary E105', () => {
     expect(screen.getByRole('heading', { name: 'Trade Machine' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Validate Trade' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apply Trade' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Clear session pick changes/i })).toBeInTheDocument();
+    // The old Sandbox's browser-only pick changes are gone.
+    expect(screen.queryByRole('button', { name: /Clear session pick changes/i })).not.toBeInTheDocument();
     expect(screen.getByTestId('mock-validation-state-header')).toHaveTextContent(
       'validated'
     );
@@ -926,11 +905,6 @@ describe('TradeEditor boundary E105', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add Team' }));
     expect(tradeMachine.addTeam).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole('button', { name: /Clear session pick changes/i }));
-    expect(harness.clearVacuumOverlayMock).toHaveBeenCalledTimes(1);
-    expect(tradeMachine.refreshEntitlements).toHaveBeenCalledTimes(1);
-    expect(harness.toast.success).toHaveBeenCalledWith('Session pick changes cleared');
-
     tradeMachine.refreshEntitlements.mockClear();
 
     fireEvent.click(screen.getByRole('button', { name: 'Apply Trade' }));
@@ -938,11 +912,6 @@ describe('TradeEditor boundary E105', () => {
     await waitFor(() => {
       expect(onApplyTrade).toHaveBeenCalledWith(TRADE_DATA);
     });
-    expect(harness.applyVacuumTransferMock).toHaveBeenCalledWith(
-      'ent-1',
-      'ATL',
-      'BOS'
-    );
     expect(tradeMachine.refreshEntitlements).toHaveBeenCalledTimes(1);
   });
 
@@ -977,7 +946,7 @@ describe('TradeEditor boundary E105', () => {
     expect(tradeMachine.refreshEntitlements).not.toHaveBeenCalled();
   });
 
-  it('preserves entitlement edit/create success flow plus vacuum revert/delete behavior', async () => {
+  it('preserves entitlement edit/create success flow', async () => {
     const tradeMachine = makeTradeMachineReturn();
     harness.useTradeMachineMock.mockReturnValue(tradeMachine);
 
@@ -990,6 +959,8 @@ describe('TradeEditor boundary E105', () => {
         currentYear={2026}
         onApplyTrade={vi.fn()}
         onEditContract={vi.fn()}
+        worldId="world-1"
+        userId="user-1"
       />
     );
 
@@ -1018,28 +989,6 @@ describe('TradeEditor boundary E105', () => {
     expect(screen.getByTestId('wizard-entitlement-id')).toHaveTextContent('create');
     expect(screen.getByTestId('wizard-holder-team')).toHaveTextContent('ATL');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Wizard Vacuum Mutation' }));
-    expect(tradeMachine.refreshEntitlements).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(
-      within(firstCard).getByRole('button', { name: 'Revert Entitlement' })
-    );
-    fireEvent.click(
-      within(firstCard).getByRole('button', {
-        name: 'Delete Session Entitlement',
-      })
-    );
-
-    expect(harness.removeEditMock).toHaveBeenCalledWith('ATL', 'ent-1');
-    expect(harness.removeCreateMock).toHaveBeenCalledWith(
-      'ATL',
-      'vacuum:new-ent'
-    );
-    expect(tradeMachine.handleValidate).toHaveBeenCalledTimes(2);
-    expect(harness.toast.success).toHaveBeenCalledWith('Session edit reverted');
-    expect(harness.toast.success).toHaveBeenCalledWith(
-      'Session pick right deleted'
-    );
   });
 
   it('parks Trade Machine sign-and-trade requests unless the DEV injector flag is enabled', async () => {
@@ -1216,9 +1165,6 @@ describe('TradeTeamCard boundary E105', () => {
         onEditEntitlement={vi.fn()}
         onViewEntitlementDetails={vi.fn()}
         onCreateEntitlement={vi.fn()}
-        isVacuumMode={true}
-        onRevertEntitlementEdit={vi.fn()}
-        onDeleteSessionEntitlement={vi.fn()}
         worldId="world-1"
       />
     );

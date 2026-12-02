@@ -296,7 +296,7 @@ export type SignAndTradeExecutionResult =
     };
 
 export type StandardSigningExecutionRoute = {
-  mode: 'world' | 'vacuum';
+  mode: 'world';
   execute: (
     playerObj: ArchitectPlayer,
     actionSeasonContext: ReturnType<typeof buildActionSeasonContext>,

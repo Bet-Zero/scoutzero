@@ -3,7 +3,6 @@
  * PURPOSE: TM-ENTITLEMENT-DUPE-PREVENT-SWAP — Validate that:
  *   1) Creating a swap when an existing swap with same identityKey exists → upserts (no second record)
  *   2) Legacy random-ID duplicate exists, new create matches identityKey → write goes to existing
- *   3) Vacuum + world duplicates (same identityKey) → list dedupe returns one preferred item
  *   4) Aggressive swap normalization produces stable identity keys
  *
  * HISTORY:
@@ -17,7 +16,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   getEntitlementIdentityKey,
   getEntitlementDeterministicId,
-  getVacuumDeterministicId,
   isSameEntitlementIdentity,
 } from '@/features/architect/utils/entitlements/entitlementIdentity';
 
@@ -31,8 +29,6 @@ type DedupeEntry = {
   round: number;
   kind: string;
   identityKey: string;
-  __vacuumEdited?: boolean;
-  __vacuumSessionOnly?: boolean;
   description?: string;
 };
 
@@ -172,14 +168,6 @@ describe('TM-ENTITLEMENT-DUPE-PREVENT-SWAP', () => {
       expect(id1).toBe(id2);
     });
 
-    it('same swap form state produces same deterministic vacuum ID', () => {
-      const doc1 = buildEntitlementDocument(makeSwapFormState());
-      const doc2 = buildEntitlementDocument(makeSwapFormState());
-      const id1 = getVacuumDeterministicId(doc1);
-      const id2 = getVacuumDeterministicId(doc2);
-      expect(id1).toBe(id2);
-    });
-
     it('different swaps produce different IDs', () => {
       const doc1 = buildEntitlementDocument(makeSwapFormState());
       const doc2 = buildEntitlementDocument(
@@ -203,104 +191,8 @@ describe('TM-ENTITLEMENT-DUPE-PREVENT-SWAP', () => {
     });
   });
 
-  // ─── R3 / Test Case 1: Creating swap when existing has same identityKey → upserts ──
-  describe('R3 — Vacuum create dedupe by identityKey', () => {
-    it('deterministic vacuum IDs are identical for same swap → natural upsert', () => {
-      // When two swaps have the same identity, they get the same vacuum ID.
-      // applyVacuumCreate with the same ID key overwrites (upsert by design).
-      const doc1 = buildEntitlementDocument(makeSwapFormState());
-      const doc2 = buildEntitlementDocument(makeSwapFormState());
-      const vacId1 = getVacuumDeterministicId(doc1);
-      const vacId2 = getVacuumDeterministicId(doc2);
-      expect(vacId1).toBe(vacId2);
-      // Because they share the same vacuum ID, applyVacuumCreate(team, vacId, doc)
-      // will overwrite creates[vacId] — no duplicate possible.
-    });
-  });
-
-  // ─── R3 / Test Case 2: Legacy random-ID duplicate matches identityKey ───
-  describe('R3 — Legacy random-ID duplicate collapses', () => {
-    it('legacy random ID differs from deterministic ID for same logical swap', () => {
-      // Simulate: a legacy entry has a random ID but same identity fields.
-      const doc = buildEntitlementDocument(makeSwapFormState());
-      const deterministicId = getVacuumDeterministicId(doc);
-      const legacyId = 'vacuum:BOS:2027:1:swap:r4nd0m99'; // random legacy
-
-      // IDs differ, but identity keys match
-      expect(deterministicId).not.toBe(legacyId);
-      expect(getEntitlementIdentityKey(doc)).toBe(
-        getEntitlementIdentityKey(doc)
-      );
-      // The save pipeline's findVacuumCreateByIdentityKey check catches this
-      // and rekeys from legacyId → deterministicId (tested via integration).
-    });
-  });
-
   // ─── R5 / Test Case 3: List dedupe — same identityKey in resolved list ──
   describe('R5 — List-level dedupe by identityKey', () => {
-    it('deduplicates entries with same identityKey, preferring vacuum-edited', () => {
-      // Simulate two resolved entitlements with same identity key
-      const identityKey = getEntitlementIdentityKey({
-        holderTeam: 'BOS',
-        seasonYear: 2027,
-        round: 1,
-        kind: 'swap_right',
-        swapControllerPickId: 'pick:LAL:2027:1',
-        swapTargetDefinition: 'LAL own 1st round pick',
-      });
-
-      const baseEntry: DedupeEntry = {
-        id: 'ent:BOS:2027:1:swap:abc',
-        holderTeam: 'BOS',
-        seasonYear: 2027,
-        round: 1,
-        kind: 'swap_right',
-        identityKey,
-      };
-
-      const vacuumEditedEntry: DedupeEntry = {
-        id: 'ent:BOS:2027:1:swap:abc',
-        holderTeam: 'BOS',
-        seasonYear: 2027,
-        round: 1,
-        kind: 'swap_right',
-        identityKey,
-        __vacuumEdited: true,
-        description: 'Updated swap',
-      };
-
-      // Simulating what the resolver dedupe does:
-      // Given [baseEntry, vacuumEditedEntry] with same identityKey,
-      // the dedupe should keep only one entry.
-      const resolved: DedupeEntry[] = [baseEntry, vacuumEditedEntry];
-      const seenIdentity = new Map();
-      const deduped: DedupeEntry[] = [];
-      for (let i = resolved.length - 1; i >= 0; i--) {
-        const ent = resolved[i];
-        const key = ent.identityKey;
-        if (seenIdentity.has(key)) {
-          const existingIdx = seenIdentity.get(key);
-          const existing = deduped[existingIdx];
-          const existingPrio =
-            (existing.__vacuumEdited ? 2 : 0) +
-            (existing.__vacuumSessionOnly ? 1 : 0);
-          const currentPrio =
-            (ent.__vacuumEdited ? 2 : 0) + (ent.__vacuumSessionOnly ? 1 : 0);
-          if (currentPrio >= existingPrio) {
-            deduped[existingIdx] = ent;
-          }
-          // else: keep existing, skip current
-        } else {
-          seenIdentity.set(key, deduped.length);
-          deduped.push(ent);
-        }
-      }
-
-      expect(deduped).toHaveLength(1);
-      // The vacuumEdited entry should be preferred
-      expect(deduped[0].__vacuumEdited).toBe(true);
-    });
-
     it('does not dedupe entries with different identityKeys', () => {
       const key1 = getEntitlementIdentityKey({
         holderTeam: 'BOS',

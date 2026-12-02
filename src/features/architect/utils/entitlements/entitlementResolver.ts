@@ -34,10 +34,6 @@ import {
   ARCHITECT_WORLDS_COLLECTION,
 } from '@/constants/collections';
 import {
-  getTeamOverlay,
-  getTransfersForTeam,
-} from './vacuumEntitlementOverlayStore';
-import {
   getEntitlementIdentityKey,
   resolveStoredOrComputedIdentityKey,
 } from './entitlementIdentity';
@@ -93,7 +89,7 @@ const deepMerge = (base: EntitlementRecord, override: EntitlementRecord) => {
   const merged: EntitlementRecord = { ...base };
   Object.entries(override).forEach(([key, value]) => {
     // BUG #3 fix: treat null as "delete this key" so clearing fields
-    // in vacuum overlay edits actually removes them from the merged result.
+    // in override edits actually removes them from the merged result.
     if (value === null) {
       delete merged[key];
       return;
@@ -545,70 +541,6 @@ export const resolveEntitlementsForTeamWithDb = async (
     .filter((entitlement): entitlement is EffectiveEntitlement =>
       Boolean(entitlement)
     );
-
-  // ── Vacuum mode overlay merge (single merge seam) ──
-  // When worldId is null, apply session overlay edits/creates from localStorage.
-  // When worldId is truthy, this block is skipped — world mode is unchanged.
-  if (!worldId) {
-    // TM-PICKS-E1: Apply transfers first (trade-executed entitlement moves)
-    const { transfersIn, transfersOut } = getTransfersForTeam(teamCode);
-
-    // Remove transferred-out entitlements
-    if (transfersOut.length > 0) {
-      const outSet = new Set(transfersOut);
-      for (let i = resolved.length - 1; i >= 0; i--) {
-        if (outSet.has(resolved[i].id as string)) {
-          resolved.splice(i, 1);
-        }
-      }
-    }
-
-    // Add transferred-in entitlements (fetch from base collection)
-    if (transfersIn.length > 0) {
-      const alreadyResolved = new Set(resolved.map((e) => e.id as string));
-      const toFetch = transfersIn.filter((id) => !alreadyResolved.has(id));
-
-      if (toFetch.length > 0) {
-        const incomingDocs = await fetchEntitlementsByIds(
-          db,
-          [ARCHITECT_BASE_ENTITLEMENTS_PATH],
-          toFetch
-        );
-        for (const doc of incomingDocs) {
-          resolved.push({
-            ...readDraftSourceForWorld(doc, null, 'entitlement'),
-            holderTeam: teamCode, // Patch holderTeam to reflect new owner
-          });
-        }
-      }
-    }
-
-    const teamOverlay = getTeamOverlay(teamCode);
-    if (teamOverlay) {
-      // Apply edits: deep-merge patches onto matching base entitlements
-      if (teamOverlay.edits) {
-        for (const [editId, patch] of Object.entries(teamOverlay.edits)) {
-          const idx = resolved.findIndex((ent) => ent.id === editId);
-          if (idx !== -1) {
-            resolved[idx] = {
-              ...deepMerge(resolved[idx], patch),
-              __vacuumEdited: true,
-            };
-          }
-        }
-      }
-      // Append creates: vacuum-prefixed entitlements added to end of list
-      if (teamOverlay.creates) {
-        for (const [vacuumId, fullDoc] of Object.entries(teamOverlay.creates)) {
-          resolved.push({
-            ...fullDoc,
-            id: vacuumId,
-            __vacuumSessionOnly: true,
-          });
-        }
-      }
-    }
-  }
 
   // E3 hardening: resolver must fail loud on corruption, not silently dedupe.
   assertNoDuplicateIdsInResolvedSet({

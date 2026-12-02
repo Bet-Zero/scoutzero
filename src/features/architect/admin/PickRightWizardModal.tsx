@@ -36,13 +36,11 @@ interface PickRightWizardModalProps {
   entitlementId?: string;
   initialDocument?: Record<string, unknown>;
   userId: string | null;
-  vacuumMode?: boolean;
   onClose: () => void;
   onSuccess: (payload: {
     entitlementId: string;
     document: Record<string, unknown>;
   }) => void;
-  onVacuumSessionMutation?: () => void;
   /** @deprecated No longer needed — Advanced view is inline. Kept for API compat. */
   onOpenAdvanced?: (formState: EntitlementFormState) => void;
   onDuplicateAsNew?: (document: Record<string, unknown>) => void;
@@ -53,10 +51,8 @@ const PickRightWizardModal: React.FC<PickRightWizardModalProps> = ({
   entitlementId,
   initialDocument,
   userId,
-  vacuumMode = false,
   onClose,
   onSuccess,
-  onVacuumSessionMutation,
   onDuplicateAsNew,
 }) => {
   const session = useEntitlementEditorSession({
@@ -64,10 +60,8 @@ const PickRightWizardModal: React.FC<PickRightWizardModalProps> = ({
     entitlementId,
     initialDocument,
     userId,
-    vacuumMode,
     onSuccess,
     onClose,
-    onVacuumSessionMutation,
   });
 
   const {
@@ -82,19 +76,13 @@ const PickRightWizardModal: React.FC<PickRightWizardModalProps> = ({
     fieldErrors,
     isValid,
     saving,
-    sessionMutating,
     isEditMode,
-    isVacuumSession,
     handleApply,
     handleSaveDraft,
     handleApplyJson,
-    handleRevertThisEdit,
-    handleDeleteSessionPickRight,
-    canRevertThisEdit,
-    canDeleteSessionPickRight,
   } = session;
 
-  const isDisabled = saving || sessionMutating;
+  const isDisabled = saving;
 
   // ── Duplicate as new handler (TM-VACUUM-E3) ──
   const handleDuplicateAsNew = useCallback(() => {
@@ -192,16 +180,6 @@ const PickRightWizardModal: React.FC<PickRightWizardModalProps> = ({
           </button>
         </div>
 
-        {/* Vacuum mode banner */}
-        {isVacuumSession && (
-          <div
-            data-testid="vacuum-mode-banner"
-            className="mx-6 mt-3 px-3 py-2 rounded bg-amber-900/20 border border-amber-500/20 text-amber-200 text-xs"
-          >
-            Changes are not saved to a world — session-only editing.
-          </div>
-        )}
-
         {/* Body — view-dependent rendering */}
         <div className="flex-1 overflow-y-auto px-6 py-4">
           {!isAdvanced ? (
@@ -285,33 +263,6 @@ const PickRightWizardModal: React.FC<PickRightWizardModalProps> = ({
               >
                 Create new from this…
               </button>
-            )}
-
-            {isVacuumSession && isEditMode && (
-              <>
-                {canRevertThisEdit && (
-                  <button
-                    type="button"
-                    onClick={handleRevertThisEdit}
-                    disabled={isDisabled}
-                    className="px-3 py-1.5 rounded border border-amber-500/40 text-amber-300 text-xs hover:bg-amber-900/20 disabled:opacity-50"
-                    data-testid="wizard-revert-edit"
-                  >
-                    Revert this edit
-                  </button>
-                )}
-                {canDeleteSessionPickRight && (
-                  <button
-                    type="button"
-                    onClick={handleDeleteSessionPickRight}
-                    disabled={isDisabled}
-                    className="px-3 py-1.5 rounded border border-red-500/40 text-red-300 text-xs hover:bg-red-900/20 disabled:opacity-50"
-                    data-testid="wizard-delete-session-pick-right"
-                  >
-                    Delete this session pick right
-                  </button>
-                )}
-              </>
             )}
 
             {/* Save Draft */}

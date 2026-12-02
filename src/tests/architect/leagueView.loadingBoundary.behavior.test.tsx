@@ -243,7 +243,7 @@ describe('LeagueView loading-boundary behavior', () => {
       presentationBoundaryLabel:
         'Conference grouping and alphabetical order only; totals are not recomputed.',
       teamHandoffBoundaryLabel:
-        'Manage Team opens the saved-world launcher for this team; sandbox is local preview only.',
+        'Manage Team opens the saved-world launcher for this team; the Sandbox is saved on this browser.',
     });
   });
 
@@ -295,7 +295,7 @@ describe('LeagueView loading-boundary behavior', () => {
 
     expect(lakersManageButton).toHaveAttribute(
       'title',
-      'Manage Team opens the saved-world launcher for this team; sandbox is local preview only.'
+      'Manage Team opens the saved-world launcher for this team; the Sandbox is saved on this browser.'
     );
 
     fireEvent.click(lakersManageButton);

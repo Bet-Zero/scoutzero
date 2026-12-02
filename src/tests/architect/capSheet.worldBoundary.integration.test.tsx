@@ -61,9 +61,11 @@ function buildTeamSnapshot(
   };
 }
 
-// Covers the old Sandbox (no saved World), removed with that code path.
-vi.mock('@/features/architect/workspace/sandboxRollout', () => ({
-  isSandboxWorkspaceEnabled: () => false,
+// The browser Sandbox stays opening, so no team is shown until a World is
+// selected: there is no unsaved base-team fallback.
+vi.mock('@/features/architect/workspace/browserSandbox', () => ({
+  openBrowserSandbox: () => new Promise(() => {}),
+  resetBrowserSandbox: vi.fn(),
 }));
 vi.mock('firebase/firestore', () => ({
   getDoc: vi.fn(async (ref: { _path: string }) => {
@@ -187,10 +189,12 @@ describe('Cap Sheet world boundary integration', () => {
       })
     );
 
+    // While the Sandbox opens, nothing is loaded from the shared base teams.
     await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
+      expect(result.current.isLoading).toBe(true);
     });
-    expect(result.current.teamCapSheet?.teamName).toBe('Base Lakers');
+    expect(result.current.teamCapSheet).toBeFalsy();
+    expect(stateMocks.loadTeamCapSheet).not.toHaveBeenCalled();
 
     act(() => {
       result.current.activeWorldOwner.setActiveWorld('world-child');

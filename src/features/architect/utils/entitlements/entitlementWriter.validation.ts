@@ -407,8 +407,5 @@ export function buildWorldEntitlementWritePayload(params: {
     _lastModifiedAt: serverTimestamp(),
     _lastModifiedBy: userId,
     _authoredManually: true,
-    // TM-VACUUM-E3: Ensure vacuum metadata never leaks to Firestore
-    __vacuumEdited: deleteField(),
-    __vacuumSessionOnly: deleteField(),
   };
 }

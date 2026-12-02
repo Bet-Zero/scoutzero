@@ -2,7 +2,7 @@
  * FILE: src/features/architect/utils/entitlements/runTeamExclusivityGate.ts
  * PURPOSE: Shared, reusable "team exclusivity gate" that wraps
  *          validateEntitlementExclusivity() with standardized error
- *          reporting by context (VACUUM_TRANSFER, WORLD_TRADE_APPLY, DARE_MUTATION).
+ *          reporting by context (WORLD_TRADE_APPLY, DARE_MUTATION).
  * OWNERSHIP: Feature: architect/utils/entitlements (Exclusivity Gates)
  *
  * HISTORY:
@@ -27,7 +27,6 @@ import {
  * Used for standardized error messages.
  */
 export type ExclusivityGateContext =
-  | 'VACUUM_TRANSFER'
   | 'WORLD_TRADE_APPLY'
   | 'DARE_MUTATION';
 
@@ -64,7 +63,6 @@ export interface ExclusivityGateInput {
 // ─── context labels ──────────────────────────────────────────────────────────
 
 const CONTEXT_LABELS: Record<ExclusivityGateContext, string> = {
-  VACUUM_TRANSFER: 'Vacuum Transfer',
   WORLD_TRADE_APPLY: 'World Trade Apply',
   DARE_MUTATION: 'DARE Mutation',
 };

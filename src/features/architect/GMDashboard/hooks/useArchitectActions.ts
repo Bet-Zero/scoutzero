@@ -362,7 +362,6 @@ export function useArchitectActions({
   const {
     applyResolvedStandardSigningState,
     executeWorldModeStandardSigning,
-    executeVacuumModeStandardSigning,
     resolveStandardSigningExecutionRoute,
     applyCapAuditedTeamMutation,
     finalizeCapMutationResult,
