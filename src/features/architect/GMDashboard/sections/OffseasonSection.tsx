@@ -57,6 +57,8 @@ import {
 // OFFSEASON_E1: DEV-only flag for single-team offseason preview (non-persisting).
 // Import kept for DEV preview; rendering is gated by showDevPreview below.
 import { OffseasonTab } from '@/features/architect/offseason/OffseasonTab';
+import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
+import { SANDBOX_SEASON_ADVANCE_REASON } from '@/features/architect/GMDashboard/components/seasonAdvanceCoordination';
 import {
   NON_AUTHORITATIVE_OFFSEASON_PREVIEW_AUTHORITY,
   type OffseasonPreviewAuthority,
@@ -207,6 +209,15 @@ const OFFSEASON_DEV_PREVIEW_ONLY_SURFACE_AVAILABILITY: OffseasonPreviewOnlySurfa
 function getOffseasonWorldAdvanceAvailability(
   worldId?: string | null
 ): OffseasonWorldAdvanceAvailability {
+  // The Sandbox stays in its snapshot season (season advance is after V1).
+  if (isSandboxScopeId(worldId)) {
+    return {
+      hasActiveWorld: false,
+      worldOnlyBadgeLabel: OFFSEASON_WORLD_ONLY_BADGE,
+      unavailableReason: SANDBOX_SEASON_ADVANCE_REASON,
+      advanceButtonTitle: SANDBOX_SEASON_ADVANCE_REASON,
+    };
+  }
   const hasActiveWorld = Boolean(worldId);
 
   return {
@@ -604,14 +615,17 @@ const OffseasonSection = ({
   );
 
   const seasonAdvanceDraftContext = getSeasonAdvanceDraftContext(worldSeason);
-  const canAdvanceWorldSeason = Boolean(
-    worldId && seasonAdvanceDraftContext && !worldSeasonLoading
-  );
   const offseasonWorldAdvanceAvailability =
     useMemo<OffseasonWorldAdvanceAvailability>(
       () => getOffseasonWorldAdvanceAvailability(worldId),
       [worldId]
     );
+  const canAdvanceWorldSeason = Boolean(
+    worldId &&
+      offseasonWorldAdvanceAvailability.hasActiveWorld &&
+      seasonAdvanceDraftContext &&
+      !worldSeasonLoading
+  );
   const draftPositionsPersistenceAuthority =
     useMemo<DraftPositionsPersistenceAuthority>(
       () => ({
