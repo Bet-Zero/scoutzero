@@ -266,10 +266,13 @@ export function createArchitectWorldHandler(
       }
       if (
         !ID.test(user.uid) ||
-        user.firebase.sign_in_provider === 'anonymous' ||
+        isGuestToken(user) ||
         user.aud !== config.projectId ||
         user.iss !== `https://securetoken.google.com/${config.projectId}`
       ) {
+        console.warn(
+          `[architect-world] not eligible provider=${String(user.firebase.sign_in_provider).slice(0, 40)} identities=${linkedProviders(user).join('+') || 'none'}`
+        );
         reply(403, { error: 'account-not-eligible' });
         return;
       }
@@ -376,6 +379,28 @@ export function createArchitectWorldHandler(
       }
     }
   };
+}
+
+/** Provider names (for example google.com) linked to the account; never the identity values. */
+function linkedProviders(user: DecodedIdToken): string[] {
+  const identities = user.firebase.identities;
+  return identities && typeof identities === 'object'
+    ? Object.keys(identities).filter((provider) => provider !== 'anonymous')
+    : [];
+}
+
+/**
+ * A guest (anonymous) account cannot create or remove Worlds. A guest that
+ * signed in with Google keeps its account ID, and its ID token can still
+ * report the session's first sign-in method, "anonymous". The token's
+ * signed identities list the linked Google account, so that account is
+ * eligible even though the session began as a guest.
+ */
+function isGuestToken(user: DecodedIdToken): boolean {
+  return (
+    user.firebase.sign_in_provider === 'anonymous' &&
+    linkedProviders(user).length === 0
+  );
 }
 
 /**
