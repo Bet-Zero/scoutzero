@@ -76,3 +76,16 @@ test('a Google sign-in passes the account check', async () => {
   const result = await send(token('google.com', { 'google.com': ['1234'] }));
   assert.deepEqual(result, { status: 400, body: { error: 'invalid-request' } });
 });
+
+test('a failing log call does not change the reply', async () => {
+  const warn = console.warn;
+  console.warn = () => {
+    throw new Error('log sink unavailable');
+  };
+  try {
+    const result = await send(token('anonymous', {}));
+    assert.deepEqual(result, { status: 403, body: { error: 'account-not-eligible' } });
+  } finally {
+    console.warn = warn;
+  }
+});

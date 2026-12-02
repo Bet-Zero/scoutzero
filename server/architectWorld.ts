@@ -270,9 +270,13 @@ export function createArchitectWorldHandler(
         user.aud !== config.projectId ||
         user.iss !== `https://securetoken.google.com/${config.projectId}`
       ) {
-        console.warn(
-          `[architect-world] not eligible provider=${String(user.firebase.sign_in_provider).slice(0, 40)} identities=${linkedProviders(user).join('+') || 'none'}`
-        );
+        try {
+          console.warn(
+            `[architect-world] not eligible provider=${String(user.firebase.sign_in_provider).slice(0, 40)} identities=${linkedProviders(user).join('+') || 'none'}`
+          );
+        } catch {
+          /* Logging must never change or block the reply. */
+        }
         reply(403, { error: 'account-not-eligible' });
         return;
       }
@@ -412,32 +416,40 @@ function isGuestToken(user: DecodedIdToken): boolean {
  * logged: the request body, tokens or credentials.
  */
 function logRefusal(status: number, body: object) {
-  const code =
-    'error' in body && typeof body.error === 'string' ? body.error : 'none';
-  console.warn(`[architect-world] refused status=${status} code=${code}`);
+  try {
+    const code =
+      'error' in body && typeof body.error === 'string' ? body.error : 'none';
+    console.warn(`[architect-world] refused status=${status} code=${code}`);
+  } catch {
+    /* Logging must never change or block the reply. */
+  }
 }
 
 function logFailure(stage: string, error: unknown) {
-  const name = error instanceof Error ? error.name : typeof error;
-  const code =
-    error && typeof error === 'object' && 'code' in error
-      ? String((error as { code: unknown }).code).slice(0, 80)
-      : 'none';
-  // A JSON SyntaxError quotes the text it failed on, which could be part of
-  // the service-account credential, so its message is never logged.
-  const raw =
-    error instanceof SyntaxError
-      ? '[omitted]'
-      : error instanceof Error
-        ? error.message
-        : typeof error;
-  const message = raw
-    .replace(/-----BEGIN[\s\S]*?-----END[^-]*-----/g, '[redacted]')
-    .replace(/Bearer\s+\S+/g, 'Bearer [redacted]')
-    .slice(0, 300);
-  console.error(
-    `[architect-world] failed stage=${stage} name=${name} code=${code} message=${message}`
-  );
+  try {
+    const name = error instanceof Error ? error.name : typeof error;
+    const code =
+      error && typeof error === 'object' && 'code' in error
+        ? String((error as { code: unknown }).code).slice(0, 80)
+        : 'none';
+    // A JSON SyntaxError quotes the text it failed on, which could be part of
+    // the service-account credential, so its message is never logged.
+    const raw =
+      error instanceof SyntaxError
+        ? '[omitted]'
+        : error instanceof Error
+          ? error.message
+          : typeof error;
+    const message = raw
+      .replace(/-----BEGIN[\s\S]*?-----END[^-]*-----/g, '[redacted]')
+      .replace(/Bearer\s+\S+/g, 'Bearer [redacted]')
+      .slice(0, 300);
+    console.error(
+      `[architect-world] failed stage=${stage} name=${name} code=${code} message=${message}`
+    );
+  } catch {
+    /* Logging must never change or block the reply. */
+  }
 }
 
 let runtime: ReturnType<typeof createArchitectWorldHandler> | undefined;

@@ -62,7 +62,7 @@ export const AccountMenu = () => {
     const result = await signInWithGoogle({
       confirmSwitch: () =>
         window.confirm(
-          'This Google account is already in use on another device. Switch to it? Anything you saved on this browser before signing in will not carry over.'
+          'You have signed in with this Google account before. Switch to it? Lists, tier lists, rankings and player notes you made while signed out stay with the signed-out session. Your Sandbox stays on this browser.'
         ),
     });
     setBusy(false);
