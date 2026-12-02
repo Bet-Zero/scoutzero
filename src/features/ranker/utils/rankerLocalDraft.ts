@@ -1,4 +1,5 @@
 import type { StoredFieldState } from './fieldBuilder';
+import type { RankingUpdateState } from './rankingUpdate';
 
 type RankerComparison = {
   winner: string;
@@ -19,6 +20,8 @@ export type RankerSetupData = {
   field?: StoredFieldState;
   // The ranking setup screen has been completed (only meaningful with `field`)
   configured?: boolean;
+  // Updating an older ranking instead of ranking from scratch (see utils/rankingUpdate)
+  update?: RankingUpdateState;
   // Steps taken with a button (not matchup answers), newest last, so undo can take them back
   steps?: RankerSessionStep[];
   [key: string]: unknown;
@@ -67,6 +70,7 @@ export type RankerDraftPatch = Partial<
 type CreateInitialDraftParams = {
   playerPoolIds: string[];
   name?: string | null;
+  setupData?: RankerSetupData | null;
 };
 
 // This tab's draft (sessionStorage), plus a copy in localStorage so a
@@ -305,11 +309,12 @@ export const cancelPendingDraftSave = (): void => {
 export const createInitialDraft = ({
   playerPoolIds,
   name = null,
+  setupData = null,
 }: CreateInitialDraftParams): StoredRankerDraft => {
   return {
     name: name || `Ranking ${new Date().toISOString().slice(0, 10)}`,
     playerPoolIds,
-    setupData: null,
+    setupData,
     results: [],
     skippedPairs: [],
     anchorDone: false,

@@ -79,6 +79,8 @@ type RankingSessionProps = {
   listSize?: number | null;
   // New sessions: pool ids by stats for the pulled season, best first (orders the field)
   poolOrder?: string[] | null;
+  // Start an update of the finished ranking (its order and Top-N size)
+  onStartUpdate?: ((ranking: RankerPlayer[], topN: number | null) => void) | null;
 };
 
 type RankingHints = Pick<
@@ -120,6 +122,7 @@ export const RankingSession = ({
   savedListMeta = null,
   listSize = null,
   poolOrder = null,
+  onStartUpdate = null,
 }: RankingSessionProps) => {
   const poolPlayers = useMemo<RankerPlayer[]>(
     () => playerPool.map((p) => p.original || p),
@@ -597,6 +600,11 @@ export const RankingSession = ({
           onSaveAsList={saveAsList}
           saveAsListStatus={listSaveStatus}
           savedListMeta={savedListMeta}
+          onStartUpdate={
+            onStartUpdate
+              ? (r) => onStartUpdate(r, field ? field.topN : topN)
+              : null
+          }
         />
 
         {isOwner && saveToFirestore && (

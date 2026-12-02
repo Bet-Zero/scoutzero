@@ -56,6 +56,7 @@ type SavedListMeta = {
 type CreateLocalDraftParams = {
   playerPoolIds: string[];
   name?: string | null;
+  setupData?: RankerDraftState['setupData'];
 };
 
 type RankerFirestoreData = {
@@ -192,8 +193,8 @@ export function useRankerSession(): UseRankerSessionResult {
   // Local Draft Operations
 
   const createLocalDraft = useCallback(
-    ({ playerPoolIds, name }: CreateLocalDraftParams): void => {
-      const draft = createInitialDraft({ playerPoolIds, name });
+    ({ playerPoolIds, name, setupData }: CreateLocalDraftParams): void => {
+      const draft = createInitialDraft({ playerPoolIds, name, setupData });
       // Replace (not merge) so nothing from a previous session carries over
       replaceLocalDraft(draft);
       setLocalDraft(draft);

@@ -21,11 +21,35 @@ import {
 export type RankedColumnItem = {
   player: RankerPlayer;
   rank: number;
+  // Spots moved since the previous version (positive = up); omitted when there's none
+  move?: number | null;
+};
+
+// ▲3 / ▼2 / – beside a rank on an updated ranking
+export const MoveBadge = ({ move }: { move: number | null | undefined }) => {
+  if (move === undefined || move === null) return null;
+  if (move === 0) {
+    return (
+      <span className="text-xs text-white/35 tabular-nums" aria-label="No change">
+        –
+      </span>
+    );
+  }
+  const up = move > 0;
+  return (
+    <span
+      className={`text-xs font-semibold tabular-nums ${up ? 'text-green-400' : 'text-red-400'}`}
+      aria-label={`${up ? 'Up' : 'Down'} ${Math.abs(move)}`}
+    >
+      {up ? '▲' : '▼'}
+      {Math.abs(move)}
+    </span>
+  );
 };
 
 // ─── Grid Card ────────────────────────────────────────────────────────────────
 
-export const GridCard = ({ player, rank }: RankedColumnItem) => {
+export const GridCard = ({ player, rank, move }: RankedColumnItem) => {
   const headshot = getHeadshotSrc(player);
   const logoSrc = getLogoSrc(player);
 
@@ -51,8 +75,11 @@ export const GridCard = ({ player, rank }: RankedColumnItem) => {
 
       {/* Info */}
       <div className="p-3 bg-gradient-to-b from-[#1f1f1f] to-[#1a1a1a] border-t border-white/20">
-        <div className="text-white font-medium truncate text-sm mb-1">
-          {getPlayerName(player)}
+        <div className="flex items-center gap-1.5 mb-1">
+          <div className="flex-1 min-w-0 text-white font-medium truncate text-sm">
+            {getPlayerName(player)}
+          </div>
+          <MoveBadge move={move} />
         </div>
         <div className="flex items-center gap-1.5">
           {logoSrc && (
@@ -78,7 +105,7 @@ export const GridCard = ({ player, rank }: RankedColumnItem) => {
 
 // ─── List Row ─────────────────────────────────────────────────────────────────
 
-export const ListRow = ({ player, rank }: RankedColumnItem) => {
+export const ListRow = ({ player, rank, move }: RankedColumnItem) => {
   const headshot = getHeadshotSrc(player);
   const logoSrc = getLogoSrc(player);
 
@@ -116,6 +143,7 @@ export const ListRow = ({ player, rank }: RankedColumnItem) => {
           <span>{getTeamLabel(player) ?? '—'}</span>
         </div>
       </div>
+      <MoveBadge move={move} />
     </div>
   );
 };

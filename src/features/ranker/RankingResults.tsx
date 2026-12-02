@@ -31,6 +31,11 @@ type RankingResultsProps = {
   // Top-N mode: the list size, and the players who didn't make it
   topN?: number | null;
   cutPlayers?: RankerPlayer[];
+  // An updated ranking: the previous version's order and when it was made
+  previousOrder?: string[] | null;
+  previousLabel?: string | null;
+  // Start an update of this ranking
+  onStartUpdate?: ((ranking: RankerPlayer[]) => void) | null;
 };
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -44,6 +49,9 @@ export const RankingResults = ({
   savedListMeta = null,
   topN = null,
   cutPlayers = [],
+  previousOrder = null,
+  previousLabel = null,
+  onStartUpdate = null,
 }: RankingResultsProps) => {
   const [viewType, setViewType] = useState('list');
   const [isAdjustMode, setIsAdjustMode] = useState(false);
@@ -142,6 +150,17 @@ export const RankingResults = ({
     );
   }
 
+  // Spots moved since the previous version (by the order on screen, so a hand
+  // adjustment shows too)
+  const previousRank = previousOrder
+    ? new Map(previousOrder.map((id, i) => [id, i]))
+    : null;
+  const moveOf = (id: string, idx: number): number | null => {
+    if (!previousRank) return null;
+    const was = previousRank.get(id);
+    return was === undefined ? null : was - idx;
+  };
+
   // ── Columns helper for list view ─────────────────────────────────────────────
   const createColumns = (cols: number) => {
     const itemsPerCol = Math.ceil(currentRanking.length / cols);
@@ -151,7 +170,9 @@ export const RankingResults = ({
     );
     currentRanking.forEach((player, idx) => {
       const colIndex = Math.floor(idx / itemsPerCol);
-      if (colIndex < cols) columns[colIndex].push({ player, rank: idx + 1 });
+      if (colIndex < cols) {
+        columns[colIndex].push({ player, rank: idx + 1, move: moveOf(player.id, idx) });
+      }
     });
     return columns;
   };
@@ -160,7 +181,7 @@ export const RankingResults = ({
   const renderGrid = () => (
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
       {currentRanking.map((p, idx) => (
-        <GridCard key={p.id} player={p} rank={idx + 1} />
+        <GridCard key={p.id} player={p} rank={idx + 1} move={moveOf(p.id, idx)} />
       ))}
     </div>
   );
@@ -171,32 +192,32 @@ export const RankingResults = ({
       {/* Mobile: 1 col */}
       {createColumns(1).map((col, ci) => (
         <div key={ci} className="flex flex-col gap-1.5 sm:hidden">
-          {col.map(({ player, rank }) => (
-            <ListRow key={player.id} player={player} rank={rank} />
+          {col.map(({ player, rank, move }) => (
+            <ListRow key={player.id} player={player} rank={rank} move={move} />
           ))}
         </div>
       ))}
       {/* Tablet: 2 cols */}
       {createColumns(2).map((col, ci) => (
         <div key={ci} className="hidden sm:flex md:hidden flex-col gap-1.5">
-          {col.map(({ player, rank }) => (
-            <ListRow key={player.id} player={player} rank={rank} />
+          {col.map(({ player, rank, move }) => (
+            <ListRow key={player.id} player={player} rank={rank} move={move} />
           ))}
         </div>
       ))}
       {/* Desktop: 3 cols */}
       {createColumns(3).map((col, ci) => (
         <div key={ci} className="hidden md:flex lg:hidden flex-col gap-1.5">
-          {col.map(({ player, rank }) => (
-            <ListRow key={player.id} player={player} rank={rank} />
+          {col.map(({ player, rank, move }) => (
+            <ListRow key={player.id} player={player} rank={rank} move={move} />
           ))}
         </div>
       ))}
       {/* Large: 4 cols */}
       {createColumns(4).map((col, ci) => (
         <div key={ci} className="hidden lg:flex flex-col gap-1.5">
-          {col.map(({ player, rank }) => (
-            <ListRow key={player.id} player={player} rank={rank} />
+          {col.map(({ player, rank, move }) => (
+            <ListRow key={player.id} player={player} rank={rank} move={move} />
           ))}
         </div>
       ))}
@@ -251,7 +272,28 @@ export const RankingResults = ({
           </div>
         </div>
 
+        {previousLabel && (
+          <p className="-mt-1 mb-3 text-xs text-white/45 text-center sm:text-left">
+            ▲ / ▼ show how far each player moved since {previousLabel}.
+          </p>
+        )}
+
         {viewType === 'grid' ? renderGrid() : renderList()}
+
+        {onStartUpdate && (
+          <div className="mt-6 flex flex-col items-center gap-1 text-center">
+            <button
+              type="button"
+              onClick={() => onStartUpdate(currentRanking)}
+              className="h-10 px-5 rounded-xl border border-amber-400/40 text-amber-200 text-sm font-medium hover:bg-amber-400/10"
+            >
+              Update this ranking
+            </button>
+            <p className="text-xs text-white/40">
+              Re-rank parts of this list against each other. This version stays saved.
+            </p>
+          </div>
+        )}
 
         {cutPlayers.length > 0 && (
           <details className="mt-6 rounded-lg border border-white/[0.08] bg-white/[0.02] p-4">
