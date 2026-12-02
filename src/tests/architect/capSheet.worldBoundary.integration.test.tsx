@@ -61,6 +61,10 @@ function buildTeamSnapshot(
   };
 }
 
+// Covers the old Sandbox (no saved World), removed with that code path.
+vi.mock('@/features/architect/workspace/sandboxRollout', () => ({
+  isSandboxWorkspaceEnabled: () => false,
+}));
 vi.mock('firebase/firestore', () => ({
   getDoc: vi.fn(async (ref: { _path: string }) => {
     const data = stateMocks.docsByPath.get(ref._path);

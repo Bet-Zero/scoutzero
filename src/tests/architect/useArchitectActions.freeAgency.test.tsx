@@ -68,6 +68,10 @@ const toastMocks = vi.hoisted(() => ({
   error: vi.fn(),
 }));
 
+// Covers the old Sandbox (no saved World), removed with that code path.
+vi.mock('@/features/architect/workspace/sandboxRollout', () => ({
+  isSandboxWorkspaceEnabled: () => false,
+}));
 vi.mock('@/features/architect/utils/mutationPipeline', () => ({
   applyWorldMutation: mutationMocks.applyWorldMutation,
   buildGeneralMutationDashboardReloadTeamSnapshot:

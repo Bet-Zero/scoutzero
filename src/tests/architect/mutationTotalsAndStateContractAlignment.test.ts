@@ -40,6 +40,10 @@ vi.mock('@/features/architect/utils/teamLoader', async () => {
 });
 
 // updated: Wave 3 export-shape change — useArchitectPlayerData is now a named export (see commits 10f5fed7, 692f4f8a)
+// Exercises the old Sandbox's base-team load (removed with the old Sandbox).
+vi.mock('@/features/architect/workspace/sandboxRollout', () => ({
+  isSandboxWorkspaceEnabled: () => false,
+}));
 vi.mock('@/features/architect/hooks/useArchitectPlayerData', () => ({
   useArchitectPlayerData: () => stateMocks.useArchitectPlayerData(),
 }));
