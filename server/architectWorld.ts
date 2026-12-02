@@ -225,6 +225,7 @@ export function createArchitectWorldHandler(
     res.setHeader('Vary', 'Authorization');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     const reply = (status: number, body: object) => {
+      if (status >= 400) logRefusal(status, body);
       res.statusCode = status;
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify(body));
@@ -370,10 +371,38 @@ export function createArchitectWorldHandler(
         } as const;
         reply(statuses[error.code], { error: error.code });
       } else {
+        logFailure('request', error);
         reply(503, { error: 'world-service-unavailable' });
       }
     }
   };
+}
+
+/**
+ * Every refusal reaches the browser as one generic message, so the server log
+ * is the only place the reason is visible. Logged: status, refusal code, and
+ * for unexpected failures the error's name, code and a short message. Never
+ * logged: the request body, tokens or credentials.
+ */
+function logRefusal(status: number, body: object) {
+  const code =
+    'error' in body && typeof body.error === 'string' ? body.error : 'none';
+  console.warn(`[architect-world] refused status=${status} code=${code}`);
+}
+
+function logFailure(stage: string, error: unknown) {
+  const name = error instanceof Error ? error.name : typeof error;
+  const code =
+    error && typeof error === 'object' && 'code' in error
+      ? String((error as { code: unknown }).code).slice(0, 80)
+      : 'none';
+  const message = (error instanceof Error ? error.message : String(error))
+    .replace(/-----BEGIN[\s\S]*?-----END[^-]*-----/g, '[redacted]')
+    .replace(/Bearer\s+\S+/g, 'Bearer [redacted]')
+    .slice(0, 300);
+  console.error(
+    `[architect-world] failed stage=${stage} name=${name} code=${code} message=${message}`
+  );
 }
 
 let runtime: ReturnType<typeof createArchitectWorldHandler> | undefined;
@@ -418,7 +447,8 @@ export async function serveArchitectWorld(req: Request, res: Response) {
       );
     }
     await runtime(req, res);
-  } catch {
+  } catch (error) {
+    logFailure('startup', error);
     res.statusCode = 503;
     res.setHeader('Cache-Control', 'no-store');
     res.end(JSON.stringify({ error: 'world-service-unavailable' }));
