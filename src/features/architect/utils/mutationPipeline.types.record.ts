@@ -86,6 +86,7 @@ export type MutationPlayerBioLike = {
   experience?: unknown;
   yearsExperience?: unknown;
   yearsPro?: unknown;
+  yearsOfService?: unknown;
   team?: string | null;
   draftYear?: number | string | null;
   draftRound?: number | null;

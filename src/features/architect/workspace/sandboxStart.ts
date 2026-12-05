@@ -21,15 +21,15 @@ export type SandboxStartPin = {
 };
 
 export const SANDBOX_START_PIN: SandboxStartPin = Object.freeze({
-  startId: 'scoutzero-start-2026-11-14-v2',
-  url: '/architect/sandbox-starts/scoutzero-start-2026-11-14-v2.json',
+  startId: 'scoutzero-start-2026-11-14-v3',
+  url: '/architect/sandbox-starts/scoutzero-start-2026-11-14-v3.json',
   sha256:
-    'sha256:98f1962089c3250cc7ef86d06c6e3bf3f3ae643e3e7ea2222e34bd64136b7373',
+    'sha256:cfa51ca8e1b4dff6154b088fcc878335cddf1286607b009e43e126accb4a83f2',
 });
 
 /**
  * A player on no team's roster at the start: plain identity and bio facts.
- * Years of service stays null until the league's own count is available.
+ * Years of service is the league's count where two sources agree, else null.
  */
 export type SandboxFreeAgent = {
   id: string;

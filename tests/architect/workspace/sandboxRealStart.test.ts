@@ -42,7 +42,7 @@ import { buildSandboxFreeAgents } from '../../../scripts/architect/sandboxFreeAg
 
 const FILE = join(
   __dirname,
-  '../../../public/architect/sandbox-starts/scoutzero-start-2026-11-14-v2.json'
+  '../../../public/architect/sandbox-starts/scoutzero-start-2026-11-14-v3.json'
 );
 const NOW = () => '2026-11-30T00:00:00.000Z';
 let text: string;
@@ -100,8 +100,16 @@ describe('the Sandbox free-agent pool', { timeout: 120_000 }, () => {
     });
     expect(start.freeAgents).toEqual(rebuilt);
     expect(start.freeAgents).toHaveLength(197);
-    // Years of service waits for the league's own count.
-    expect(start.freeAgents.every((agent) => agent.bio.yearsOfService === null)).toBe(true);
+    // Years of service is set only where the league's count and the salary
+    // site agree (or 10+); the rest stay null for review.
+    expect(
+      start.freeAgents.filter((agent) => agent.bio.yearsOfService !== null)
+    ).toHaveLength(147);
+    const byId = new Map(start.freeAgents.map((agent) => [agent.playerId, agent]));
+    expect(byId.get('chris_paul')?.bio.yearsOfService).toBe(21);
+    expect(byId.get('aaron_holiday')?.bio.yearsOfService).toBe(8);
+    // Lonzo Ball missed two seasons injured on a roster: sources disagree.
+    expect(byId.get('lonzo_ball')?.bio.yearsOfService).toBeNull();
   });
 
   it('is stored in a new Sandbox, apart from every roster', async () => {
@@ -111,7 +119,7 @@ describe('the Sandbox free-agent pool', { timeout: 120_000 }, () => {
     expect(await store.get('freeAgents/aaron_holiday')).toMatchObject({
       displayName: 'Aaron Holiday',
       lastTeam: 'HOU',
-      bio: { draftYear: '2018', yearsOfService: null },
+      bio: { draftYear: '2018', yearsOfService: 8 },
     });
     const rostered = new Set<string>();
     for (const team of await store.list('teams'))

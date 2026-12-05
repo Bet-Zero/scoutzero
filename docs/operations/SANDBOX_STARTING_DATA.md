@@ -57,7 +57,17 @@ npx tsx scripts/architect/buildSandboxStartWithFreeAgents.cli.ts \
   <new-start-id> public/architect/sandbox-starts/<new-start-id>.json
 ```
 
-Years of service is left empty (`null`) on purpose. The June 5 value cuts off
-the second digit for 10+ year players and does not count 2025-26. When the
-league's own count (`SEASON_EXP`) is available, add it to the list file, set
-it in `sandboxFreeAgents.ts`, and publish a new start version the same way.
+Years of service comes from the list file. It is set only where two
+sources agree: regular seasons played through 2025-26 from the NBA's career
+season list (stats.nba.com `playercareerstats`), and the salary site's June 5
+count plus 2025-26. At 10+ seasons the NBA list alone is used (the June 5 value
+cuts the second digit, and 10+ is one minimum-salary bracket). Everything else
+stays `null` with the reason in `yearsOfServiceSource.status`: seasons on a
+roster without games (the sources disagree) and two-way-only careers need a
+rules decision. The NBA's `SEASON_EXP` field is not used; it disagreed with
+both sources for most players.
+
+Each team's Mid-Level is placed in `mle`, `taxpayerMle` or `room` by its
+amount (`scripts/architect/sandboxMleSlots.ts`, the same rule the team
+scraper now applies): the salary site's team page does not name the type, and
+each Salary Cap Year has one official amount per type.

@@ -35,7 +35,7 @@ import { registerActiveSandbox } from '@/features/architect/workspace/workspaceR
 
 const FILE = join(
   __dirname,
-  '../../../public/architect/sandbox-starts/scoutzero-start-2026-11-14-v2.json'
+  '../../../public/architect/sandbox-starts/scoutzero-start-2026-11-14-v3.json'
 );
 let start: SandboxStart;
 
