@@ -18,6 +18,7 @@ type MinimumSalaryScale = Record<number, number>;
 type MinimumSalaryBioLike = {
   experience?: unknown;
   yearsExperience?: unknown;
+  yearsOfService?: unknown;
   ['Years Pro']?: unknown;
 };
 
@@ -231,6 +232,8 @@ export function getYearsOfService(
   const experience =
     player.bio?.experience ??
     player.bio?.yearsExperience ??
+    // A Sandbox free agent's league count (sandboxFreeAgents).
+    player.bio?.yearsOfService ??
     player.yearsOfService ??
     player.years_of_service ??
     player.experience ??

@@ -25,7 +25,7 @@ import {
 
 const START = join(
   __dirname,
-  '../../../public/architect/sandbox-starts/scoutzero-start-2026-11-14-v2.json'
+  '../../../public/architect/sandbox-starts/scoutzero-start-2026-11-14-v3.json'
 );
 const startText = readFileSync(START, 'utf8');
 const loadStart = vi.fn(async () => parseSandboxStart(startText));
