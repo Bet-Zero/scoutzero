@@ -92,3 +92,32 @@ Each team's Mid-Level is placed in `mle`, `taxpayerMle` or `room` by its
 amount (`scripts/architect/sandboxMleSlots.ts`, the same rule the team
 scraper now applies): the salary site's team page does not name the type, and
 each Salary Cap Year has one official amount per type.
+
+## Contract and extension history
+
+Extensions need each contract's history: trades and renegotiations since it
+was signed, seasons with the current team, whether the player stayed with
+his drafting team, and MVP, Defensive Player of the Year and All-NBA
+selections. Collect them from the NBA's records, next to the years-of-service
+step and from the same source:
+
+```bash
+NODE_USE_ENV_PROXY=1 npx tsx scripts/architect/buildNbaContractHistory.cli.ts \
+  <start.json> scripts/architect/data/nba-years-of-service-<start-date>.json \
+  <start-date> <last-completed-season> \
+  scripts/architect/data/nba-contract-history-<start-date>.json
+```
+
+It reads the NBA's player-movement feed (every signing, trade, waiver, claim
+and contract conversion since July 1, 2015; signings name the contract kind,
+such as Veteran Extension or Two-Way Contract), awards (`playerawards`) and
+teams by season (`playercareerstats`). Only structured facts are kept, never
+the NBA's text. Later transactions and seasons are left out, so the file
+describes the league on the start's date. Each rostered contract is checked:
+the salary site's signing date should match an NBA signing within three days,
+and an extension should be one the NBA names as an extension. Mismatches are
+listed in `contracts[].check` for review.
+
+`--movement <file>` reads a saved copy of the feed instead of downloading it.
+Keep that copy private. This file holds the collected facts only; turning them
+into each contract's `extensionEvidence` is a separate, later step.
