@@ -84,9 +84,29 @@ npx tsx scripts/architect/buildSandboxStartWithFreeAgents.cli.ts \
   <new-start-id> public/architect/sandbox-starts/<new-start-id>.json
 ```
 
-Rostered players keep the values in the start for now: saved Worlds are built
-from a private package with its own copy, and the two must stay the same. The
-file already holds rostered players' values for the next build of both.
+Rostered players' years of service and each team's Mid-Level slot also live
+in the private World package, which saved Worlds are built from. Correct the
+package first, so a start built from it carries the same values:
+
+```bash
+npx tsx scripts/architect/buildCorrectedWorldPackage.cli.ts \
+  <financial.json> scripts/architect/data/nba-years-of-service-<start-date>.json \
+  <corrected-financial.json>
+```
+
+It sets every rostered contract's years of service from the file (a rostered
+player missing from it stops the build), moves each Mid-Level to its slot, runs
+World creation's package parser and prints the new SHA-256. Then build the
+start from the corrected package with the two steps above.
+
+To put a corrected package into use for new saved Worlds (owner OK needed):
+store the private archive on Linear BZE-243, pin its SHA-256 and member names
+in `ops/scoutzero-google/intake.mjs` and `extract-approved.py`, pin the package
+SHA-256s in `scripts/emu/installCurrentWorldPackages.ts`, and point the
+`packages` job's installer checkout at that commit. The owner then sets the
+`SCOUTZERO_LINEAR_ATTACHMENT_ID` repository variable, comments
+`/scoutzero-google packages`, and the Vercel `SCOUTZERO_SIMULATION_*_SHA256`
+values are changed in the same release as the new Sandbox pin.
 
 Each team's Mid-Level is placed in `mle`, `taxpayerMle` or `room` by its
 amount (`scripts/architect/sandboxMleSlots.ts`, the same rule the team

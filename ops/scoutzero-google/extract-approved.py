@@ -6,11 +6,11 @@ import sys
 import tarfile
 
 PINS = {
-    'financial.json': '577df3452b1c54cfcd80d14d96f7b1adb35dff2c967bf386c7171190eee05419',
+    'financial.json': 'c636e3fbc31d2a096d8dff12734d44e696adc21c98d2478bd8b7d8ca54f349cc',
     'draft.json': '43d725448133c416b93af0d82529cb3f6c6021a01be07a6030b493987ffbf331',
 }
-MEMBERS = {'current-season-v1/financial-current-v4.json': 'financial.json', 'b5-current/draft-connected-v5.json': 'draft.json'}
-ARCHIVE = 'f4131c0c951d8e04a1a392b22c05f5d5a9a2991e4b36ae3b406d20c08e33dd66'
+MEMBERS = {'world-package-2026-12-05/financial-current-v5.json': 'financial.json', 'world-package-2026-12-05/draft-connected-v5.json': 'draft.json'}
+ARCHIVE = '95309cfcce371fc8bed39472a2cb5d30779d51fa66b4a850ddd062697ffe8bdb'
 LIMIT = 32 * 1024 * 1024
 
 def extract(root):
