@@ -11,9 +11,9 @@
  * 2026 every rostered disagreement checked was such a season, with the salary
  * site counting it. One rule for every player:
  *
- *   - NBA count 10 or more: the NBA count (10+ is one minimum-salary bracket,
- *     and the salary site's June 5 value cut off the second digit);
  *   - salary-site count at or above the NBA floor: the salary-site count;
+ *   - salary-site count below the floor and NBA count 10 or more: the NBA
+ *     count (the salary site's June 5 value cut off the second digit);
  *   - no NBA seasons, no salary-site count, drafted this season: 0;
  *   - anything else (a count below the NBA floor, two-way-only careers,
  *     unmatched players): null with the reason, for review.
@@ -145,15 +145,15 @@ export function decideYearsOfService(args: {
   if (args.status) return { yearsOfService: null, status: args.status };
   const { nbaSeasons, salarySiteCount } = args;
   if (nbaSeasons === null) return { yearsOfService: null, status: 'nba-lookup-failed' };
+  if (salarySiteCount !== null && salarySiteCount > nbaSeasons)
+    return { yearsOfService: salarySiteCount, status: 'salary-site-above-nba-floor' };
+  if (salarySiteCount !== null && salarySiteCount === nbaSeasons)
+    return { yearsOfService: nbaSeasons, status: 'nba-and-salary-site-agree' };
   if (nbaSeasons >= 10) return { yearsOfService: nbaSeasons, status: 'nba-10-plus' };
   if (salarySiteCount === null) {
     return nbaSeasons === 0 && args.draftedThisSeason
       ? { yearsOfService: 0, status: 'drafted-this-season' }
       : { yearsOfService: null, status: 'no-salary-site-count' };
   }
-  if (salarySiteCount === nbaSeasons)
-    return { yearsOfService: nbaSeasons, status: 'nba-and-salary-site-agree' };
-  if (salarySiteCount > nbaSeasons)
-    return { yearsOfService: salarySiteCount, status: 'salary-site-above-nba-floor' };
   return { yearsOfService: null, status: 'salary-site-below-nba-floor' };
 }

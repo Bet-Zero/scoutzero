@@ -24,12 +24,12 @@ export const SANDBOX_START_PIN: SandboxStartPin = Object.freeze({
   startId: 'scoutzero-start-2026-11-14-v3',
   url: '/architect/sandbox-starts/scoutzero-start-2026-11-14-v3.json',
   sha256:
-    'sha256:cfa51ca8e1b4dff6154b088fcc878335cddf1286607b009e43e126accb4a83f2',
+    'sha256:6878e2e555b17bea73a648976f90df0367d3251c18957b07f230d03c640293ba',
 });
 
 /**
  * A player on no team's roster at the start: plain identity and bio facts.
- * Years of service is the league's count where two sources agree, else null.
+ * Years of service comes from the years-of-service file, or null when unresolved.
  */
 export type SandboxFreeAgent = {
   id: string;

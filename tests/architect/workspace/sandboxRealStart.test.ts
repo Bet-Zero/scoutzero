@@ -110,16 +110,18 @@ describe('the Sandbox free-agent pool', { timeout: 120_000 }, () => {
     });
     expect(start.freeAgents).toEqual(rebuilt);
     expect(start.freeAgents).toHaveLength(197);
-    // Years of service is set only where the league's count and the salary
-    // site agree (or 10+); the rest stay null for review.
+    // Years of service comes from the years-of-service file (one rule for
+    // every player); unresolved players stay null for review.
     expect(
       start.freeAgents.filter((agent) => agent.bio.yearsOfService !== null)
-    ).toHaveLength(147);
+    ).toHaveLength(167);
     const byId = new Map(start.freeAgents.map((agent) => [agent.playerId, agent]));
     expect(byId.get('chris_paul')?.bio.yearsOfService).toBe(21);
     expect(byId.get('aaron_holiday')?.bio.yearsOfService).toBe(8);
-    // Lonzo Ball missed two seasons injured on a roster: sources disagree.
-    expect(byId.get('lonzo_ball')?.bio.yearsOfService).toBeNull();
+    // Lonzo Ball missed two seasons injured on a roster: they count.
+    expect(byId.get('lonzo_ball')?.bio.yearsOfService).toBe(9);
+    // A two-way-era rookie with no salary-site count waits for a rules call.
+    expect(byId.get('alex_antetokounmpo')?.bio.yearsOfService).toBeNull();
   });
 
   it('is stored in a new Sandbox, apart from every roster', async () => {

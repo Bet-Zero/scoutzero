@@ -22,6 +22,11 @@ test('one rule for every player', () => {
     yearsOfService: 9,
     status: 'salary-site-above-nba-floor',
   });
+  // A veteran's injured seasons count too: Damian Lillard played 13, has 14.
+  assert.deepEqual(decideYearsOfService({ nbaSeasons: 13, salarySiteCount: 14 }), {
+    yearsOfService: 14,
+    status: 'salary-site-above-nba-floor',
+  });
   // A count below the NBA floor cannot be right: no guess.
   assert.deepEqual(decideYearsOfService({ nbaSeasons: 8, salarySiteCount: 7 }), {
     yearsOfService: null,
