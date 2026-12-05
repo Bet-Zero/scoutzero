@@ -62,14 +62,20 @@ NODE_USE_ENV_PROXY=1 npx tsx scripts/architect/buildNbaYearsOfService.cli.ts \
 ```
 
 One rule for every player (`scripts/architect/nbaYearsOfService.ts`). A year
-of service is a season on a roster for at least one regular-season day, so the
-NBA's games list is a floor (it misses seasons spent injured on a roster) and
-the salary site's count is used when it is at or above that floor. The NBA
-count repairs a salary-site count below the floor only at 10+ (the June 5
-value cut the second digit). A player drafted this season with no NBA seasons
-has 0. Everything else is null with the reason in `status`: a count below the
-floor under 10, two-way-only careers without a salary-site count (a rules
-decision), and unmatched players. Players the NBA lists under another name
+of service is a season on an NBA roster (active or inactive list) for at least
+one regular-season day; two-way seasons count the same way (owner,
+2026-12-05). The NBA's games list is a floor: a season with a game counts, and
+a season spent injured on a roster has none. The salary site's count is used
+when it is at or above that floor; the NBA count repairs a lower salary-site
+count at 10+ (the June 5 value cut the second digit). A player drafted this
+season with no NBA seasons has 0. Otherwise, when the player's NBA games cover
+every season he could have been on a roster, the NBA count is exact: his
+contracts come from the NBA's player-movement feed (a camp deal waived before
+a season's first game gives no day of it), and each season's first and last
+game day from the NBA's game log. Everything else is null with the reason in
+`status`: a season under contract without a game, a count below the floor that
+no rule settles, and unmatched players. Pass `--movement <saved-feed.json>` to
+reuse a saved copy of the feed (keep it private). Players the NBA lists under another name
 belong in `player-scrape/shared/nba_ids_cache.json`. The NBA's `SEASON_EXP`
 field is not used; it disagreed with both sources for most players.
 

@@ -121,3 +121,31 @@ test('a salary-site signing date matches the nearest NBA signing within three da
   assert.equal(matchingSigning(history, '2024-09-27'), null); // four days: no match
   assert.equal(matchingSigning(history, null), null);
 });
+
+test('possible roster seasons: camp waivers before opening night do not count', async () => {
+  const { possibleRosterSeasons } = await import('../../scripts/architect/nbaContractHistory.ts');
+  const windows = {
+    '2023-24': { first: '2023-10-24', last: '2024-04-14' },
+    '2024-25': { first: '2024-10-22', last: '2025-04-13' },
+    '2025-26': { first: '2025-10-21', last: '2026-04-12' },
+  };
+  const t = (date: string, kind: 'signed' | 'waived' | 'traded') => ({ date, kind, team: 'POR' });
+  // Javonte Cooke: waived in camp twice, then a two-way that reached the season.
+  assert.deepEqual(
+    possibleRosterSeasons(
+      [t('2023-10-21', 'waived'), t('2024-10-12', 'waived'), t('2025-10-17', 'waived'), t('2025-10-20', 'signed'), t('2026-03-02', 'waived')],
+      windows
+    ),
+    ['2025-26']
+  );
+  // A contract with no later waiver could still be running every season after.
+  assert.deepEqual(possibleRosterSeasons([t('2023-07-06', 'signed')], windows), [
+    '2023-24',
+    '2024-25',
+    '2025-26',
+  ]);
+  // Signed after a season ended: nothing that season.
+  assert.deepEqual(possibleRosterSeasons([t('2026-07-03', 'signed')], windows), []);
+  // No transactions: the feed cannot tell.
+  assert.equal(possibleRosterSeasons([], windows), null);
+});

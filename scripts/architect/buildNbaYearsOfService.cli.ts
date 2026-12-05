@@ -13,9 +13,24 @@
  * are used before name matching. The run takes about 15 minutes; with
  * --reuse <previous-output.json> it reuses that run's NBA lookups and only
  * fetches players it lacks (add --refresh to fetch everyone again).
+ *
+ * Contracts come from the NBA's player-movement feed and each season's
+ * regular-season days from its game log (nbaContractHistory.ts): a player
+ * whose NBA games cover every season he could have been on a roster gets the
+ * NBA count. --movement <saved-feed.json> reads a saved copy of the feed;
+ * keep that copy private. Transactions after <through-date> (default: the
+ * start's effective date) are left out.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import {
+  NBA_PLAYER_MOVEMENT_URL,
+  fetchSeasonWindows,
+  possibleRosterSeasons,
+  transactionsByPlayer,
+  type MovementRow,
+} from './nbaContractHistory';
+import {
+  NBA_HEADERS,
   decideYearsOfService,
   fetchRegularSeasons,
   loadNbaIndex,
@@ -30,6 +45,8 @@ const flag = (name: string) => {
   return value;
 };
 const reusePath = flag('--reuse');
+const movementPath = flag('--movement');
+const throughDateFlag = flag('--through-date');
 const [startPath, freeAgentsPath, june5Path, throughSeason, outputPath] = args;
 if (!startPath || !freeAgentsPath || !june5Path || !/^\d{4}-\d{2}$/.test(throughSeason ?? '') || !outputPath) {
   console.error(
@@ -73,6 +90,27 @@ const previous = new Map<string, Previous>(
     .map((record) => [record.playerId, record])
 );
 const draftSeasonYear = Number(throughSeason.slice(0, 4)) + 1;
+
+const throughDate = throughDateFlag ?? String(start.effectiveAt ?? '').slice(0, 10);
+if (!/^\d{4}-\d{2}-\d{2}$/.test(throughDate)) throw new Error('No --through-date and no start effectiveAt');
+const feedText = movementPath
+  ? readFileSync(movementPath, 'utf8')
+  : await (
+      await fetch(NBA_PLAYER_MOVEMENT_URL, { headers: NBA_HEADERS, signal: AbortSignal.timeout(90_000) })
+    ).text();
+const transactions = transactionsByPlayer(
+  (JSON.parse(feedText) as { NBA_Player_Movement: { rows: MovementRow[] } }).NBA_Player_Movement.rows,
+  throughDate
+);
+// The feed starts July 1, 2015, so contracts are known from 2015-16 on.
+const windows = await fetchSeasonWindows('2015-16', throughSeason);
+/** Seasons with games or a possible contract; null when the feed cannot cover his career. */
+function possibleSeasonCount(nbaId: number, seasons: string[]): number | null {
+  if (seasons.some((season) => season < '2015-16')) return null;
+  const possible = possibleRosterSeasons(transactions.get(nbaId) ?? [], windows);
+  if (possible === null) return null;
+  return new Set([...possible, ...seasons]).size;
+}
 
 const intOrNull = (value: unknown) =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
@@ -140,10 +178,12 @@ for (const [i, subject] of subjects.entries()) {
     await new Promise((resolve) => setTimeout(resolve, 700));
   }
   const salarySiteCount = seasons ? subject.salarySiteCount(seasons) : null;
+  const possibleSeasons = nbaId && seasons ? possibleSeasonCount(nbaId, seasons) : null;
   const decision = decideYearsOfService({
     nbaSeasons: seasons ? seasons.length : null,
     salarySiteCount,
     draftedThisSeason: Number(String(subject.draftYear ?? '').slice(0, 4)) === draftSeasonYear,
+    possibleSeasons,
     status: !nbaId ? 'not-in-nba-index' : lookupFailed ? 'nba-lookup-failed' : undefined,
   });
   records.push({
@@ -154,6 +194,7 @@ for (const [i, subject] of subjects.entries()) {
     nbaRegularSeasons: seasons ? seasons.length : null,
     seasons,
     salarySiteCount,
+    possibleSeasons,
     ...decision,
   });
   if ((i + 1) % 50 === 0) console.error(`${i + 1}/${subjects.length}`);
@@ -168,9 +209,10 @@ writeFileSync(
       schemaVersion: 1,
       startId: start.startId,
       throughSeason,
+      throughDate,
       checkedAt: new Date().toISOString().slice(0, 10),
       method:
-        "NBA regular seasons played (stats.nba.com playercareerstats) through the given season are a floor; the salary site's count is used when at or above it, the NBA count only at 10+, 0 for this season's draftees with no seasons; otherwise null with the reason (scripts/architect/nbaYearsOfService.ts).",
+        "NBA regular seasons played (stats.nba.com playercareerstats) through the given season are a floor; the salary site's count is used when at or above it, the NBA count only at 10+, 0 for this season's draftees with no seasons, the NBA count when it covers every season he could have been on a roster (contracts from the NBA's player-movement feed through the given date, two-way seasons included); otherwise null with the reason (scripts/architect/nbaYearsOfService.ts).",
       players: records.sort((a, b) => a.playerId.localeCompare(b.playerId)),
     },
     null,

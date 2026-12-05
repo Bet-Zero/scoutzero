@@ -37,11 +37,32 @@ test('one rule for every player', () => {
     decideYearsOfService({ nbaSeasons: 0, salarySiteCount: null, draftedThisSeason: true }),
     { yearsOfService: 0, status: 'drafted-this-season' }
   );
-  // A two-way-only career without a salary-site count waits for a rules call.
+  // Without the NBA's contract history, a career with no salary-site count
+  // stays open: a season under contract without games may count.
   assert.deepEqual(decideYearsOfService({ nbaSeasons: 1, salarySiteCount: null }), {
     yearsOfService: null,
     status: 'no-salary-site-count',
   });
+  assert.deepEqual(
+    decideYearsOfService({ nbaSeasons: 1, salarySiteCount: null, possibleSeasons: 2 }),
+    { yearsOfService: null, status: 'no-salary-site-count' }
+  );
+  // Two-way seasons count (owner, 2026-12-05). Games in every season he could
+  // have been on a roster make the NBA count exact: a two-way-only rookie...
+  assert.deepEqual(
+    decideYearsOfService({ nbaSeasons: 1, salarySiteCount: null, possibleSeasons: 1 }),
+    { yearsOfService: 1, status: 'nba-every-possible-season' }
+  );
+  // ...an undrafted rookie whose first contract came after last season...
+  assert.deepEqual(
+    decideYearsOfService({ nbaSeasons: 0, salarySiteCount: null, possibleSeasons: 0 }),
+    { yearsOfService: 0, status: 'nba-every-possible-season' }
+  );
+  // ...and Gary Trent Jr.: games in all 8 seasons since 2018, the salary site's 7 is short.
+  assert.deepEqual(
+    decideYearsOfService({ nbaSeasons: 8, salarySiteCount: 7, possibleSeasons: 8 }),
+    { yearsOfService: 8, status: 'nba-every-possible-season' }
+  );
   assert.deepEqual(
     decideYearsOfService({ nbaSeasons: null, salarySiteCount: 4, status: 'not-in-nba-index' }),
     { yearsOfService: null, status: 'not-in-nba-index' }

@@ -234,3 +234,51 @@ export function matchingSigning(
     )[0] ?? null
   );
 }
+
+export type SeasonWindow = { first: string; last: string };
+
+/** Each season's first and last regular-season game day, from the NBA's game log. */
+export async function fetchSeasonWindows(
+  fromSeason: string,
+  throughSeason: string
+): Promise<Record<string, SeasonWindow>> {
+  const out: Record<string, SeasonWindow> = {};
+  for (let year = Number(fromSeason.slice(0, 4)); year <= Number(throughSeason.slice(0, 4)); year += 1) {
+    const season = `${year}-${String(year + 1).slice(2)}`;
+    const [set] = await fetchNba(
+      `leaguegamelog?LeagueID=00&Season=${season}&SeasonType=Regular%20Season&PlayerOrTeam=T&Direction=ASC&Sorter=DATE&Counter=0`
+    );
+    const at = set.headers.indexOf('GAME_DATE');
+    const dates = set.rowSet.map((row) => String(row[at]).slice(0, 10)).sort();
+    if (!dates.length) throw new Error(`No regular-season games for ${season}`);
+    out[season] = { first: dates[0], last: dates[dates.length - 1] };
+  }
+  return out;
+}
+
+/**
+ * Seasons in which the player could have been under an NBA contract on a
+ * regular-season day, from his transactions. A signing, claim, trade or
+ * conversion starts a contract; a waiver ends it. The feed names camp deals
+ * only by their waiver, so a waiver before a season's first game means no
+ * day of that season. A contract with no later waiver could still be running.
+ * Null when the feed cannot tell: no transactions at all.
+ */
+export function possibleRosterSeasons(
+  transactions: readonly PlayerTransaction[],
+  windows: Readonly<Record<string, SeasonWindow>>
+): string[] | null {
+  if (!transactions.length) return null;
+  const sorted = [...transactions].sort((a, b) => a.date.localeCompare(b.date));
+  const out: string[] = [];
+  for (const [season, window] of Object.entries(windows).sort(([a], [b]) => a.localeCompare(b))) {
+    let under = false;
+    for (const entry of sorted) {
+      if (entry.date >= window.first) break;
+      under = entry.kind !== 'waived';
+    }
+    const during = sorted.some((entry) => entry.date >= window.first && entry.date <= window.last);
+    if (under || during) out.push(season);
+  }
+  return out;
+}
