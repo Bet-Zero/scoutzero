@@ -21,7 +21,7 @@ jobs:
           OPERATION: ${{ inputs.operation }}
           WORKER_SHA: ${{ job.workflow_sha }}
           CANDIDATE_SHA: 655def839a5f96b7effb69cb9449ee12cdc16e91
-          PACKAGES_SHA: 5f2a8d03533c938e54deb9ac3fd5586925c99122
+          PACKAGES_SHA: 04610eb78da580143a62451413f65d7bc691edd7
         run: |
           [[ "$WORKER_SHA" =~ ^[0-9a-f]{40}$ && "$WORKER_SHA" == "$GITHUB_SHA" ]]
           if [[ "$OPERATION" == packages ]]; then CANDIDATE_SHA="$PACKAGES_SHA"; fi
@@ -225,7 +225,7 @@ jobs:
           node ops/scoutzero-google/protection.mjs "$OPERATION"
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 5f2a8d03533c938e54deb9ac3fd5586925c99122
+          ref: 04610eb78da580143a62451413f65d7bc691edd7
           persist-credentials: false
           path: approved-installer
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
