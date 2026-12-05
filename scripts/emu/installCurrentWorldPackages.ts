@@ -12,7 +12,7 @@ import {
 } from '../../functions/src/architect/simulationPackageSource';
 
 const pins = {
-  financial: 'c636e3fbc31d2a096d8dff12734d44e696adc21c98d2478bd8b7d8ca54f349cc',
+  financial: '13d20c35bd08627e4b678898ef9d0d099fc82c620475f2ec4594f9742e88c4f5',
   draft: '43d725448133c416b93af0d82529cb3f6c6021a01be07a6030b493987ffbf331',
 } as const;
 const projectId = 'scoutzero-bf1ae';

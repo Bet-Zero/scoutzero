@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const ARCHIVE_HASH = '95309cfcce371fc8bed39472a2cb5d30779d51fa66b4a850ddd062697ffe8bdb';
+const ARCHIVE_HASH = '76cd2c075d30bcf303bff35f8e883ee5e364cd84e17d581e1d4bbffb27f96802';
 const LIMIT = 32 * 1024 * 1024;
 
 async function bounded(response, limit) {
