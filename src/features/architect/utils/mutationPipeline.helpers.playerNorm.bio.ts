@@ -112,6 +112,8 @@ export function normalizeCurrentStatePlayerBio(
   const experience = toOptionalNumberish(record.experience);
   const yearsExperience = toOptionalNumberish(record.yearsExperience);
   const yearsPro = toOptionalNumberish(record.yearsPro);
+  // A Sandbox free agent's league count (sandboxFreeAgents).
+  const yearsOfService = toOptionalNumberish(record.yearsOfService);
   const team = toOptionalTrimmedString(record.team);
   const draftYear = toOptionalNumberish(record.draftYear);
   const draftRound = toOptionalNumber(record.draftRound);
@@ -174,6 +176,9 @@ export function normalizeCurrentStatePlayerBio(
   }
   if (yearsPro !== undefined) {
     normalized.yearsPro = yearsPro;
+  }
+  if (yearsOfService !== undefined) {
+    normalized.yearsOfService = yearsOfService;
   }
   if (team !== undefined) {
     normalized.team = team;

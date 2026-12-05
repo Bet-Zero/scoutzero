@@ -4,9 +4,11 @@
  * starting data, and were confirmed unsigned (data/sandbox-free-agents-*.json).
  *
  * Each free agent carries plain bio facts from the accepted June 5 release and
- * the properly cased name from the free-agent list. Years of service is deliberately null: the June 5 value is cut off
- * for 10+ year players and does not include 2025-26, so it waits for the
- * league's own count instead of a guess.
+ * the properly cased name from the free-agent list. Years of service comes from
+ * the years-of-service file (buildNbaYearsOfService.cli.ts), the same source
+ * and rule as every rostered player; never the June 5 value, which is cut off
+ * for 10+ year players and does not include 2025-26. A player the file leaves
+ * at null stays null.
  */
 import { createHash } from 'node:crypto';
 import { canonicalStringify } from '../../src/features/architect/utils/contractSource/deterministicDigest';
@@ -28,8 +30,8 @@ export type SandboxFreeAgent = {
     draftRound: number | null;
     draftPick: number | null;
     draftedBy: string | null;
-    /** Null until the league's own count is available. */
-    yearsOfService: null;
+    /** From the years-of-service file, or null when unresolved. */
+    yearsOfService: number | null;
   };
 };
 
@@ -43,6 +45,8 @@ const int = (value: unknown): number | null =>
 export async function buildSandboxFreeAgents(args: {
   june5Release: unknown;
   players: readonly { playerId: string; displayName: string }[];
+  /** playerId → years of service from the years-of-service file. */
+  yearsOfService: ReadonlyMap<string, number | null>;
   rosteredPlayerIds: ReadonlySet<string>;
 }): Promise<SandboxFreeAgent[]> {
   const release = (await verifyContractSourceRelease(
@@ -79,7 +83,7 @@ export async function buildSandboxFreeAgents(args: {
         draftRound: int(bio.draftRound),
         draftPick: int(bio.draftPick),
         draftedBy: text(bio.draftedBy),
-        yearsOfService: null,
+        yearsOfService: int(args.yearsOfService.get(playerId)),
       },
     } satisfies SandboxFreeAgent;
   });

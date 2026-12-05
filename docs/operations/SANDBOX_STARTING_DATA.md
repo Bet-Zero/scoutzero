@@ -48,16 +48,47 @@ unsigned. The list (player ID and display name) is committed at
 `scripts/architect/data/sandbox-free-agents-2026-11-14.json`. Each free agent's
 bio comes from the accepted June 5 release.
 
-Add the pool to a start built by the step above:
+First build the years-of-service file for every player in the start, rostered
+and free agents, from the NBA's records (needs stats.nba.com; behind a proxy
+set `NODE_USE_ENV_PROXY=1`). Pass the previous file with `--reuse` so only new
+players are looked up:
+
+```bash
+NODE_USE_ENV_PROXY=1 npx tsx scripts/architect/buildNbaYearsOfService.cli.ts \
+  [--reuse scripts/architect/data/nba-years-of-service-<previous>.json] \
+  <start.json> scripts/architect/data/sandbox-free-agents-2026-11-14.json \
+  server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json \
+  2025-26 scripts/architect/data/nba-years-of-service-<start-date>.json
+```
+
+One rule for every player (`scripts/architect/nbaYearsOfService.ts`). A year
+of service is a season on a roster for at least one regular-season day, so the
+NBA's games list is a floor (it misses seasons spent injured on a roster) and
+the salary site's count is used when it is at or above that floor. The NBA
+count repairs a salary-site count below the floor only at 10+ (the June 5
+value cut the second digit). A player drafted this season with no NBA seasons
+has 0. Everything else is null with the reason in `status`: a count below the
+floor under 10, two-way-only careers without a salary-site count (a rules
+decision), and unmatched players. Players the NBA lists under another name
+belong in `player-scrape/shared/nba_ids_cache.json`. The NBA's `SEASON_EXP`
+field is not used; it disagreed with both sources for most players.
+
+Then add the pool to a start built by the step above. Free agents take their
+years of service from that file:
 
 ```bash
 npx tsx scripts/architect/buildSandboxStartWithFreeAgents.cli.ts \
   <start.json> scripts/architect/data/sandbox-free-agents-2026-11-14.json \
   server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json \
+  scripts/architect/data/nba-years-of-service-<start-date>.json \
   <new-start-id> public/architect/sandbox-starts/<new-start-id>.json
 ```
 
-Years of service is left empty (`null`) on purpose. The June 5 value cuts off
-the second digit for 10+ year players and does not count 2025-26. When the
-league's own count (`SEASON_EXP`) is available, add it to the list file, set
-it in `sandboxFreeAgents.ts`, and publish a new start version the same way.
+Rostered players keep the values in the start for now: saved Worlds are built
+from a private package with its own copy, and the two must stay the same. The
+file already holds rostered players' values for the next build of both.
+
+Each team's Mid-Level is placed in `mle`, `taxpayerMle` or `room` by its
+amount (`scripts/architect/sandboxMleSlots.ts`, the same rule the team
+scraper now applies): the salary site's team page does not name the type, and
+each Salary Cap Year has one official amount per type.

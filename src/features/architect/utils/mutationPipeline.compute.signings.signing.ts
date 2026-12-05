@@ -305,6 +305,8 @@ export function appendSigningSalaryBookAdjustments({
   const rawYearsOfService =
     player.bio?.yearsExperience ??
     player.bio?.experience ??
+    // A Sandbox free agent stores the league's count here (sandboxFreeAgents).
+    player.bio?.yearsOfService ??
     player.contract?.birdRights?.yearsOfService ??
     (typeof player.birdRights === 'object'
       ? player.birdRights?.yearsOfService
