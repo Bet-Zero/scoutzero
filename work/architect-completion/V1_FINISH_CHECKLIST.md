@@ -80,15 +80,14 @@ changes V1 scope.
 ## Phase 2: deliver on the normal site
 
 - [x] D1 First-round Apply enabled for simulation worlds (local; production is D2).
-- [ ] D2 Create World uses the current 2026–27 baseline with a normal ScoutZero
-      account on the main site ([BZE-359](https://linear.app/bzero/issue/BZE-359)).
-      Local ordinary Create uses reproducible private inputs. The dated
-      owner-only hosted proof and lifecycle code are retained in
-      [#668](https://github.com/Bet-Zero/scoutzero/pull/668). Establish trusted
-      runtime access to the pinned inputs, compare the shared Firebase setup
-      and verify normal-account create, save, History, reload and owner
-      isolation. The normal hosted 2026–27 baseline is pending. Routine
-      website updates already use Vercel Git delivery from `main`.
+- [x] D2 Create World uses the current 2026–27 baseline with a normal ScoutZero
+      account on the main site ([BZE-359](https://linear.app/bzero/issue/BZE-359),
+      Done). Live on November 29: normal-account create, a saved pick trade,
+      reload, History, rename, archive, restore and delete, and a second
+      ordinary account could not see the owner's Worlds. Google sign-in then
+      broke in current browsers; it was fixed on December 2
+      (#725, #727, #728, #729, #731). The owner then signed in, created a
+      World and repeated the two-account check on the live site.
 - [x] D3 Existing worlds left unmigrated and still readable.
 - [x] D4 "Simulation" label and assumption notes visible in the product.
 - [x] D5 Light manual intake for rare events (grievances, DPE grants, tenders).
@@ -101,19 +100,31 @@ stages 0–7. Owner requirements: Sandbox is V1, works without signup, keeps
 applied moves on the browser until Reset, and uses the same rules and money as
 a world.
 
-- [ ] S1 The shared NBA data that Sandbox reads holds the same current 2026-27
-      snapshot as the new-world baseline. Publishing to production needs the
-      owner's OK under AGENTS.md.
-- [ ] S2 Sandbox evaluates every date-dependent rule at that snapshot's stated
-      date and shows the date. Today it assumes July 15 of the viewed season.
-- [ ] S3 Sandbox and an untouched new world from the same snapshot produce the
+- [x] S1 The shared NBA data that Sandbox reads holds the same current 2026-27
+      snapshot as the new-world baseline. Built from the private World package
+      with World creation's own checks; the build proves that Worlds built from
+      the private and the public inputs hold the same basketball state
+      (848832d9). Published with the owner's OK (2026-11-29); start v2 adds the
+      free-agent pool (4283fe70). The input package's hash is not recorded in
+      the repo.
+- [x] S2 Sandbox evaluates every date-dependent rule at that snapshot's stated
+      date and shows the date. Every Sandbox carries its date (Nov 14, 2026, or
+      where the owner moved it); trade preview and Apply both pass it to the
+      rules (`useTradeMachine.ts`, `mutationPipeline.read.stateLoader.ts`). The World
+      menu and the Sandbox Date control show it (#719). July 15 remains only
+      as a fallback when no date is given.
+- [x] S3 Sandbox and an untouched new world from the same snapshot produce the
       same books, salary-matching amounts, exceptions, hard caps, draft rights
-      and verdicts. Today Sandbox uses a different salary path and a different
-      draft-source revision. Invented inputs are removed: placeholder TPEs
-      (PR #690) and default free-agent exception amounts (November 28).
-- [ ] S4 Sandbox wording reads as a first-class workspace. Today the selector
-      says "local preview" and "Saved worlds are the primary Architect
-      workspace".
+      and verdicts. Both start from the shared starting-world builder (BZE-368)
+      and commit through the saved-World pipeline; BZE-369 (Done) required the
+      same numbers and verdict in both. Real-data proofs:
+      `tests/architect/workspace/sandboxRealStart.test.ts`. Invented inputs are
+      removed: placeholder TPEs (PR #690) and default free-agent exception
+      amounts (November 28).
+- [x] S4 Sandbox wording reads as a first-class workspace. The selector says
+      "Sandbox (saved on this browser)" and the mode note says "Saved on this
+      browser until you reset it. Same rules and money as a saved World."
+      (#721, #723). The old Sandbox and its labels are deleted.
 
 ## Phase 3: remaining trade mechanisms
 

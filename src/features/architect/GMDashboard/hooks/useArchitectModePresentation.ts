@@ -71,7 +71,7 @@ const PRESENTATION_BY_KIND: Record<
     kind: 'sandbox',
     label: 'Sandbox',
     shortLabel: 'Sandbox',
-    detail: 'No active world is selected. This is a local operating view.',
+    detail: 'Opening the Sandbox on this browser.',
     tone: 'neutral',
     isCommittedWorldTruth: false,
   },
