@@ -4,7 +4,7 @@
  * (nbaYearsOfService.ts).
  *
  *   NODE_USE_ENV_PROXY=1 npx tsx scripts/architect/buildNbaYearsOfService.cli.ts \
- *     <start.json> <free-agents.json> <june5-release.json> <through-season> <output.json>
+ *     [--reuse previous.json] <start.json> <free-agents.json> <june5-release.json> <through-season> <output.json>
  *
  * <through-season> is the last completed season, e.g. 2025-26 for a 2026-27
  * start. Salary-site cross-check: a rostered player's count from the start
@@ -33,7 +33,7 @@ const reusePath = flag('--reuse');
 const [startPath, freeAgentsPath, june5Path, throughSeason, outputPath] = args;
 if (!startPath || !freeAgentsPath || !june5Path || !/^\d{4}-\d{2}$/.test(throughSeason ?? '') || !outputPath) {
   console.error(
-    'Usage: buildNbaYearsOfService.cli.ts <start.json> <free-agents.json> <june5-release.json> <through-season> <output.json>'
+    'Usage: buildNbaYearsOfService.cli.ts [--reuse previous.json] <start.json> <free-agents.json> <june5-release.json> <through-season> <output.json>'
   );
   process.exit(2);
 }
@@ -157,7 +157,7 @@ writeFileSync(
       throughSeason,
       checkedAt: new Date().toISOString().slice(0, 10),
       method:
-        "NBA regular seasons played (stats.nba.com playercareerstats) through the given season, cross-checked against the salary site's count; set where they agree or at 10+, else null with the reason (scripts/architect/nbaYearsOfService.ts).",
+        "NBA regular seasons played (stats.nba.com playercareerstats) through the given season are a floor; the salary site's count is used when at or above it, the NBA count only at 10+, 0 for this season's draftees with no seasons; otherwise null with the reason (scripts/architect/nbaYearsOfService.ts).",
       players: records.sort((a, b) => a.playerId.localeCompare(b.playerId)),
     },
     null,
