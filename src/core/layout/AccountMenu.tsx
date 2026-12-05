@@ -59,12 +59,10 @@ export const AccountMenu = () => {
 
   const handleSignIn = async () => {
     setBusy(true);
-    const result = await signInWithGoogle({
-      confirmSwitch: () =>
-        window.confirm(
-          'You have signed in with this Google account before. Switch to it? Lists, tier lists, rankings and player notes you made while signed out stay with the signed-out session. Your Sandbox stays on this browser.'
-        ),
-    });
+    // Picking an account in Google's chooser is the choice: switch to it
+    // without a second prompt. Lists or rankings made while signed out stay
+    // with that signed-out session; the Sandbox belongs to the browser.
+    const result = await signInWithGoogle();
     setBusy(false);
     rerender();
     if (result.kind === 'linked' || result.kind === 'signedIn' || result.kind === 'switched') {
