@@ -4,9 +4,11 @@
  * starting data, and were confirmed unsigned (data/sandbox-free-agents-*.json).
  *
  * Each free agent carries plain bio facts from the accepted June 5 release and
- * the properly cased name from the free-agent list. Years of service is deliberately null: the June 5 value is cut off
- * for 10+ year players and does not include 2025-26, so it waits for the
- * league's own count instead of a guess.
+ * the properly cased name from the free-agent list. Years of service comes from
+ * the list, which records the league's own count (its regular seasons played,
+ * cross-checked against the league's experience field), never the June 5
+ * value: that one is cut off for 10+ year players and does not include
+ * 2025-26. A player the list leaves at null stays null.
  */
 import { createHash } from 'node:crypto';
 import { canonicalStringify } from '../../src/features/architect/utils/contractSource/deterministicDigest';
@@ -28,8 +30,8 @@ export type SandboxFreeAgent = {
     draftRound: number | null;
     draftPick: number | null;
     draftedBy: string | null;
-    /** Null until the league's own count is available. */
-    yearsOfService: null;
+    /** The league's own count from the free-agent list, or null when unresolved. */
+    yearsOfService: number | null;
   };
 };
 
@@ -42,7 +44,11 @@ const int = (value: unknown): number | null =>
 /** The free agents, from the verified June 5 release's player records. */
 export async function buildSandboxFreeAgents(args: {
   june5Release: unknown;
-  players: readonly { playerId: string; displayName: string }[];
+  players: readonly {
+    playerId: string;
+    displayName: string;
+    yearsOfService?: number | null;
+  }[];
   rosteredPlayerIds: ReadonlySet<string>;
 }): Promise<SandboxFreeAgent[]> {
   const release = (await verifyContractSourceRelease(
@@ -56,6 +62,9 @@ export async function buildSandboxFreeAgents(args: {
   );
   const names = new Map(
     args.players.map((player) => [player.playerId, player.displayName])
+  );
+  const service = new Map(
+    args.players.map((player) => [player.playerId, int(player.yearsOfService)])
   );
   const agents = [...names.keys()].sort().map((playerId) => {
     if (args.rosteredPlayerIds.has(playerId))
@@ -79,7 +88,7 @@ export async function buildSandboxFreeAgents(args: {
         draftRound: int(bio.draftRound),
         draftPick: int(bio.draftPick),
         draftedBy: text(bio.draftedBy),
-        yearsOfService: null,
+        yearsOfService: service.get(playerId) ?? null,
       },
     } satisfies SandboxFreeAgent;
   });

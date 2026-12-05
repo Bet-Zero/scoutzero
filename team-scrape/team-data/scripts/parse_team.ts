@@ -30,6 +30,7 @@ import path from 'node:path';
 import * as cheerio from 'cheerio';
 import got from 'got';
 import type { Element, AnyNode } from 'domhandler';
+import { mleSlotForAmount } from './mleSlot';
 
 type Money = number;
 
@@ -228,6 +229,7 @@ export async function parseTeamHtml(html: string, context: { url: string; team: 
 
   // --- Signing Exceptions (h3 SIGNING EXCEPTIONS → UL) ---
   let mle: any = null,
+    taxpayerMle: any = null,
     bae: any = null,
     room: any = null;
   {
@@ -252,9 +254,27 @@ export async function parseTeamHtml(html: string, context: { url: string; team: 
           available: (remaining || 0) > 0,
         };
         if (kind.startsWith('bi-')) bae = base;
-        else if (kind.startsWith('mid-'))
-          mle = { type: 'Non-Taxpayer' as const, ...base }; // Default to Non-Taxpayer
-        else if (kind.startsWith('room')) room = base;
+        else if (kind.startsWith('mid-')) {
+          // The page does not name the MLE type; its total does (one official
+          // amount per type per season). Never default a type.
+          const mleSlot = mleSlotForAmount(SEASON, total);
+          if (!mleSlot) {
+            throw new Error(
+              `${teamCode}: Mid-Level total ${total} matches no official ${SEASON} MLE amount`
+            );
+          }
+          const entry = { type: mleSlot.type, ...base };
+          if (mleSlot.slot === 'mle') mle = entry;
+          else if (mleSlot.slot === 'taxpayerMle') taxpayerMle = entry;
+          else if (room) {
+            throw new Error(`${teamCode}: both a Room line and a Room-sized Mid-Level are listed`);
+          } else room = entry;
+        } else if (kind.startsWith('room')) {
+          if (room) {
+            throw new Error(`${teamCode}: both a Room line and a Room-sized Mid-Level are listed`);
+          }
+          room = base;
+        }
       });
     }
   }
@@ -747,7 +767,7 @@ export async function parseTeamHtml(html: string, context: { url: string; team: 
     capHolds, // parsed above (may be [])
     exceptions: {
       mle: mle || undefined,
-      taxpayerMle: undefined, // can't disambiguate from text alone
+      taxpayerMle: taxpayerMle || undefined,
       room: room || undefined,
       bae: bae || undefined,
       dpe: undefined,
