@@ -79,6 +79,8 @@ const RankingUpdateZ = z.object({
   stage: z.enum(['lines', 'checks', 'ranking']),
   checksDone: z.number().int().nonnegative(),
   checkStarts: z.array(z.number().int().nonnegative()),
+  // Players added who weren't in that ranking (since 2026-12-02)
+  added: z.array(RankerPlayerIdZ).optional(),
 });
 
 const RankerSetupBaseZ = z

@@ -23,6 +23,7 @@ import {
   type RankerPlayer,
 } from './utils/rankingEngine';
 import {
+  addedIds,
   buildKeepSeeds,
   lineCheckCandidates,
   resolveUpdate,
@@ -49,6 +50,8 @@ type UpdateSessionProps = {
   saveAsList: (ranking: RankerPlayer[]) => void | Promise<unknown>;
   listSaveStatus: SaveStatus;
   savedListMeta: { listId: string; listName: string } | null;
+  // Every player who can be added to the update, by id
+  allPlayers?: Record<string, RankerPlayer>;
 };
 
 export const UpdateSession = ({
@@ -65,17 +68,28 @@ export const UpdateSession = ({
   saveAsList,
   listSaveStatus,
   savedListMeta,
+  allPlayers,
 }: UpdateSessionProps) => {
-  const playersById = useMemo(
-    () => new Map(playerPool.map((p) => [p.id, (p.original as RankerPlayer) || p])),
-    [playerPool]
-  );
   const [setupData, setSetupData] = useState(session.setupData);
   const update = setupData.update;
+  const playersById = useMemo(() => {
+    const map = new Map(playerPool.map((p) => [p.id, (p.original as RankerPlayer) || p]));
+    // Added players come from the whole player list until the pool reloads
+    (update.added ?? []).forEach((id) => {
+      const player = allPlayers?.[id];
+      if (player && !map.has(id)) map.set(id, player);
+    });
+    return map;
+  }, [playerPool, allPlayers, update.added]);
+  const candidates = useMemo(() => Object.values(allPlayers ?? {}), [allPlayers]);
   // Players no longer available are left out of the update
   const live = useMemo<RankingUpdateState>(() => {
     const baseOrder = update.baseOrder.filter((id) => playersById.has(id));
-    return baseOrder.length === update.baseOrder.length ? update : { ...update, baseOrder };
+    const added = (update.added ?? []).filter((id) => playersById.has(id));
+    return baseOrder.length === update.baseOrder.length &&
+      added.length === (update.added ?? []).length
+      ? update
+      : { ...update, baseOrder, added };
   }, [update, playersById]);
   const [results, setResults] = useState<RankerComparison[]>(session.results);
   const [seedCount, setSeedCount] = useState(session.seedCount);
@@ -234,6 +248,16 @@ export const UpdateSession = ({
           playersById={playersById}
           onChange={(next) => save({ ...live, ...next })}
           onStart={startChecks}
+          candidates={candidates}
+          onAddedChange={
+            allPlayers
+              ? (added) =>
+                  save(
+                    { ...live, added },
+                    { playerPoolIds: [...live.baseOrder, ...addedIds({ ...live, added })] }
+                  )
+              : undefined
+          }
         />
       </>
     );
@@ -288,8 +312,11 @@ export const UpdateSession = ({
     const adjusted = adjustments
       ?.map((id) => playersById.get(id))
       .filter((p): p is RankerPlayer => Boolean(p));
-    const ranking =
-      adjusted && adjusted.length === generated.length ? adjusted : generated;
+    // A Top-N list stays N long: anyone below drops out
+    const keep = live.topN && addedIds(live).length ? live.topN : generated.length;
+    const shown = generated.slice(0, keep);
+    const droppedOut = generated.slice(keep);
+    const ranking = adjusted && adjusted.length === shown.length ? adjusted : shown;
     return (
       <>
         {exitBar}
@@ -315,6 +342,9 @@ export const UpdateSession = ({
           previousOrder={live.baseOrder}
           previousLabel={`${live.fromName} (${formatUpdateDate(live.fromDate)})`}
           onStartUpdate={(r) => onStartUpdate(r, live.topN ?? null)}
+          cutPlayers={droppedOut}
+          cutTitle={`Not in your Top ${live.topN} now`}
+          cutNote="In order, closest to making it first."
         />
         {isOwner && <SaveSessionButton onSave={saveToFirestore} saveStatus={saveStatus} />}
         {finishedAt && (
@@ -337,7 +367,13 @@ export const UpdateSession = ({
   const placing = playersById.get(placingId);
   if (!above || !placing) return <div className="text-white">Loading...</div>;
   // Show them in their old order so "still in this order" is the left pick
-  const leftFirst = (oldRank.get(aboveId) ?? 0) < (oldRank.get(placingId) ?? 0);
+  // (a new player goes on the right)
+  const leftFirst =
+    (oldRank.get(aboveId) ?? Infinity) < (oldRank.get(placingId) ?? Infinity);
+  const oldLabel = (id: string) => {
+    const rank = oldRank.get(id);
+    return rank ? `#${rank}` : '(new)';
+  };
   const [left, right] = leftFirst ? [above, placing] : [placing, above];
   const date = formatUpdateDate(live.fromDate);
   return (
@@ -346,8 +382,8 @@ export const UpdateSession = ({
       <div className="flex flex-col items-center pt-6 sm:pt-12 px-4">
         <PlayerCompareCard left={left} right={right} onSelect={handleSelect} onUndo={handleUndo} />
         <p className="mt-3 text-xs text-white/45 text-center">
-          On {date}: {getPlayerName(left)} #{oldRank.get(left.id)} · {getPlayerName(right)} #
-          {oldRank.get(right.id)}
+          On {date}: {getPlayerName(left)} {oldLabel(left.id)} · {getPlayerName(right)}{' '}
+          {oldLabel(right.id)}
         </p>
         <div className="w-full max-w-xs mt-4">
           <div className="w-full bg-white/20 h-3 rounded-full">

@@ -274,6 +274,7 @@ export const RankingBuilder = () => {
         saveAsList={saveAsList}
         listSaveStatus={listSaveStatus}
         savedListMeta={linkedList}
+        allPlayers={playersMap}
       />
     );
   }

@@ -16,6 +16,7 @@ import {
   evenLines,
   podsOf,
   rerankIds,
+  addedIds,
   sectionLines,
   toggleLine,
   updateLineChecks,
@@ -23,6 +24,7 @@ import {
   type UpdatePodMode,
 } from './utils/rankingUpdate';
 import { formatUpdateDate } from './UpdateLineCheck';
+import { UpdateAddPlayers } from './UpdateAddPlayers';
 
 type LinesValue = Pick<RankingUpdateState, 'lines' | 'modes'>;
 
@@ -31,6 +33,9 @@ type UpdateLinesStepProps = {
   playersById: Map<string, RankerPlayer>;
   onChange: (next: LinesValue) => void;
   onStart: () => void;
+  // Players who can be added, and adding or removing one
+  candidates?: RankerPlayer[];
+  onAddedChange?: (added: string[]) => void;
 };
 
 const POD_SIZES = [5, 10, 15, 20, 25];
@@ -138,10 +143,14 @@ export const UpdateLinesStep = ({
   playersById,
   onChange,
   onStart,
+  candidates = [],
+  onAddedChange,
 }: UpdateLinesStepProps) => {
   const { baseOrder, lines, modes } = update;
   const pods = podsOf(baseOrder, lines);
   const toRerank = rerankIds(update).length;
+  const added = addedIds(update);
+  const taken = new Set([...baseOrder, ...added]);
   const checks = updateLineChecks(update).length;
 
   const setMode = (pod: number, mode: UpdatePodMode) =>
@@ -182,6 +191,18 @@ export const UpdateLinesStep = ({
         count={baseOrder.length}
         onPick={(from, to) => onChange(sectionLines(baseOrder.length, from, to))}
       />
+      {onAddedChange && (
+        <UpdateAddPlayers
+          candidates={candidates}
+          taken={taken}
+          added={added
+            .map((id) => playersById.get(id))
+            .filter((p): p is RankerPlayer => Boolean(p))}
+          topN={update.topN ?? null}
+          onAdd={(id) => onAddedChange([...added, id])}
+          onRemove={(id) => onAddedChange(added.filter((a) => a !== id))}
+        />
+      )}
 
       <div className="mt-4 flex flex-col">
         {pods.map((pod, podIndex) => {
@@ -271,6 +292,7 @@ export const UpdateLinesStep = ({
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <p className="text-sm text-white/65">
             <span className="text-white font-semibold">{toRerank}</span> to re-rank
+            {added.length > 0 && <> · {added.length} new</>}
             {checks > 0 && (
               <>
                 {' · '}
@@ -281,7 +303,7 @@ export const UpdateLinesStep = ({
           <button
             type="button"
             onClick={onStart}
-            disabled={toRerank === 0}
+            disabled={toRerank + added.length === 0}
             className="h-9 px-4 rounded-lg bg-white text-black text-sm font-semibold hover:bg-white/90 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Start update
