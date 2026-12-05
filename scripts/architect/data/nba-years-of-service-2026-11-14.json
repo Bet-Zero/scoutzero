@@ -5223,12 +5223,16 @@
       "playerId": "jared_rhoden",
       "displayName": "Jared Rhoden",
       "group": "free-agent",
-      "nbaId": 1631304,
-      "nbaRegularSeasons": null,
-      "seasons": null,
-      "salarySiteCount": null,
-      "yearsOfService": null,
-      "status": "nba-lookup-failed"
+      "nbaId": 1631197,
+      "nbaRegularSeasons": 3,
+      "seasons": [
+        "2022-23",
+        "2023-24",
+        "2024-25"
+      ],
+      "salarySiteCount": 3,
+      "yearsOfService": 3,
+      "status": "nba-and-salary-site-agree"
     },
     {
       "playerId": "jaren_jackson_jr",
@@ -8481,12 +8485,14 @@
       "playerId": "miles_norris",
       "displayName": "Miles Norris",
       "group": "free-agent",
-      "nbaId": 1641782,
-      "nbaRegularSeasons": null,
-      "seasons": null,
-      "salarySiteCount": null,
-      "yearsOfService": null,
-      "status": "nba-lookup-failed"
+      "nbaId": 1641936,
+      "nbaRegularSeasons": 1,
+      "seasons": [
+        "2024-25"
+      ],
+      "salarySiteCount": 2,
+      "yearsOfService": 2,
+      "status": "salary-site-above-nba-floor"
     },
     {
       "playerId": "mitchell_robinson",

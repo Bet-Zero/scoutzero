@@ -24,7 +24,7 @@ export const SANDBOX_START_PIN: SandboxStartPin = Object.freeze({
   startId: 'scoutzero-start-2026-11-14-v4',
   url: '/architect/sandbox-starts/scoutzero-start-2026-11-14-v4.json',
   sha256:
-    'sha256:462d9d6ee02556d9ecf6db23eb0d156afb064bded74373a0a77e9ca4b74b087c',
+    'sha256:ad9b3046bb98ccfd79aea76cf170466555d0432b2fe94902861755dcd17ccb24',
 });
 
 /**

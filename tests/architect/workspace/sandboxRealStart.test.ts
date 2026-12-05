@@ -114,12 +114,14 @@ describe('the Sandbox free-agent pool', { timeout: 120_000 }, () => {
     // every player); unresolved players stay null for review.
     expect(
       start.freeAgents.filter((agent) => agent.bio.yearsOfService !== null)
-    ).toHaveLength(167);
+    ).toHaveLength(169);
     const byId = new Map(start.freeAgents.map((agent) => [agent.playerId, agent]));
     expect(byId.get('chris_paul')?.bio.yearsOfService).toBe(21);
     expect(byId.get('aaron_holiday')?.bio.yearsOfService).toBe(8);
     // Lonzo Ball missed two seasons injured on a roster: they count.
     expect(byId.get('lonzo_ball')?.bio.yearsOfService).toBe(9);
+    // Found once his NBA ID was corrected: 3 seasons, both sources agree.
+    expect(byId.get('jared_rhoden')?.bio.yearsOfService).toBe(3);
     // A two-way-era rookie with no salary-site count waits for a rules call.
     expect(byId.get('alex_antetokounmpo')?.bio.yearsOfService).toBeNull();
   });
