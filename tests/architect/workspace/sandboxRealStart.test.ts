@@ -114,7 +114,7 @@ describe('the Sandbox free-agent pool', { timeout: 120_000 }, () => {
     // every player); unresolved players stay null for review.
     expect(
       start.freeAgents.filter((agent) => agent.bio.yearsOfService !== null)
-    ).toHaveLength(169);
+    ).toHaveLength(194);
     const byId = new Map(start.freeAgents.map((agent) => [agent.playerId, agent]));
     expect(byId.get('chris_paul')?.bio.yearsOfService).toBe(21);
     expect(byId.get('aaron_holiday')?.bio.yearsOfService).toBe(8);
@@ -122,8 +122,11 @@ describe('the Sandbox free-agent pool', { timeout: 120_000 }, () => {
     expect(byId.get('lonzo_ball')?.bio.yearsOfService).toBe(9);
     // Found once his NBA ID was corrected: 3 seasons, both sources agree.
     expect(byId.get('jared_rhoden')?.bio.yearsOfService).toBe(3);
-    // A two-way-era rookie with no salary-site count waits for a rules call.
-    expect(byId.get('alex_antetokounmpo')?.bio.yearsOfService).toBeNull();
+    // Two-way seasons count: a two-way rookie whose games cover every season
+    // he could have been on a roster has that many.
+    expect(byId.get('alex_antetokounmpo')?.bio.yearsOfService).toBe(1);
+    // A 2025-26 two-way contract without a game can't show a list day: blank.
+    expect(byId.get('tamar_bates')?.bio.yearsOfService).toBeNull();
   });
 
   it('carries every rostered years-of-service value from the years-of-service file', () => {
@@ -144,10 +147,14 @@ describe('the Sandbox free-agent pool', { timeout: 120_000 }, () => {
       expect(expected.has(id), id).toBe(true);
       expect(contract.yearsOfService, id).toBe(expected.get(id));
     }
-    // A 2026 draftee has 0; a salary-site count below the NBA floor stays blank.
+    // Every rostered player has a value: a 2026 draftee 0, an undrafted rookie
+    // signed after last season 0, and Gary Trent Jr. 8 (games in all 8 seasons
+    // since 2018; the salary site's 7 was short).
+    expect(rostered.every((c) => typeof c.yearsOfService === 'number')).toBe(true);
     const byId = new Map(rostered.map((c) => [String(c.player_id), c.yearsOfService]));
     expect(byId.get('aj_dybantsa')).toBe(0);
-    expect(byId.get('gary_trent_jr')).toBeNull();
+    expect(byId.get('tre_donaldson')).toBe(0);
+    expect(byId.get('gary_trent_jr')).toBe(8);
   });
 
   it('is stored in a new Sandbox, apart from every roster', async () => {

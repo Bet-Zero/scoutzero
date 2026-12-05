@@ -117,11 +117,12 @@ describe('free-agent signings in the Sandbox', { timeout: 120_000 }, () => {
 
   it('stops a minimum signing that needs years of service, with nothing saved', async () => {
     const store = await openReal();
-    // Alex Antetokounmpo's only seasons were two-way: unresolved, so it stops.
-    const result = await sign(store.scopeId, 'POR', 'alex_antetokounmpo', 'Minimum', 2_500_000);
+    // Tamar Bates held a 2025-26 two-way contract without a game, so a day on
+    // an NBA list can't be shown: unresolved, so it stops.
+    const result = await sign(store.scopeId, 'POR', 'tamar_bates', 'Minimum', 2_500_000);
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/years of service/i);
-    expect(await store.get('freeAgents/alex_antetokounmpo')).not.toBeNull();
+    expect(await store.get('freeAgents/tamar_bates')).not.toBeNull();
     expect(store.version.revision).toBe(0);
   });
 
