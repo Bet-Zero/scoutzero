@@ -5,18 +5,21 @@
  * Source: the NBA's own records (stats.nba.com). Each player is matched to his
  * NBA person ID, and his regular seasons played are read from the career
  * season list (`playercareerstats`). The salary site's count is the
- * cross-check. A year of service is a season on an NBA roster for at least one
- * regular-season day, so the two can differ for real reasons: a season spent
- * on a roster without playing counts but has no games, and two-way seasons
- * may or may not count. The rule therefore sets a value only when it is safe:
+ * other source. A year of service is a season on an NBA roster for at least
+ * one regular-season day, so the NBA's games list is a floor: a season spent
+ * on a roster without playing (injured) counts but has no games. In December
+ * 2026 every rostered disagreement checked was such a season, with the salary
+ * site counting it. One rule for every player:
  *
- *   - the two counts agree, or
- *   - the NBA count is 10 or more (10+ is one minimum-salary bracket, and the
- *     salary site's June 5 value cut off the second digit),
+ *   - NBA count 10 or more: the NBA count (10+ is one minimum-salary bracket,
+ *     and the salary site's June 5 value cut off the second digit);
+ *   - salary-site count at or above the NBA floor: the salary-site count;
+ *   - no NBA seasons, no salary-site count, drafted this season: 0;
+ *   - anything else (a count below the NBA floor, two-way-only careers,
+ *     unmatched players): null with the reason, for review.
  *
- * and otherwise leaves it null with the reason, for review. The NBA's
- * SEASON_EXP field is not used: it disagreed with both sources for most
- * players checked in December 2026.
+ * The NBA's SEASON_EXP field is not used: it disagreed with both sources for
+ * most players checked.
  *
  * Network: run where stats.nba.com is reachable. Behind a proxy, set
  * NODE_USE_ENV_PROXY=1 so Node's fetch uses HTTPS_PROXY.
@@ -65,9 +68,9 @@ const rows = (set: ResultSet) =>
 export function nameKey(name: string): string {
   return name
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[.'\-]/g, ' ')
+    .replace(/[.,'\u2018\u2019\-]/g, ' ')
     .replace(/\b(jr|sr|ii|iii|iv)\b/g, '')
     .split(/\s+/)
     .filter(Boolean)
@@ -123,8 +126,10 @@ export async function fetchRegularSeasons(nbaId: number): Promise<string[]> {
 
 export type YearsOfServiceStatus =
   | 'nba-and-salary-site-agree'
+  | 'salary-site-above-nba-floor'
   | 'nba-10-plus'
-  | 'sources-disagree'
+  | 'drafted-this-season'
+  | 'salary-site-below-nba-floor'
   | 'no-salary-site-count'
   | 'not-in-nba-index'
   | 'nba-lookup-failed';
@@ -133,15 +138,22 @@ export type YearsOfServiceStatus =
 export function decideYearsOfService(args: {
   nbaSeasons: number | null;
   salarySiteCount: number | null;
+  /** True for a player drafted in the start's own season (e.g. 2026 for 2026-27). */
+  draftedThisSeason?: boolean;
   status?: 'not-in-nba-index' | 'nba-lookup-failed';
 }): { yearsOfService: number | null; status: YearsOfServiceStatus } {
   if (args.status) return { yearsOfService: null, status: args.status };
   const { nbaSeasons, salarySiteCount } = args;
   if (nbaSeasons === null) return { yearsOfService: null, status: 'nba-lookup-failed' };
   if (nbaSeasons >= 10) return { yearsOfService: nbaSeasons, status: 'nba-10-plus' };
-  if (salarySiteCount === null)
-    return { yearsOfService: null, status: 'no-salary-site-count' };
+  if (salarySiteCount === null) {
+    return nbaSeasons === 0 && args.draftedThisSeason
+      ? { yearsOfService: 0, status: 'drafted-this-season' }
+      : { yearsOfService: null, status: 'no-salary-site-count' };
+  }
   if (salarySiteCount === nbaSeasons)
     return { yearsOfService: nbaSeasons, status: 'nba-and-salary-site-agree' };
-  return { yearsOfService: null, status: 'sources-disagree' };
+  if (salarySiteCount > nbaSeasons)
+    return { yearsOfService: salarySiteCount, status: 'salary-site-above-nba-floor' };
+  return { yearsOfService: null, status: 'salary-site-below-nba-floor' };
 }

@@ -10,7 +10,9 @@
  * start. Salary-site cross-check: a rostered player's count from the start
  * (bio.experience); a free agent's June 5, 2026 count plus 1 if he played
  * <through-season>. Known NBA IDs in player-scrape/shared/nba_ids_cache.json
- * are used before name matching. The run takes about 15 minutes.
+ * are used before name matching. The run takes about 15 minutes; with
+ * --reuse <previous-output.json> it reuses that run's NBA lookups and only
+ * fetches players it lacks (add --refresh to fetch everyone again).
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import {
@@ -20,7 +22,15 @@ import {
   matchNbaId,
 } from './nbaYearsOfService';
 
-const [startPath, freeAgentsPath, june5Path, throughSeason, outputPath] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const flag = (name: string) => {
+  const at = args.indexOf(name);
+  if (at < 0) return undefined;
+  const [, value] = args.splice(at, 2);
+  return value;
+};
+const reusePath = flag('--reuse');
+const [startPath, freeAgentsPath, june5Path, throughSeason, outputPath] = args;
 if (!startPath || !freeAgentsPath || !june5Path || !/^\d{4}-\d{2}$/.test(throughSeason ?? '') || !outputPath) {
   console.error(
     'Usage: buildNbaYearsOfService.cli.ts <start.json> <free-agents.json> <june5-release.json> <through-season> <output.json>'
@@ -40,6 +50,16 @@ const cachePath = 'player-scrape/shared/nba_ids_cache.json';
 const knownIds: Record<string, string> = existsSync(cachePath)
   ? JSON.parse(readFileSync(cachePath, 'utf8'))
   : {};
+
+type Previous = { playerId: string; nbaId: number | null; seasons?: string[] };
+const previous = new Map<string, Previous>(
+  reusePath && existsSync(reusePath)
+    ? (JSON.parse(readFileSync(reusePath, 'utf8')).players as Previous[])
+        .filter((record) => record.nbaId && Array.isArray(record.seasons))
+        .map((record) => [record.playerId, record])
+    : []
+);
+const draftSeasonYear = Number(throughSeason.slice(0, 4)) + 1;
 
 const intOrNull = (value: unknown) =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
@@ -86,14 +106,19 @@ for (const agent of freeAgentList.players) {
   });
 }
 
-const index = await loadNbaIndex(throughSeason);
+let indexCache: Awaited<ReturnType<typeof loadNbaIndex>> | null = null;
+const nbaIndex = async () => (indexCache ??= await loadNbaIndex(throughSeason));
 const records = [];
 for (const [i, subject] of subjects.entries()) {
   const known = Number(knownIds[subject.playerId]) || null;
-  const nbaId = matchNbaId(subject, index, known);
+  const reused = previous.get(subject.playerId);
+  const nbaId =
+    known ?? reused?.nbaId ?? matchNbaId(subject, await nbaIndex(), null);
   let seasons: string[] | null = null;
   let lookupFailed = false;
-  if (nbaId) {
+  if (nbaId && reused?.nbaId === nbaId && reused.seasons) {
+    seasons = reused.seasons.filter((season) => season <= throughSeason);
+  } else if (nbaId) {
     try {
       seasons = (await fetchRegularSeasons(nbaId)).filter((season) => season <= throughSeason);
     } catch {
@@ -105,6 +130,7 @@ for (const [i, subject] of subjects.entries()) {
   const decision = decideYearsOfService({
     nbaSeasons: seasons ? seasons.length : null,
     salarySiteCount,
+    draftedThisSeason: Number(String(subject.draftYear ?? '').slice(0, 4)) === draftSeasonYear,
     status: !nbaId ? 'not-in-nba-index' : lookupFailed ? 'nba-lookup-failed' : undefined,
   });
   records.push({
@@ -113,8 +139,7 @@ for (const [i, subject] of subjects.entries()) {
     group: subject.group,
     nbaId,
     nbaRegularSeasons: seasons ? seasons.length : null,
-    firstSeason: seasons?.[0] ?? null,
-    lastSeason: seasons?.at(-1) ?? null,
+    seasons,
     salarySiteCount,
     ...decision,
   });
