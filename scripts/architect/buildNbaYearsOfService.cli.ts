@@ -52,12 +52,25 @@ const knownIds: Record<string, string> = existsSync(cachePath)
   : {};
 
 type Previous = { playerId: string; nbaId: number | null; seasons?: string[] };
-const previous = new Map<string, Previous>(
+const previousFile =
   reusePath && existsSync(reusePath)
-    ? (JSON.parse(readFileSync(reusePath, 'utf8')).players as Previous[])
-        .filter((record) => record.nbaId && Array.isArray(record.seasons))
-        .map((record) => [record.playerId, record])
-    : []
+    ? (JSON.parse(readFileSync(reusePath, 'utf8')) as { throughSeason?: string; players: Previous[] })
+    : null;
+// A previous run's season lists stop at its own throughSeason. Reuse them
+// only when they reach the season asked for; otherwise every player is
+// fetched again so newly completed seasons are counted. Its NBA IDs are
+// still reused.
+const reuseSeasons =
+  typeof previousFile?.throughSeason === 'string' && previousFile.throughSeason >= throughSeason;
+if (previousFile && !reuseSeasons) {
+  console.error(
+    `--reuse file covers through ${String(previousFile.throughSeason)}; fetching seasons again for ${throughSeason}`
+  );
+}
+const previous = new Map<string, Previous>(
+  (previousFile?.players ?? [])
+    .filter((record) => record.nbaId)
+    .map((record) => [record.playerId, record])
 );
 const draftSeasonYear = Number(throughSeason.slice(0, 4)) + 1;
 
@@ -116,7 +129,7 @@ for (const [i, subject] of subjects.entries()) {
     known ?? reused?.nbaId ?? matchNbaId(subject, await nbaIndex(), null);
   let seasons: string[] | null = null;
   let lookupFailed = false;
-  if (nbaId && reused?.nbaId === nbaId && reused.seasons) {
+  if (nbaId && reuseSeasons && reused?.nbaId === nbaId && Array.isArray(reused.seasons)) {
     seasons = reused.seasons.filter((season) => season <= throughSeason);
   } else if (nbaId) {
     try {
