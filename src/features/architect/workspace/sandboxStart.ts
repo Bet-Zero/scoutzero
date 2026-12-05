@@ -21,10 +21,10 @@ export type SandboxStartPin = {
 };
 
 export const SANDBOX_START_PIN: SandboxStartPin = Object.freeze({
-  startId: 'scoutzero-start-2026-11-14-v3',
-  url: '/architect/sandbox-starts/scoutzero-start-2026-11-14-v3.json',
+  startId: 'scoutzero-start-2026-11-14-v4',
+  url: '/architect/sandbox-starts/scoutzero-start-2026-11-14-v4.json',
   sha256:
-    'sha256:6878e2e555b17bea73a648976f90df0367d3251c18957b07f230d03c640293ba',
+    'sha256:462d9d6ee02556d9ecf6db23eb0d156afb064bded74373a0a77e9ca4b74b087c',
 });
 
 /**

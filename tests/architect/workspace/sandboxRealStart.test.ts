@@ -42,7 +42,7 @@ import { buildSandboxFreeAgents } from '../../../scripts/architect/sandboxFreeAg
 
 const FILE = join(
   __dirname,
-  '../../../public/architect/sandbox-starts/scoutzero-start-2026-11-14-v3.json'
+  '../../../public/architect/sandbox-starts/scoutzero-start-2026-11-14-v4.json'
 );
 const NOW = () => '2026-11-30T00:00:00.000Z';
 let text: string;
@@ -122,6 +122,30 @@ describe('the Sandbox free-agent pool', { timeout: 120_000 }, () => {
     expect(byId.get('lonzo_ball')?.bio.yearsOfService).toBe(9);
     // A two-way-era rookie with no salary-site count waits for a rules call.
     expect(byId.get('alex_antetokounmpo')?.bio.yearsOfService).toBeNull();
+  });
+
+  it('carries every rostered years-of-service value from the years-of-service file', () => {
+    const file = JSON.parse(
+      readFileSync(
+        join(__dirname, '../../../scripts/architect/data/nba-years-of-service-2026-11-14.json'),
+        'utf8'
+      )
+    ) as { players: { playerId: string; yearsOfService: number | null }[] };
+    const expected = new Map(file.players.map((p) => [p.playerId, p.yearsOfService]));
+    const teams = (
+      JSON.parse(text) as { financial: { teams: Record<string, { activeContracts: Row[] }> } }
+    ).financial.teams;
+    const rostered = Object.values(teams).flatMap((team) => team.activeContracts);
+    expect(rostered.length).toBeGreaterThan(500);
+    for (const contract of rostered) {
+      const id = String(contract.player_id);
+      expect(expected.has(id), id).toBe(true);
+      expect(contract.yearsOfService, id).toBe(expected.get(id));
+    }
+    // A 2026 draftee has 0; a salary-site count below the NBA floor stays blank.
+    const byId = new Map(rostered.map((c) => [String(c.player_id), c.yearsOfService]));
+    expect(byId.get('aj_dybantsa')).toBe(0);
+    expect(byId.get('gary_trent_jr')).toBeNull();
   });
 
   it('is stored in a new Sandbox, apart from every roster', async () => {

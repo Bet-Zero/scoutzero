@@ -33,7 +33,7 @@ import { loadSandboxFreeAgents } from '@/features/architect/workspace/sandboxFre
 
 const FILE = join(
   __dirname,
-  '../../../public/architect/sandbox-starts/scoutzero-start-2026-11-14-v3.json'
+  '../../../public/architect/sandbox-starts/scoutzero-start-2026-11-14-v4.json'
 );
 let start: SandboxStart;
 
