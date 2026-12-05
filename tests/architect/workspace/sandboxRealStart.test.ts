@@ -96,6 +96,16 @@ describe('the Sandbox free-agent pool', { timeout: 120_000 }, () => {
         )
       ),
       players: list.players,
+      yearsOfService: new Map(
+        (
+          JSON.parse(
+            readFileSync(
+              join(__dirname, '../../../scripts/architect/data/nba-years-of-service-2026-11-14.json'),
+              'utf8'
+            )
+          ) as { players: { playerId: string; yearsOfService: number | null }[] }
+        ).players.map((record) => [record.playerId, record.yearsOfService])
+      ),
       rosteredPlayerIds: new Set(start.release.records.map((record) => record.playerId)),
     });
     expect(start.freeAgents).toEqual(rebuilt);

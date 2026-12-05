@@ -5,2159 +5,791 @@
   "players": [
     {
       "playerId": "aaron_holiday",
-      "displayName": "Aaron Holiday",
-      "yearsOfService": 8,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1628988,
-        "nbaRegularSeasons": 8,
-        "salarySiteCount": 8
-      }
+      "displayName": "Aaron Holiday"
     },
     {
       "playerId": "adam_flagler",
-      "displayName": "Adam Flagler",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641745,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Adam Flagler"
     },
     {
       "playerId": "adama_bal",
-      "displayName": "Adama Bal",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1642380,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Adama Bal"
     },
     {
       "playerId": "aj_lawson",
-      "displayName": "A.J. Lawson",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630639,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "A.J. Lawson"
     },
     {
       "playerId": "alec_burks",
-      "displayName": "Alec Burks",
-      "yearsOfService": 14,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 202692,
-        "nbaRegularSeasons": 14,
-        "salarySiteCount": 1
-      }
+      "displayName": "Alec Burks"
     },
     {
       "playerId": "aleksej_pokusevski",
-      "displayName": "Aleksej Pokusevski",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630197,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Aleksej Pokusevski"
     },
     {
       "playerId": "alex_antetokounmpo",
-      "displayName": "Alex Antetokounmpo",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1630828,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Alex Antetokounmpo"
     },
     {
       "playerId": "alex_ducas",
-      "displayName": "Alex Ducas",
-      "yearsOfService": 1,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1642505,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": 1
-      }
+      "displayName": "Alex Ducas"
     },
     {
       "playerId": "alex_len",
-      "displayName": "Alex Len",
-      "yearsOfService": 12,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 203458,
-        "nbaRegularSeasons": 12,
-        "salarySiteCount": 1
-      }
+      "displayName": "Alex Len"
     },
     {
       "playerId": "alex_reese",
-      "displayName": "Alex Reese",
-      "yearsOfService": 1,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1642024,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": 1
-      }
+      "displayName": "Alex Reese"
     },
     {
       "playerId": "alex_toohey",
-      "displayName": "Alex Toohey",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "not-in-nba-index"
-      }
+      "displayName": "Alex Toohey"
     },
     {
       "playerId": "alondes_williams",
-      "displayName": "Alondes Williams",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631214,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Alondes Williams"
     },
     {
       "playerId": "amir_coffey",
-      "displayName": "Amir Coffey",
-      "yearsOfService": 7,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1629599,
-        "nbaRegularSeasons": 7,
-        "salarySiteCount": 7
-      }
+      "displayName": "Amir Coffey"
     },
     {
       "playerId": "andre_jackson_jr",
-      "displayName": "Andre Jackson Jr.",
-      "yearsOfService": 3,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641748,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 3
-      }
+      "displayName": "Andre Jackson Jr."
     },
     {
       "playerId": "anton_watson",
-      "displayName": "Anton Watson",
-      "yearsOfService": 1,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641817,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": 1
-      }
+      "displayName": "Anton Watson"
     },
     {
       "playerId": "antonio_reeves",
-      "displayName": "Antonio Reeves",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641810,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Antonio Reeves"
     },
     {
       "playerId": "bez_mbeng",
-      "displayName": "Bez Mbeng",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1643016,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Bez Mbeng"
     },
     {
       "playerId": "bismack_biyombo",
-      "displayName": "Bismack Biyombo",
-      "yearsOfService": 15,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 202687,
-        "nbaRegularSeasons": 15,
-        "salarySiteCount": 2
-      }
+      "displayName": "Bismack Biyombo"
     },
     {
       "playerId": "blake_hinson",
-      "displayName": "Blake Hinson",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1642396,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Blake Hinson"
     },
     {
       "playerId": "bobi_klintman",
-      "displayName": "Bobi Klintman",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641752,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Bobi Klintman"
     },
     {
       "playerId": "bol_bol",
-      "displayName": "Bol Bol",
-      "yearsOfService": 6,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1629626,
-        "nbaRegularSeasons": 6,
-        "salarySiteCount": 6
-      }
+      "displayName": "Bol Bol"
     },
     {
       "playerId": "brandon_boston",
-      "displayName": "Brandon Boston Jr.",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630527,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Brandon Boston Jr."
     },
     {
       "playerId": "braxton_key",
-      "displayName": "Braxton Key",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630296,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Braxton Key"
     },
     {
       "playerId": "bruce_brown",
-      "displayName": "Bruce Brown",
-      "yearsOfService": 8,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1628971,
-        "nbaRegularSeasons": 8,
-        "salarySiteCount": 8
-      }
+      "displayName": "Bruce Brown"
     },
     {
       "playerId": "buddy_boeheim",
-      "displayName": "Buddy Boeheim",
-      "yearsOfService": 3,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631205,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 3
-      }
+      "displayName": "Buddy Boeheim"
     },
     {
       "playerId": "caleb_houstan",
-      "displayName": "Caleb Houstan",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631216,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Caleb Houstan"
     },
     {
       "playerId": "cam_reddish",
-      "displayName": "Cam Reddish",
-      "yearsOfService": 6,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1629629,
-        "nbaRegularSeasons": 6,
-        "salarySiteCount": 6
-      }
+      "displayName": "Cam Reddish"
     },
     {
       "playerId": "cam_thomas",
-      "displayName": "Cam Thomas",
-      "yearsOfService": 5,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630560,
-        "nbaRegularSeasons": 5,
-        "salarySiteCount": 5
-      }
+      "displayName": "Cam Thomas"
     },
     {
       "playerId": "cameron_payne",
-      "displayName": "Cameron Payne",
-      "yearsOfService": 11,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 1626166,
-        "nbaRegularSeasons": 11,
-        "salarySiteCount": 2
-      }
+      "displayName": "Cameron Payne"
     },
     {
       "playerId": "cedi_osman",
-      "displayName": "Cedi Osman",
-      "yearsOfService": 7,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1626224,
-        "nbaRegularSeasons": 7,
-        "salarySiteCount": 7
-      }
+      "displayName": "Cedi Osman"
     },
     {
       "playerId": "chimezie_metu",
-      "displayName": "Chimezie Metu",
-      "yearsOfService": 6,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1629002,
-        "nbaRegularSeasons": 6,
-        "salarySiteCount": 6
-      }
+      "displayName": "Chimezie Metu"
     },
     {
       "playerId": "chris_boucher",
-      "displayName": "Chris Boucher",
-      "yearsOfService": 9,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1628449,
-        "nbaRegularSeasons": 9,
-        "salarySiteCount": 9
-      }
+      "displayName": "Chris Boucher"
     },
     {
       "playerId": "chris_livingston",
-      "displayName": "Chris Livingston",
-      "yearsOfService": 3,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641753,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 3
-      }
+      "displayName": "Chris Livingston"
     },
     {
       "playerId": "chris_paul",
-      "displayName": "Chris Paul",
-      "yearsOfService": 21,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 101108,
-        "nbaRegularSeasons": 21,
-        "salarySiteCount": 3
-      }
+      "displayName": "Chris Paul"
     },
     {
       "playerId": "christian_koloko",
-      "displayName": "Christian Koloko",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1631132,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 4
-      }
+      "displayName": "Christian Koloko"
     },
     {
       "playerId": "christian_wood",
-      "displayName": "Christian Wood",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1626174,
-        "nbaRegularSeasons": 8,
-        "salarySiteCount": 9
-      }
+      "displayName": "Christian Wood"
     },
     {
       "playerId": "chucky_hepburn",
-      "displayName": "Chucky Hepburn",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1642935,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Chucky Hepburn"
     },
     {
       "playerId": "chuma_okeke",
-      "displayName": "Chuma Okeke",
-      "yearsOfService": 5,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1629643,
-        "nbaRegularSeasons": 5,
-        "salarySiteCount": 5
-      }
+      "displayName": "Chuma Okeke"
     },
     {
       "playerId": "cj_huntley",
-      "displayName": "CJ Huntley",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1643047,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "CJ Huntley"
     },
     {
       "playerId": "cody_zeller",
-      "displayName": "Cody Zeller",
-      "yearsOfService": 11,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 203469,
-        "nbaRegularSeasons": 11,
-        "salarySiteCount": 1
-      }
+      "displayName": "Cody Zeller"
     },
     {
       "playerId": "colby_jones",
-      "displayName": "Colby Jones",
-      "yearsOfService": 3,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641732,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 3
-      }
+      "displayName": "Colby Jones"
     },
     {
       "playerId": "cole_anthony",
-      "displayName": "Cole Anthony",
-      "yearsOfService": 6,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630175,
-        "nbaRegularSeasons": 6,
-        "salarySiteCount": 6
-      }
+      "displayName": "Cole Anthony"
     },
     {
       "playerId": "cole_swider",
-      "displayName": "Cole Swider",
-      "yearsOfService": 3,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631306,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 3
-      }
+      "displayName": "Cole Swider"
     },
     {
       "playerId": "cory_joseph",
-      "displayName": "Cory Joseph",
-      "yearsOfService": 14,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 202709,
-        "nbaRegularSeasons": 14,
-        "salarySiteCount": 1
-      }
+      "displayName": "Cory Joseph"
     },
     {
       "playerId": "curtis_jones",
-      "displayName": "Curtis Jones",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1642938,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Curtis Jones"
     },
     {
       "playerId": "dalano_banton",
-      "displayName": "Dalano Banton",
-      "yearsOfService": 5,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630625,
-        "nbaRegularSeasons": 5,
-        "salarySiteCount": 5
-      }
+      "displayName": "Dalano Banton"
     },
     {
       "playerId": "dalen_terry",
-      "displayName": "Dalen Terry",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631207,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Dalen Terry"
     },
     {
       "playerId": "damion_baugh",
-      "displayName": "Damion Baugh",
-      "yearsOfService": 1,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641878,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": 1
-      }
+      "displayName": "Damion Baugh"
     },
     {
       "playerId": "damion_lee",
-      "displayName": "Damion Lee",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1627814,
-        "nbaRegularSeasons": 7,
-        "salarySiteCount": 8
-      }
+      "displayName": "Damion Lee"
     },
     {
       "playerId": "daniel_theis",
-      "displayName": "Daniel Theis",
-      "yearsOfService": 8,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1628464,
-        "nbaRegularSeasons": 8,
-        "salarySiteCount": 8
-      }
+      "displayName": "Daniel Theis"
     },
     {
       "playerId": "dante_exum",
-      "displayName": "Dante Exum",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 203957,
-        "nbaRegularSeasons": 8,
-        "salarySiteCount": 9
-      }
+      "displayName": "Dante Exum"
     },
     {
       "playerId": "dariq_whitehead",
-      "displayName": "Dariq Whitehead",
-      "yearsOfService": 3,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641727,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 3
-      }
+      "displayName": "Dariq Whitehead"
     },
     {
       "playerId": "darius_brown",
-      "displayName": "Darius Brown II",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1642468,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Darius Brown II"
     },
     {
       "playerId": "david_duke_jr",
-      "displayName": "David Duke Jr.",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630561,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "David Duke Jr."
     },
     {
       "playerId": "david_roddy",
-      "displayName": "David Roddy",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631223,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "David Roddy"
     },
     {
       "playerId": "delon_wright",
-      "displayName": "Delon Wright",
-      "yearsOfService": 10,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 1626153,
-        "nbaRegularSeasons": 10,
-        "salarySiteCount": 1
-      }
+      "displayName": "Delon Wright"
     },
     {
       "playerId": "dillon_jones",
-      "displayName": "Dillon Jones",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641794,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Dillon Jones"
     },
     {
       "playerId": "dj_wilson",
-      "displayName": "D.J. Wilson",
-      "yearsOfService": 6,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1628391,
-        "nbaRegularSeasons": 6,
-        "salarySiteCount": 6
-      }
+      "displayName": "D.J. Wilson"
     },
     {
       "playerId": "doug_mcdermott",
-      "displayName": "Doug McDermott",
-      "yearsOfService": 12,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 203926,
-        "nbaRegularSeasons": 12,
-        "salarySiteCount": 2
-      }
+      "displayName": "Doug McDermott"
     },
     {
       "playerId": "drew_eubanks",
-      "displayName": "Drew Eubanks",
-      "yearsOfService": 8,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1629234,
-        "nbaRegularSeasons": 8,
-        "salarySiteCount": 8
-      }
+      "displayName": "Drew Eubanks"
     },
     {
       "playerId": "drew_peterson",
-      "displayName": "Drew Peterson",
-      "yearsOfService": 3,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641809,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 3
-      }
+      "displayName": "Drew Peterson"
     },
     {
       "playerId": "duane_washington_jr",
-      "displayName": "Duane Washington Jr.",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1630613,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 3
-      }
+      "displayName": "Duane Washington Jr."
     },
     {
       "playerId": "dwight_powell",
-      "displayName": "Dwight Powell",
-      "yearsOfService": 12,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 203939,
-        "nbaRegularSeasons": 12,
-        "salarySiteCount": 2
-      }
+      "displayName": "Dwight Powell"
     },
     {
       "playerId": "ej_liddell",
-      "displayName": "E.J. Liddell",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1630604,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 4
-      }
+      "displayName": "E.J. Liddell"
     },
     {
       "playerId": "elfrid_payton",
-      "displayName": "Elfrid Payton",
-      "yearsOfService": 9,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 203901,
-        "nbaRegularSeasons": 9,
-        "salarySiteCount": 9
-      }
+      "displayName": "Elfrid Payton"
     },
     {
       "playerId": "eli_john_ndiaye",
-      "displayName": "Eli Ndiaye",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "not-in-nba-index"
-      }
+      "displayName": "Eli Ndiaye"
     },
     {
       "playerId": "emanuel_miller",
-      "displayName": "Emanuel Miller",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641801,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Emanuel Miller"
     },
     {
       "playerId": "emoni_bates",
-      "displayName": "Emoni Bates",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641734,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Emoni Bates"
     },
     {
       "playerId": "enrique_freeman",
-      "displayName": "Enrique Freeman",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1642402,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Enrique Freeman"
     },
     {
       "playerId": "eric_gordon",
-      "displayName": "Eric Gordon",
-      "yearsOfService": 18,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 201569,
-        "nbaRegularSeasons": 18,
-        "salarySiteCount": 2
-      }
+      "displayName": "Eric Gordon"
     },
     {
       "playerId": "ethan_thompson",
-      "displayName": "Ethan Thompson",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1630679,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": 2
-      }
+      "displayName": "Ethan Thompson"
     },
     {
       "playerId": "eugene_omoruyi",
-      "displayName": "Eugene Omoruyi",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1630647,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 4
-      }
+      "displayName": "Eugene Omoruyi"
     },
     {
       "playerId": "garrison_mathews",
-      "displayName": "Garrison Mathews",
-      "yearsOfService": 7,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1629726,
-        "nbaRegularSeasons": 7,
-        "salarySiteCount": 7
-      }
+      "displayName": "Garrison Mathews"
     },
     {
       "playerId": "gary_harris",
-      "displayName": "Gary Harris",
-      "yearsOfService": 12,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 203914,
-        "nbaRegularSeasons": 12,
-        "salarySiteCount": 2
-      }
+      "displayName": "Gary Harris"
     },
     {
       "playerId": "guerschon_yabusele",
-      "displayName": "Guerschon Yabusele",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1627824,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Guerschon Yabusele"
     },
     {
       "playerId": "hayden_gray",
-      "displayName": "Hayden Gray",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1643060,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Hayden Gray"
     },
     {
       "playerId": "haywood_highsmith",
-      "displayName": "Haywood Highsmith",
-      "yearsOfService": 6,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1629312,
-        "nbaRegularSeasons": 6,
-        "salarySiteCount": 6
-      }
+      "displayName": "Haywood Highsmith"
     },
     {
       "playerId": "hunter_dickinson",
-      "displayName": "Hunter Dickinson",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1630621,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Hunter Dickinson"
     },
     {
       "playerId": "hunter_sallis",
-      "displayName": "Hunter Sallis",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1642282,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Hunter Sallis"
     },
     {
       "playerId": "hunter_tyson",
-      "displayName": "Hunter Tyson",
-      "yearsOfService": 3,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641816,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 3
-      }
+      "displayName": "Hunter Tyson"
     },
     {
       "playerId": "isaiah_livers",
-      "displayName": "Isaiah Livers",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630587,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Isaiah Livers"
     },
     {
       "playerId": "isaiah_stevens",
-      "displayName": "Isaiah Stevens",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641815,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Isaiah Stevens"
     },
     {
       "playerId": "jackson_rowe",
-      "displayName": "Jackson Rowe",
-      "yearsOfService": 1,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1642050,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": 1
-      }
+      "displayName": "Jackson Rowe"
     },
     {
       "playerId": "jacob_toppin",
-      "displayName": "Jacob Toppin",
-      "yearsOfService": 3,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631210,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 3
-      }
+      "displayName": "Jacob Toppin"
     },
     {
       "playerId": "jaden_ivey",
-      "displayName": "Jaden Ivey",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631093,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Jaden Ivey"
     },
     {
       "playerId": "jaden_springer",
-      "displayName": "Jaden Springer",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630531,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Jaden Springer"
     },
     {
       "playerId": "jae_crowder",
-      "displayName": "Jae Crowder",
-      "yearsOfService": 13,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 203109,
-        "nbaRegularSeasons": 13,
-        "salarySiteCount": 1
-      }
+      "displayName": "Jae Crowder"
     },
     {
       "playerId": "jahmir_young",
-      "displayName": "Jahmir Young",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1642443,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Jahmir Young"
     },
     {
       "playerId": "jahmyl_telfort",
-      "displayName": "Jahmyl Telfort",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1643141,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Jahmyl Telfort"
     },
     {
       "playerId": "jalen_bridges",
-      "displayName": "Jalen Bridges",
-      "yearsOfService": 1,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641779,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": 1
-      }
+      "displayName": "Jalen Bridges"
     },
     {
       "playerId": "jalen_hood_schifino",
-      "displayName": "Jalen Hood-Schifino",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641720,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Jalen Hood-Schifino"
     },
     {
       "playerId": "jared_butler",
-      "displayName": "Jared Butler",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630215,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Jared Butler"
     },
     {
       "playerId": "jared_rhoden",
-      "displayName": "Jared Rhoden",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "nba-lookup-failed",
-        "nbaId": 1631304
-      }
+      "displayName": "Jared Rhoden"
     },
     {
       "playerId": "jason_preston",
-      "displayName": "Jason Preston",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1630554,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 4
-      }
+      "displayName": "Jason Preston"
     },
     {
       "playerId": "javonte_cooke",
-      "displayName": "Javonte Cooke",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1631451,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Javonte Cooke"
     },
     {
       "playerId": "jaylen_martin",
-      "displayName": "Jaylen Martin",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1642922,
-        "nbaRegularSeasons": 0,
-        "salarySiteCount": 2
-      }
+      "displayName": "Jaylen Martin"
     },
     {
       "playerId": "jd_davison",
-      "displayName": "JD Davison",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631120,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "JD Davison"
     },
     {
       "playerId": "jeff_dowtin_jr",
-      "displayName": "Jeff Dowtin Jr.",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630288,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Jeff Dowtin Jr."
     },
     {
       "playerId": "jeff_green",
-      "displayName": "Jeff Green",
-      "yearsOfService": 18,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 201145,
-        "nbaRegularSeasons": 18,
-        "salarySiteCount": 2
-      }
+      "displayName": "Jeff Green"
     },
     {
       "playerId": "jeremy_sochan",
-      "displayName": "Jeremy Sochan",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631110,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Jeremy Sochan"
     },
     {
       "playerId": "joe_ingles",
-      "displayName": "Joe Ingles",
-      "yearsOfService": 12,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 204060,
-        "nbaRegularSeasons": 12,
-        "salarySiteCount": 2
-      }
+      "displayName": "Joe Ingles"
     },
     {
       "playerId": "john_konchar",
-      "displayName": "John Konchar",
-      "yearsOfService": 7,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1629723,
-        "nbaRegularSeasons": 7,
-        "salarySiteCount": 7
-      }
+      "displayName": "John Konchar"
     },
     {
       "playerId": "john_poulakidas",
-      "displayName": "John Poulakidas",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1642967,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "John Poulakidas"
     },
     {
       "playerId": "johnny_juzang",
-      "displayName": "Johnny Juzang",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630548,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Johnny Juzang"
     },
     {
       "playerId": "jonas_valanciunas",
-      "displayName": "Jonas Valanciunas",
-      "yearsOfService": 14,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 202685,
-        "nbaRegularSeasons": 14,
-        "salarySiteCount": 2
-      }
+      "displayName": "Jonas Valanciunas"
     },
     {
       "playerId": "josh_oduro",
-      "displayName": "Josh Oduro",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1642490,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Josh Oduro"
     },
     {
       "playerId": "josh_richardson",
-      "displayName": "Josh Richardson",
-      "yearsOfService": 10,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 1626196,
-        "nbaRegularSeasons": 10,
-        "salarySiteCount": 1
-      }
+      "displayName": "Josh Richardson"
     },
     {
       "playerId": "jt_thor",
-      "displayName": "JT Thor",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630550,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "JT Thor"
     },
     {
       "playerId": "juan_toscano_anderson",
-      "displayName": "Juan Toscano-Anderson",
-      "yearsOfService": 5,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1629308,
-        "nbaRegularSeasons": 5,
-        "salarySiteCount": 5
-      }
+      "displayName": "Juan Toscano-Anderson"
     },
     {
       "playerId": "justin_jackson",
-      "displayName": "Justin Jackson",
-      "yearsOfService": 7,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1628382,
-        "nbaRegularSeasons": 7,
-        "salarySiteCount": 7
-      }
+      "displayName": "Justin Jackson"
     },
     {
       "playerId": "kadary_richmond",
-      "displayName": "Kadary Richmond",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1642955,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Kadary Richmond"
     },
     {
       "playerId": "kai_jones",
-      "displayName": "Kai Jones",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1630539,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 4
-      }
+      "displayName": "Kai Jones"
     },
     {
       "playerId": "keaton_wallace",
-      "displayName": "Keaton Wallace",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1630811,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 3
-      }
+      "displayName": "Keaton Wallace"
     },
     {
       "playerId": "keita_bates_diop",
-      "displayName": "Keita Bates-Diop",
-      "yearsOfService": 6,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1628966,
-        "nbaRegularSeasons": 6,
-        "salarySiteCount": 6
-      }
+      "displayName": "Keita Bates-Diop"
     },
     {
       "playerId": "kelly_olynyk",
-      "displayName": "Kelly Olynyk",
-      "yearsOfService": 13,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 203482,
-        "nbaRegularSeasons": 13,
-        "salarySiteCount": 2
-      }
+      "displayName": "Kelly Olynyk"
     },
     {
       "playerId": "kennedy_chandler",
-      "displayName": "Kennedy Chandler",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631113,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Kennedy Chandler"
     },
     {
       "playerId": "kessler_edwards",
-      "displayName": "Kessler Edwards",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630556,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Kessler Edwards"
     },
     {
       "playerId": "kevin_knox_ii",
-      "displayName": "Kevin Knox II",
-      "yearsOfService": 7,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1628995,
-        "nbaRegularSeasons": 7,
-        "salarySiteCount": 7
-      }
+      "displayName": "Kevin Knox II"
     },
     {
       "playerId": "kevin_love",
-      "displayName": "Kevin Love",
-      "yearsOfService": 18,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 201567,
-        "nbaRegularSeasons": 18,
-        "salarySiteCount": 2
-      }
+      "displayName": "Kevin Love"
     },
     {
       "playerId": "killian_hayes",
-      "displayName": "Killian Hayes",
-      "yearsOfService": 6,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630165,
-        "nbaRegularSeasons": 6,
-        "salarySiteCount": 6
-      }
+      "displayName": "Killian Hayes"
     },
     {
       "playerId": "kj_martin",
-      "displayName": "KJ Martin",
-      "yearsOfService": 5,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630231,
-        "nbaRegularSeasons": 5,
-        "salarySiteCount": 5
-      }
+      "displayName": "KJ Martin"
     },
     {
       "playerId": "kj_simpson",
-      "displayName": "KJ Simpson",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1642354,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "KJ Simpson"
     },
     {
       "playerId": "kobi_simmons",
-      "displayName": "Kobi Simmons",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1628424,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 5
-      }
+      "displayName": "Kobi Simmons"
     },
     {
       "playerId": "koby_brea",
-      "displayName": "Koby Brea",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1642886,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Koby Brea"
     },
     {
       "playerId": "kylor_kelley",
-      "displayName": "Kylor Kelley",
-      "yearsOfService": 1,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630283,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": 1
-      }
+      "displayName": "Kylor Kelley"
     },
     {
       "playerId": "lamar_stevens",
-      "displayName": "Lamar Stevens",
-      "yearsOfService": 5,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630205,
-        "nbaRegularSeasons": 5,
-        "salarySiteCount": 5
-      }
+      "displayName": "Lamar Stevens"
     },
     {
       "playerId": "lester_quinones",
-      "displayName": "Lester Quinones",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1631204,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 4
-      }
+      "displayName": "Lester Quinones"
     },
     {
       "playerId": "lindy_waters_iii",
-      "displayName": "Lindy Waters III",
-      "yearsOfService": 5,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630322,
-        "nbaRegularSeasons": 5,
-        "salarySiteCount": 5
-      }
+      "displayName": "Lindy Waters III"
     },
     {
       "playerId": "lonnie_walker_iv",
-      "displayName": "Lonnie Walker IV",
-      "yearsOfService": 7,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1629022,
-        "nbaRegularSeasons": 7,
-        "salarySiteCount": 7
-      }
+      "displayName": "Lonnie Walker IV"
     },
     {
       "playerId": "lonzo_ball",
-      "displayName": "Lonzo Ball",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1628366,
-        "nbaRegularSeasons": 7,
-        "salarySiteCount": 9
-      }
+      "displayName": "Lonzo Ball"
     },
     {
       "playerId": "lucas_williamson",
-      "displayName": "Lucas Williamson",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1631351,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Lucas Williamson"
     },
     {
       "playerId": "luka_samanic",
-      "displayName": "Luka Samanic",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1629677,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 5
-      }
+      "displayName": "Luka Samanic"
     },
     {
       "playerId": "luke_travers",
-      "displayName": "Luke Travers",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631247,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Luke Travers"
     },
     {
       "playerId": "mac_mcclung",
-      "displayName": "Mac McClung",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630644,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Mac McClung"
     },
     {
       "playerId": "malaki_branham",
-      "displayName": "Malaki Branham",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631103,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Malaki Branham"
     },
     {
       "playerId": "malik_beasley",
-      "displayName": "Malik Beasley",
-      "yearsOfService": 9,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1627736,
-        "nbaRegularSeasons": 9,
-        "salarySiteCount": 9
-      }
+      "displayName": "Malik Beasley"
     },
     {
       "playerId": "marjon_beauchamp",
-      "displayName": "MarJon Beauchamp",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630699,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "MarJon Beauchamp"
     },
     {
       "playerId": "markieff_morris",
-      "displayName": "Markieff Morris",
-      "yearsOfService": 14,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 202693,
-        "nbaRegularSeasons": 14,
-        "salarySiteCount": 1
-      }
+      "displayName": "Markieff Morris"
     },
     {
       "playerId": "mason_jones",
-      "displayName": "Mason Jones",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630222,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Mason Jones"
     },
     {
       "playerId": "max_shulga",
-      "displayName": "Max Shulga",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1642917,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Max Shulga"
     },
     {
       "playerId": "maxi_kleber",
-      "displayName": "Maxi Kleber",
-      "yearsOfService": 9,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1628467,
-        "nbaRegularSeasons": 9,
-        "salarySiteCount": 9
-      }
+      "displayName": "Maxi Kleber"
     },
     {
       "playerId": "miles_kelly",
-      "displayName": "Miles Kelly",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1642939,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Miles Kelly"
     },
     {
       "playerId": "miles_norris",
-      "displayName": "Miles Norris",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "nba-lookup-failed",
-        "nbaId": 1641782
-      }
+      "displayName": "Miles Norris"
     },
     {
       "playerId": "monte_morris",
-      "displayName": "Monte Morris",
-      "yearsOfService": 9,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1628420,
-        "nbaRegularSeasons": 9,
-        "salarySiteCount": 9
-      }
+      "displayName": "Monte Morris"
     },
     {
       "playerId": "mouhamadou_gueye",
-      "displayName": "Mouhamadou Gueye",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631338,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Mouhamadou Gueye"
     },
     {
       "playerId": "nate_williams",
-      "displayName": "Nate Williams",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631466,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Nate Williams"
     },
     {
       "playerId": "nick_smith_jr",
-      "displayName": "Nick Smith Jr.",
-      "yearsOfService": 3,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641733,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 3
-      }
+      "displayName": "Nick Smith Jr."
     },
     {
       "playerId": "nigel_hayes_davis",
-      "displayName": "Nigel Hayes-Davis",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1628502,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": null
-      }
+      "displayName": "Nigel Hayes-Davis"
     },
     {
       "playerId": "ochai_agbaji",
-      "displayName": "Ochai Agbaji",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630534,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Ochai Agbaji"
     },
     {
       "playerId": "olivier_sarr",
-      "displayName": "Olivier Sarr",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630846,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Olivier Sarr"
     },
     {
       "playerId": "omer_yurtseven",
-      "displayName": "Omer Yurtseven",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1630209,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 5
-      }
+      "displayName": "Omer Yurtseven"
     },
     {
       "playerId": "oshae_brissett",
-      "displayName": "Oshae Brissett",
-      "yearsOfService": 6,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1629052,
-        "nbaRegularSeasons": 6,
-        "salarySiteCount": 6
-      }
+      "displayName": "Oshae Brissett"
     },
     {
       "playerId": "pat_connaughton",
-      "displayName": "Pat Connaughton",
-      "yearsOfService": 11,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 1626192,
-        "nbaRegularSeasons": 11,
-        "salarySiteCount": 2
-      }
+      "displayName": "Pat Connaughton"
     },
     {
       "playerId": "patrick_baldwin_jr",
-      "displayName": "Patrick Baldwin Jr.",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631116,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Patrick Baldwin Jr."
     },
     {
       "playerId": "pj_dozier",
-      "displayName": "PJ Dozier",
-      "yearsOfService": 7,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1628408,
-        "nbaRegularSeasons": 7,
-        "salarySiteCount": 7
-      }
+      "displayName": "PJ Dozier"
     },
     {
       "playerId": "reggie_jackson",
-      "displayName": "Reggie Jackson",
-      "yearsOfService": 14,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 202704,
-        "nbaRegularSeasons": 14,
-        "salarySiteCount": 1
-      }
+      "displayName": "Reggie Jackson"
     },
     {
       "playerId": "richaun_holmes",
-      "displayName": "Richaun Holmes",
-      "yearsOfService": 10,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 1626158,
-        "nbaRegularSeasons": 10,
-        "salarySiteCount": 1
-      }
+      "displayName": "Richaun Holmes"
     },
     {
       "playerId": "rob_dillingham",
-      "displayName": "Rob Dillingham",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1642265,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Rob Dillingham"
     },
     {
       "playerId": "robert_covington",
-      "displayName": "Robert Covington",
-      "yearsOfService": 11,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 203496,
-        "nbaRegularSeasons": 11,
-        "salarySiteCount": 1
-      }
+      "displayName": "Robert Covington"
     },
     {
       "playerId": "russell_westbrook",
-      "displayName": "Russell Westbrook",
-      "yearsOfService": 18,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 201566,
-        "nbaRegularSeasons": 18,
-        "salarySiteCount": 2
-      }
+      "displayName": "Russell Westbrook"
     },
     {
       "playerId": "seth_curry",
-      "displayName": "Seth Curry",
-      "yearsOfService": 12,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 203552,
-        "nbaRegularSeasons": 12,
-        "salarySiteCount": 2
-      }
+      "displayName": "Seth Curry"
     },
     {
       "playerId": "sharife_cooper",
-      "displayName": "Sharife Cooper",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1630536,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 3
-      }
+      "displayName": "Sharife Cooper"
     },
     {
       "playerId": "skal_labissiere",
-      "displayName": "Skal Labissiere",
-      "yearsOfService": 6,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1627746,
-        "nbaRegularSeasons": 6,
-        "salarySiteCount": 6
-      }
+      "displayName": "Skal Labissiere"
     },
     {
       "playerId": "spencer_dinwiddie",
-      "displayName": "Spencer Dinwiddie",
-      "yearsOfService": 11,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 203915,
-        "nbaRegularSeasons": 11,
-        "salarySiteCount": 1
-      }
+      "displayName": "Spencer Dinwiddie"
     },
     {
       "playerId": "stanley_umude",
-      "displayName": "Stanley Umude",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630649,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Stanley Umude"
     },
     {
       "playerId": "taelon_peter",
-      "displayName": "Taelon Peter",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1643007,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Taelon Peter"
     },
     {
       "playerId": "taj_gibson",
-      "displayName": "Taj Gibson",
-      "yearsOfService": 17,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 201959,
-        "nbaRegularSeasons": 17,
-        "salarySiteCount": 2
-      }
+      "displayName": "Taj Gibson"
     },
     {
       "playerId": "talen_horton_tucker",
-      "displayName": "Talen Horton-Tucker",
-      "yearsOfService": 6,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1629659,
-        "nbaRegularSeasons": 6,
-        "salarySiteCount": 6
-      }
+      "displayName": "Talen Horton-Tucker"
     },
     {
       "playerId": "tamar_bates",
-      "displayName": "Tamar Bates",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "not-in-nba-index"
-      }
+      "displayName": "Tamar Bates"
     },
     {
       "playerId": "taran_armstrong",
-      "displayName": "Taran Armstrong",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1642379,
-        "nbaRegularSeasons": 0,
-        "salarySiteCount": 1
-      }
+      "displayName": "Taran Armstrong"
     },
     {
       "playerId": "terence_davis",
-      "displayName": "Terence Davis",
-      "yearsOfService": 5,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1629056,
-        "nbaRegularSeasons": 5,
-        "salarySiteCount": 5
-      }
+      "displayName": "Terence Davis"
     },
     {
       "playerId": "terquavion_smith",
-      "displayName": "Terquavion Smith",
-      "yearsOfService": 1,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631173,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": 1
-      }
+      "displayName": "Terquavion Smith"
     },
     {
       "playerId": "terry_rozier",
-      "displayName": "Terry Rozier",
-      "yearsOfService": 10,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 1626179,
-        "nbaRegularSeasons": 10,
-        "salarySiteCount": 1
-      }
+      "displayName": "Terry Rozier"
     },
     {
       "playerId": "terry_taylor",
-      "displayName": "Terry Taylor",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630678,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Terry Taylor"
     },
     {
       "playerId": "thanasis_antetokounmpo",
-      "displayName": "Thanasis Antetokounmpo",
-      "yearsOfService": 7,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 203648,
-        "nbaRegularSeasons": 7,
-        "salarySiteCount": 7
-      }
+      "displayName": "Thanasis Antetokounmpo"
     },
     {
       "playerId": "toby_okani",
-      "displayName": "Toby Okani",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1643253,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Toby Okani"
     },
     {
       "playerId": "torrey_craig",
-      "displayName": "Torrey Craig",
-      "yearsOfService": 8,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1628470,
-        "nbaRegularSeasons": 8,
-        "salarySiteCount": 8
-      }
+      "displayName": "Torrey Craig"
     },
     {
       "playerId": "tosan_evbuomwan",
-      "displayName": "Tosan Evbuomwan",
-      "yearsOfService": 3,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641787,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 3
-      }
+      "displayName": "Tosan Evbuomwan"
     },
     {
       "playerId": "trevelin_queen",
-      "displayName": "Trevelin Queen",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630243,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Trevelin Queen"
     },
     {
       "playerId": "trevon_scott",
-      "displayName": "Trevon Scott",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630286,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Trevon Scott"
     },
     {
       "playerId": "trevor_keels",
-      "displayName": "Trevor Keels",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631211,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Trevor Keels"
     },
     {
       "playerId": "trey_jemison_iii",
-      "displayName": "Trey Jemison III",
-      "yearsOfService": 3,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641998,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 3
-      }
+      "displayName": "Trey Jemison III"
     },
     {
       "playerId": "tristan_enaruna",
-      "displayName": "Tristan Enaruna",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1642400,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Tristan Enaruna"
     },
     {
       "playerId": "tristan_thompson",
-      "displayName": "Tristan Thompson",
-      "yearsOfService": 13,
-      "yearsOfServiceSource": {
-        "status": "nba-10-plus",
-        "nbaId": 202684,
-        "nbaRegularSeasons": 13,
-        "salarySiteCount": 1
-      }
+      "displayName": "Tristan Thompson"
     },
     {
       "playerId": "tristen_newton",
-      "displayName": "Tristen Newton",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641803,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Tristen Newton"
     },
     {
       "playerId": "tyler_burton",
-      "displayName": "Tyler Burton",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "no-salary-site-count",
-        "nbaId": 1631174,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": null
-      }
+      "displayName": "Tyler Burton"
     },
     {
       "playerId": "tyler_smith",
-      "displayName": "Tyler Smith",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1641890,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Tyler Smith"
     },
     {
       "playerId": "tyrese_martin",
-      "displayName": "Tyrese Martin",
-      "yearsOfService": 3,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631213,
-        "nbaRegularSeasons": 3,
-        "salarySiteCount": 3
-      }
+      "displayName": "Tyrese Martin"
     },
     {
       "playerId": "tyson_etienne",
-      "displayName": "Tyson Etienne",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630623,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Tyson Etienne"
     },
     {
       "playerId": "tyty_washington_jr",
-      "displayName": "TyTy Washington Jr.",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631102,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "TyTy Washington Jr."
     },
     {
       "playerId": "ulrich_chomche",
-      "displayName": "Ulrich Chomche",
-      "yearsOfService": 1,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1642279,
-        "nbaRegularSeasons": 1,
-        "salarySiteCount": 1
-      }
+      "displayName": "Ulrich Chomche"
     },
     {
       "playerId": "vasilije_micic",
-      "displayName": "Vasilije Micic",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 203995,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Vasilije Micic"
     },
     {
       "playerId": "vince_williams_jr",
-      "displayName": "Vince Williams Jr.",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631246,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Vince Williams Jr."
     },
     {
       "playerId": "vlatko_cancar",
-      "displayName": "Vlatko Cancar",
-      "yearsOfService": null,
-      "yearsOfServiceSource": {
-        "status": "sources-disagree",
-        "nbaId": 1628427,
-        "nbaRegularSeasons": 5,
-        "salarySiteCount": 6
-      }
+      "displayName": "Vlatko Cancar"
     },
     {
       "playerId": "wendell_moore_jr",
-      "displayName": "Wendell Moore Jr.",
-      "yearsOfService": 4,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1631111,
-        "nbaRegularSeasons": 4,
-        "salarySiteCount": 4
-      }
+      "displayName": "Wendell Moore Jr."
     },
     {
       "playerId": "xavier_tillman",
-      "displayName": "Xavier Tillman",
-      "yearsOfService": 6,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1630214,
-        "nbaRegularSeasons": 6,
-        "salarySiteCount": 6
-      }
+      "displayName": "Xavier Tillman"
     },
     {
       "playerId": "yuki_kawamura",
-      "displayName": "Yuki Kawamura",
-      "yearsOfService": 2,
-      "yearsOfServiceSource": {
-        "status": "nba-and-salary-site-agree",
-        "nbaId": 1642530,
-        "nbaRegularSeasons": 2,
-        "salarySiteCount": 2
-      }
+      "displayName": "Yuki Kawamura"
     }
-  ],
-  "yearsOfServiceMethod": "Set where two sources agree: regular seasons played through 2025-26 (NBA career season list, stats.nba.com) and the salary site's June 5, 2026 count plus 2025-26; or from the NBA list alone at 10+ seasons. Otherwise null with the reason in yearsOfServiceSource.status.",
-  "yearsOfServiceCheckedAt": "2026-12-05"
+  ]
 }
