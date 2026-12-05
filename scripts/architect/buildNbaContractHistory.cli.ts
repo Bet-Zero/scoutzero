@@ -1,6 +1,6 @@
 /**
- * Collects contract and extension history for every player in a Sandbox
- * start from the NBA's records (nbaContractHistory.ts), next to the
+ * Collects contract and extension history for every rostered player in a
+ * Sandbox start from the NBA's records (nbaContractHistory.ts), next to the
  * years-of-service step and from the same source.
  *
  *   NODE_USE_ENV_PROXY=1 npx tsx scripts/architect/buildNbaContractHistory.cli.ts \
@@ -79,9 +79,11 @@ for (const record of (start.contracts as { records: ContractRecord[] }).records)
   contractsByPlayer.set(record.playerId, [...(contractsByPlayer.get(record.playerId) ?? []), record]);
 }
 
-const players = [];
+// Extensions are for players under contract: free agents are left out.
+const subjects = years.players.filter((player) => player.group === 'rostered');
 const failures: string[] = [];
-for (const [i, player] of years.players.entries()) {
+let done = 0;
+const collect = async (player: (typeof subjects)[number]) => {
   const transactions = player.nbaId ? byPlayer.get(player.nbaId) ?? [] : [];
   let awards = null;
   let teamSeasons = null;
@@ -114,17 +116,22 @@ for (const [i, player] of years.players.entries()) {
             : 'kind-differs',
     };
   });
-  players.push({
+  done += 1;
+  if (done % 50 === 0) console.error(`${done}/${subjects.length}`);
+  return {
     playerId: player.playerId,
     displayName: player.displayName,
-    group: player.group,
     nbaId: player.nbaId,
     transactions,
     awards,
     teamSeasons,
     contracts,
-  });
-  if ((i + 1) % 50 === 0) console.error(`${i + 1}/${years.players.length}`);
+  };
+};
+// A few lookups at a time; stats.nba.com slows down sharply above that.
+const players: Awaited<ReturnType<typeof collect>>[] = [];
+for (let at = 0; at < subjects.length; at += 4) {
+  players.push(...(await Promise.all(subjects.slice(at, at + 4).map(collect))));
 }
 
 const checks: Record<string, number> = {};
