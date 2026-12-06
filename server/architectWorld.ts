@@ -31,6 +31,7 @@ import {
   type SimulationPackageKind,
 } from '../functions/src/architect/simulationPackageSource.js';
 import { parseSimulationFinancialBaseline } from '../functions/src/architect/simulationFinancialBaseline.js';
+import { resolveSimulationPins } from '../functions/src/architect/startingSnapshots.js';
 import { parseSimulationDraftBaseline } from '../functions/src/architect/simulationDraftBaseline.js';
 import {
   reserveWorldInitialization,
@@ -86,8 +87,12 @@ export function worldHttpConfiguration(env: NodeJS.ProcessEnv) {
     (local ? origin.protocol !== 'http:' || !LOOPBACK.test(origin.host) : origin.protocol !== 'https:') ||
     env.SCOUTZERO_SIMULATION_LIVE !== 'true' ||
     env.SCOUTZERO_SIMULATION_PACKAGE_SOURCE !== 'firestore' ||
-    !SHA256.test(env.SCOUTZERO_SIMULATION_FINANCIAL_SHA256 ?? '') ||
-    !SHA256.test(env.SCOUTZERO_SIMULATION_DRAFT_SHA256 ?? '')
+    // Package pins come from the current starting snapshot in Firestore; the
+    // deployment's pins are only the fallback before the first snapshot.
+    (env.SCOUTZERO_SIMULATION_FINANCIAL_SHA256 != null &&
+      !SHA256.test(env.SCOUTZERO_SIMULATION_FINANCIAL_SHA256)) ||
+    (env.SCOUTZERO_SIMULATION_DRAFT_SHA256 != null &&
+      !SHA256.test(env.SCOUTZERO_SIMULATION_DRAFT_SHA256))
   ) {
     throw new Error('World HTTP runtime configuration is incomplete.');
   }
@@ -111,13 +116,21 @@ function serviceAccount(value: string | undefined, projectId: string) {
   };
 }
 
+/** Reads one package by the pins resolved for this request. */
 function packageLoader(db: Firestore, env: NodeJS.ProcessEnv) {
-  return async (kind: SimulationPackageKind) => {
+  return async (
+    kind: SimulationPackageKind,
+    pins: { financialSha256: string; draftSha256: string }
+  ) => {
     const bytes = await readSimulationPackageBytes(
       kind,
       undefined,
       async (id) => (await db.collection(PRIVATE_PACKAGES_COLLECTION).doc(id).get()).data()?.brotli,
-      env
+      {
+        ...env,
+        SCOUTZERO_SIMULATION_FINANCIAL_SHA256: pins.financialSha256,
+        SCOUTZERO_SIMULATION_DRAFT_SHA256: pins.draftSha256,
+      }
     );
     if (!bytes) throw new Error('Runtime package unavailable.');
     return bytes;
@@ -317,16 +330,27 @@ export function createArchitectWorldHandler(
       );
       if (!reservation.replay) {
         try {
+          // One read of the current snapshot per new World: both packages and
+          // the recorded pin come from the same snapshot.
+          // A copy is built from its parent World and reads no package.
+          const pins = data.parentWorldId
+            ? null
+            : await resolveSimulationPins(dependencies.db, env);
+          const pinsFor = () => {
+            if (!pins) throw new Error('A World copy reads no starting package.');
+            return pins;
+          };
           await initializeArchitectWorldService(
             dependencies.db,
             { data, auth: { uid: user.uid } },
             {
-              loadFinancial: async () => parseSimulationFinancialBaseline(await loadPackage('financial')),
-              loadDraft: async () => parseSimulationDraftBaseline(await loadPackage('draft')),
+              loadFinancial: async () =>
+                parseSimulationFinancialBaseline(await loadPackage('financial', pinsFor())),
+              loadDraft: async () => parseSimulationDraftBaseline(await loadPackage('draft', pinsFor())),
               loadFixtureDraft: () => null,
               loadRetained: (pin) =>
                 pin ? retainedContracts.load(pin) : retainedContracts.loadDefault(),
-              financialSha256: env.SCOUTZERO_SIMULATION_FINANCIAL_SHA256,
+              financialSha256: pins?.financialSha256,
               worldLifecycleVersion: 1,
               serverTimestamp: () => FieldValue.serverTimestamp(),
               commitWrites: async (build) => {
@@ -450,6 +474,34 @@ function logFailure(stage: string, error: unknown) {
   } catch {
     /* Logging must never change or block the reply. */
   }
+}
+
+/** The World server's own Firestore (same project and service identity). */
+export function worldDatabase(env: NodeJS.ProcessEnv): Firestore | null {
+  const config = worldHttpConfiguration(env);
+  if (!config) return null;
+  const name = 'architect-world-http';
+  const key = config.local
+    ? undefined
+    : serviceAccount(env.SCOUTZERO_WORLD_GOOGLE_CREDENTIALS, config.projectId);
+  const app =
+    getApps().find((a) => a.name === name) ??
+    initializeApp(
+      {
+        projectId: config.projectId,
+        ...(key
+          ? {
+              credential: cert({
+                projectId: config.projectId,
+                clientEmail: key.client_email,
+                privateKey: key.private_key,
+              }),
+            }
+          : {}),
+      },
+      name
+    );
+  return getFirestore(app);
 }
 
 let runtime: ReturnType<typeof createArchitectWorldHandler> | undefined;

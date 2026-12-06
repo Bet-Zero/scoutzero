@@ -1,8 +1,9 @@
 /**
  * Opens this browser's Sandbox: the stored one if it exists, otherwise a new
- * one built from the pinned public starting data by the same starting-world
- * builder a current World uses (PLAN_FINAL §3.1, §5). No account, network
- * write or Firestore document is involved.
+ * one built from the current public starting data by the same starting-world
+ * builder a current World uses (PLAN_FINAL §3.1, §5). The current start comes
+ * from the site's server (the current starting snapshot); no account, network
+ * write or Firestore access by the visitor is involved.
  *
  * The starting data is the current World's: 2026-27 contracts, every team's
  * finances and salary books, and draft picks (see sandboxStart.ts), plus the
@@ -17,8 +18,10 @@ import {
 import { baselineFromStartingPlan } from './sandboxBaseline';
 import {
   SANDBOX_START_PIN,
+  currentSandboxStartPin,
   loadSandboxStart,
   type SandboxStart,
+  type SandboxStartPin,
 } from './sandboxStart';
 import {
   SANDBOX_OWNER,
@@ -35,14 +38,16 @@ import type { WorkspaceData } from './workspaceStore';
 export { SANDBOX_OWNER };
 export const SANDBOX_NAME = 'Sandbox';
 
-/** The source version a new Sandbox starts on. */
-export const CURRENT_SANDBOX_SOURCE_VERSION = SANDBOX_START_PIN.startId;
+/** The start bundled with the app (used when no snapshot is reachable). */
+export const BUNDLED_SANDBOX_SOURCE_VERSION = SANDBOX_START_PIN.startId;
 
 export type BrowserSandboxDeps = {
   storage?: SandboxCheckpointStorage;
   /** The starting data's version (tests may pin another). */
   sourceVersion?: string;
   loadStart?: () => Promise<SandboxStart>;
+  /** The current start (default: asks the site's server). */
+  currentPin?: () => Promise<SandboxStartPin>;
   now?: () => string;
   newInstanceId?: () => string;
 };
@@ -86,7 +91,7 @@ function baselineBuilder(
         simulation: start.simulation,
         fixture: null,
         simulationDraft: start.simulationDraft,
-        financialSha256: SANDBOX_START_PIN.sha256,
+        financialSha256: start.sha256,
         serverTimestamp: now,
       })
     );
@@ -98,11 +103,17 @@ function baselineBuilder(
   };
 }
 
-function resolveDeps(deps: BrowserSandboxDeps) {
+async function resolveDeps(deps: BrowserSandboxDeps) {
+  const pin = deps.sourceVersion
+    ? null
+    : await (deps.currentPin ?? (() => currentSandboxStartPin()))();
   return {
     storage: deps.storage ? Promise.resolve(deps.storage) : defaultStorage(),
-    sourceVersion: deps.sourceVersion ?? CURRENT_SANDBOX_SOURCE_VERSION,
-    loadStart: deps.loadStart ?? (() => loadSandboxStart()),
+    sourceVersion: deps.sourceVersion ?? pin!.startId,
+    // The bundled start stands in only while the server is unreachable or no
+    // snapshot exists: it never replaces a Sandbox on a newer start.
+    fallback: Boolean(pin?.bundled),
+    loadStart: deps.loadStart ?? (() => loadSandboxStart(pin ?? undefined)),
     now: deps.now ?? (() => new Date().toISOString()),
   };
 }
@@ -111,7 +122,7 @@ function resolveDeps(deps: BrowserSandboxDeps) {
 export async function openBrowserSandbox(
   deps: BrowserSandboxDeps = {}
 ): Promise<SandboxStore> {
-  const resolved = resolveDeps(deps);
+  const resolved = await resolveDeps(deps);
   const storage = await resolved.storage;
   const buildBaseline = baselineBuilder(resolved.loadStart, resolved.now);
   let store = await openSandbox({
@@ -126,7 +137,8 @@ export async function openBrowserSandbox(
   // until the visitor resets it.
   if (
     store.version.sourceVersion !== resolved.sourceVersion &&
-    store.version.revision === 0
+    store.version.revision === 0 &&
+    !resolved.fallback
   ) {
     try {
       // Replace only the exact untouched checkpoint checked above: a move
@@ -158,7 +170,7 @@ export async function openBrowserSandbox(
 export async function resetBrowserSandbox(
   deps: BrowserSandboxDeps = {}
 ): Promise<SandboxStore> {
-  const resolved = resolveDeps(deps);
+  const resolved = await resolveDeps(deps);
   const store = await resetSandbox({
     storage: await resolved.storage,
     sourceVersion: resolved.sourceVersion,

@@ -62,6 +62,8 @@ const openReal = () =>
   });
 
 type Row = Record<string, unknown>;
+/** The site's server names this start as current. */
+const served = async () => ({ ...SANDBOX_START_PIN, bundled: false });
 
 describe('the public Sandbox starting data', () => {
   it('is the exact pinned file and carries no source identity', async () => {
@@ -333,7 +335,12 @@ describe('Sandbox on the real starting data', { timeout: 120_000 }, () => {
       buildBaseline: async (_version, scopeId) => ({ '': { worldId: scopeId } }),
     });
     registerActiveSandbox(null);
-    const replaced = await openBrowserSandbox({ storage, loadStart: async () => start, now: NOW });
+    const replaced = await openBrowserSandbox({
+      storage,
+      loadStart: async () => start,
+      currentPin: served,
+      now: NOW,
+    });
     expect(replaced.version.sourceVersion).toBe(SANDBOX_START_PIN.startId);
     expect(replaced.scopeId).not.toBe(old.scopeId);
 
@@ -348,8 +355,33 @@ describe('Sandbox on the real starting data', { timeout: 120_000 }, () => {
       tx.update('', { lastModifiedTeams: ['LAL'] });
     });
     registerActiveSandbox(null);
-    const reopened = await openBrowserSandbox({ storage: kept, loadStart: async () => start, now: NOW });
+    const reopened = await openBrowserSandbox({
+      storage: kept,
+      loadStart: async () => start,
+      currentPin: served,
+      now: NOW,
+    });
     expect(reopened.version.sourceVersion).toBe('older-start-v1');
+  });
+
+  it('never replaces a Sandbox while only the bundled start is available', async () => {
+    // Server unreachable or no snapshot yet: an untouched Sandbox on another
+    // (possibly newer) start stays as it is.
+    const storage = createMemorySandboxStorage();
+    const other = await openSandbox({
+      storage,
+      currentSourceVersion: 'scoutzero-start-2026-12-01-abcdef12',
+      now: NOW,
+      buildBaseline: async (_version, scopeId) => ({ '': { worldId: scopeId } }),
+    });
+    registerActiveSandbox(null);
+    const reopened = await openBrowserSandbox({
+      storage,
+      loadStart: async () => start,
+      currentPin: async () => SANDBOX_START_PIN,
+      now: NOW,
+    });
+    expect(reopened.scopeId).toBe(other.scopeId);
   });
 
   it('keeps a move another tab saved while the upgrade was being decided', async () => {
@@ -377,7 +409,12 @@ describe('Sandbox on the real starting data', { timeout: 120_000 }, () => {
         return real.readCheckpoint();
       },
     };
-    const reopened = await openBrowserSandbox({ storage: racing, loadStart: async () => start, now: NOW });
+    const reopened = await openBrowserSandbox({
+      storage: racing,
+      loadStart: async () => start,
+      currentPin: served,
+      now: NOW,
+    });
     expect(reopened.version).toMatchObject({ sourceVersion: 'older-start-v1', revision: 1 });
     expect(await reopened.get('')).toMatchObject({ lastModifiedTeams: ['LAL'] });
   });

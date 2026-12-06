@@ -3,6 +3,9 @@
     "api/architect/world.ts": {
       "maxDuration": 120,
       "includeFiles": "server/assets/contract-source-releases/*.json"
+    },
+    "api/architect/sandbox-start.ts": {
+      "maxDuration": 30
     }
   },
   "routes": [

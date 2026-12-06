@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { deployRules, createIndexes, client, printStatus } from '../../ops/scoutzero-google/operations.mjs';
-import { fetchApprovedArchive } from '../../ops/scoutzero-google/intake.mjs';
 
 const pr='projects/scoutzero-bf1ae';
 const releaseName=pr+'/releases/cloud.firestore';
@@ -106,26 +105,6 @@ test('client never follows redirects or exposes response bodies',async()=>{
   });
   await assert.rejects(call('https://firebaserules.googleapis.com/v1/',releaseName),err=>err.message.includes('403')&&!err.message.includes('these bytes'));
 });
-test('Linear intake pins issue/attachment/unsigned same-host and rejects wrong archive',async()=>{
-  const id='11111111-0000-0000-0000-000000000001';
-  await assert.rejects(fetchApprovedArchive('mock-key','not-a-guid',async()=>assert.fail('invalid ID must not use network')));
-  for(const url of ['https://attacker.test/upload','https://uploads.linear.app/item?signature=secret','https://uploads.linear.app/item']) {
-    let hits=0;
-    await assert.rejects(fetchApprovedArchive('mock-key',id,async (address,opts)=>{
-      assert.equal(opts.redirect,'error');
-      assert.equal(opts.headers.Authorization,'mock-key');
-      if(++hits===1){
-        assert.equal(address,'https://api.linear.app/graphql');
-        assert.equal(JSON.parse(opts.body).variables.id,id);
-        return Response.json({data:{attachment:{id,url,issue:{identifier:'BZE-243'}}}});
-      }
-      assert.equal(address.href,'https://uploads.linear.app/item');
-      return new Response('wrong-bytes');
-    }));
-    assert.equal(hits,url==='https://uploads.linear.app/item'?2:1);
-  }
-});
-
 test('protection requires live sole owner approval, main only and no admin bypass',async()=>{
   const {checkProtection}=await import('../../ops/scoutzero-google/protection.mjs');
   const name='scoutzero-google-rules';
@@ -227,7 +206,9 @@ test('strict owner request scope covers GitHub and native Codex, not automated r
       issue:{number:693,pull_request:{}},comment:{id:1234,body,user:owner},...overrides},
   });
   assert.equal(selectOperation(fixture()),'status');
-  assert.equal(selectOperation(fixture('/scoutzero-google packages',{comment:{id:956,body:'/scoutzero-google packages',user:owner,performed_via_github_app:{id:1144995}}})),'packages');
+  assert.equal(selectOperation(fixture('/scoutzero-google rules',{comment:{id:956,body:'/scoutzero-google rules',user:owner,performed_via_github_app:{id:1144995}}})),'rules');
+  // Starting data is published by the starting-snapshots job, not this one.
+  assert.equal(selectOperation(fixture('/scoutzero-google packages')),'');
   assert.equal(selectOperation(fixture('/scoutzero-google index-affected',{issue:{number:693}})),'index-affected');
   for(const invalid of [
     fixture('/scoutzero-google status ') ,fixture('/scoutzero-google status\n'),fixture('/scoutzero-google rules $(unsafe)'),

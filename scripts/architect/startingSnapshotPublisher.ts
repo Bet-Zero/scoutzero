@@ -1,0 +1,163 @@
+/**
+ * Builds the next Architect starting snapshot and publishes it to Firestore
+ * (functions/src/architect/startingSnapshots.ts).
+ *
+ * The next snapshot is the current one with the repository's collected NBA
+ * data applied: Mid-Levels in their slots and every player's years of
+ * service (worldPackageCorrections.ts), and the Sandbox's free-agent pool.
+ * Every existing check runs before anything is written:
+ *
+ *   - World creation's own package parsers and coverage checks;
+ *   - the full contract source check, source-trace scrub and private/public
+ *     World parity (publicSandboxStart.ts, startParity.ts);
+ *   - the free-agent pool's checks (sandboxFreeAgents.ts).
+ *
+ * A snapshot identical to the current one is not published again.
+ */
+import { createHash } from 'node:crypto';
+import { brotliDecompressSync } from 'node:zlib';
+import type { Firestore } from 'firebase-admin/firestore';
+import { parseSimulationDraftBaseline } from '../../functions/src/architect/simulationDraftBaseline';
+import { parseSimulationFinancialBaseline } from '../../functions/src/architect/simulationFinancialBaseline';
+import { PRIVATE_PACKAGES_COLLECTION } from '../../functions/src/architect/simulationPackageSource';
+import {
+  publishStartingSnapshot,
+  readCurrentStartingSnapshot,
+} from '../../functions/src/architect/startingSnapshots';
+import { buildPublicSandboxStart } from './publicSandboxStart';
+import { buildSandboxFreeAgents, withFreeAgents } from './sandboxFreeAgents';
+import { assertStartParity } from './startParity';
+import { correctWorldFinancialPackage, type YearsOfServiceRecord } from './worldPackageCorrections';
+
+const sha256 = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
+
+export type SnapshotData = {
+  /** scripts/architect/data/nba-years-of-service-<date>.json */
+  yearsOfService: { players: YearsOfServiceRecord[] };
+  /** scripts/architect/data/sandbox-free-agents-<date>.json */
+  freeAgents: { players: { playerId: string; displayName: string }[] };
+  /** server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json */
+  june5Release: unknown;
+};
+
+async function readPackage(db: Firestore, kind: 'financial' | 'draft', digest: string) {
+  const doc = await db.collection(PRIVATE_PACKAGES_COLLECTION).doc(`${kind}-${digest}`).get();
+  const brotli = doc.data()?.brotli;
+  if (!Buffer.isBuffer(brotli)) throw new Error(`The ${kind} package ${digest} is not in Firestore.`);
+  const bytes = brotliDecompressSync(brotli, { maxOutputLength: 32 * 1024 * 1024 });
+  if (sha256(bytes) !== digest) throw new Error(`The ${kind} package ${digest} does not match its name.`);
+  return bytes;
+}
+
+/** Everything a snapshot needs, checked; nothing is written. */
+export async function prepareStartingSnapshot(args: {
+  db: Firestore;
+  data: SnapshotData;
+  /** Used only before the first snapshot: the deployment's current pins. */
+  bootstrap?: { financialSha256: string; draftSha256: string };
+}) {
+  const current = await readCurrentStartingSnapshot(args.db);
+  const base = current ?? (args.bootstrap ? { ...args.bootstrap, snapshotId: null } : null);
+  if (!base) throw new Error('No current snapshot, and no bootstrap pins were given.');
+  const baseFinancial = await readPackage(args.db, 'financial', base.financialSha256);
+  const draftBytes = await readPackage(args.db, 'draft', base.draftSha256);
+
+  const corrected = correctWorldFinancialPackage(
+    JSON.parse(baseFinancial.toString('utf8')),
+    args.data.yearsOfService.players
+  );
+  const financialBytes = Buffer.from(JSON.stringify(corrected.financial));
+
+  // World creation's own checks, then the installer's coverage checks.
+  const finance = parseSimulationFinancialBaseline(financialBytes);
+  const draft = parseSimulationDraftBaseline(draftBytes);
+  if (
+    finance.seasonId !== draft.baseline.seasonId ||
+    finance.asOf !== draft.baseline.asOf ||
+    Object.keys(finance.teams).sort().join() !== Object.keys(draft.baseline.initialTeams).sort().join()
+  )
+    throw new Error('The financial and draft packages cover different dates or teams.');
+
+  // Source check, scrub and parity, then the free-agent pool.
+  const built = await buildPublicSandboxStart({ financialBytes, draftBytes });
+  const parityDocuments = assertStartParity(built);
+  const freeAgents = await buildSandboxFreeAgents({
+    june5Release: args.data.june5Release,
+    players: args.data.freeAgents.players,
+    yearsOfService: new Map(
+      args.data.yearsOfService.players.map((record) => [record.playerId, record.yearsOfService])
+    ),
+    rosteredPlayerIds: new Set(built.start.contracts.records.map((record) => record.playerId)),
+  });
+
+  // The snapshot's name comes from its contents.
+  const provisional = withFreeAgents(built.start as never, freeAgents, 'scoutzero-start-pending');
+  const financialSha256 = sha256(financialBytes);
+  const draftSha256 = sha256(draftBytes);
+  const key = sha256(`${financialSha256}|${draftSha256}|${provisional.sha256}`).slice(0, 12);
+  const snapshotId = `${finance.asOf.slice(0, 10)}-${key}`;
+  const startId = `scoutzero-start-${snapshotId}`;
+  const publicStart = withFreeAgents(built.start as never, freeAgents, startId);
+
+  return {
+    current,
+    unchanged: current?.snapshotId === snapshotId,
+    input: {
+      snapshotId,
+      asOf: finance.asOf,
+      seasonId: finance.seasonId,
+      financialBytes,
+      draftBytes,
+      startId,
+      publicStartText: publicStart.text,
+    },
+    summary: {
+      snapshotId,
+      previousSnapshotId: current?.snapshotId ?? null,
+      financialSha256,
+      draftSha256,
+      startSha256: publicStart.sha256,
+      mleSlotsMoved: corrected.mleMoved.map((entry) => `${entry.team}:${entry.slot}`),
+      rosteredYearsOfServiceChanged: corrected.yearsOfServiceChanges.length,
+      freeAgents: freeAgents.length,
+      freeAgentsWithYearsOfService: freeAgents.filter((agent) => agent.bio.yearsOfService != null)
+        .length,
+      parityDocuments,
+    },
+  };
+}
+
+/** Prepares, checks and (unless unchanged) publishes, then moves the current reference. */
+export async function publishNextStartingSnapshot(args: {
+  db: Firestore;
+  data: SnapshotData;
+  bootstrap?: { financialSha256: string; draftSha256: string };
+  publishedBy: string;
+  now: () => string;
+  dryRun?: boolean;
+}) {
+  const prepared = await prepareStartingSnapshot(args);
+  if (prepared.unchanged || args.dryRun)
+    return { published: false, unchanged: prepared.unchanged, ...prepared.summary };
+  const result = await publishStartingSnapshot(args.db, {
+    ...prepared.input,
+    checks: {
+      packageParsers: 'passed',
+      coverage: 'passed',
+      contractSourceCheck: 'passed',
+      sourceTraceScrub: 'passed',
+      worldParity: `passed (${prepared.summary.parityDocuments} documents)`,
+      freeAgentPool: 'passed',
+    },
+    publishedBy: args.publishedBy,
+    now: args.now,
+    expectedCurrentSnapshotId: prepared.current?.snapshotId ?? null,
+  });
+  return {
+    published: true,
+    unchanged: false,
+    referenceMoved: result.referenceMoved,
+    packagesCreated: result.packagesCreated,
+    ...prepared.summary,
+  };
+}

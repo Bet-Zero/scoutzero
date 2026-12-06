@@ -1,7 +1,7 @@
 import { readFileSync, appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const OPERATIONS = new Set(['status', 'rules', 'index-team', 'index-affected', 'packages']);
+const OPERATIONS = new Set(['status', 'rules', 'index-team', 'index-affected']);
 const REPOSITORY_ID = 997820257;
 const OWNER_ID = 205859440;
 const CODEX_APP_ID = 1144995;
