@@ -108,7 +108,16 @@ describe('the Sandbox free-agent pool', { timeout: 120_000 }, () => {
       ),
       rosteredPlayerIds: new Set(start.release.records.map((record) => record.playerId)),
     });
-    expect(start.freeAgents).toEqual(rebuilt);
+    // The bundled start predates the two-way rule (owner, 2026-12-05): the
+    // file only fills its blanks, never changes a value it has. Published
+    // snapshots are built from the file itself.
+    const withoutYears = (agents: typeof rebuilt) =>
+      agents.map((agent) => ({ ...agent, bio: { ...agent.bio, yearsOfService: null } }));
+    expect(withoutYears(start.freeAgents)).toEqual(withoutYears(rebuilt));
+    start.freeAgents.forEach((agent, index) => {
+      if (agent.bio.yearsOfService !== null)
+        expect(rebuilt[index].bio.yearsOfService, agent.playerId).toBe(agent.bio.yearsOfService);
+    });
     expect(start.freeAgents).toHaveLength(197);
     // Years of service comes from the years-of-service file (one rule for
     // every player); unresolved players stay null for review.
