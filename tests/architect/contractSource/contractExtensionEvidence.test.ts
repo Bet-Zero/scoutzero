@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  buildContractSourceRelease,
+  canonicalStringify,
+  contractSourceReleaseDigestMaterial,
+  sha256Digest,
+} from '@/features/architect/utils/contractSource';
+import { withExtensionEvidence } from '../../../scripts/architect/contractExtensionEvidence';
+
+const salaryRow = (season: string, salary: number) => ({
+  season, salary, capHit: salary, guaranteed: true, guaranteedAmount: salary,
+  option: null, optionUsed: null, optionDecisionDate: null, tradeBonus: null,
+  incentives: { likely: 0, unlikely: 0 },
+});
+
+async function basePackage() {
+  const artifactContent = JSON.stringify({
+    playerId: 'player_one',
+    teamCode: 'LAL',
+    contract: {
+      contractType: 'VETERAN CONTRACT', isExtension: false, isRookieScale: false,
+      signedUsing: 'Bird Exception', signingTeam: 'LAL', signingDate: 'July 6, 2024',
+      signingExecutive: null, signedByCurrentTeam: true,
+      startSeason: '2024-25', endSeason: '2026-27', contractLength: 3,
+      totalValue: 33000000, averageAnnualValue: 11000000, guaranteedValue: 33000000, guaranteedYears: 3,
+      salariesByYear: [salaryRow('2024-25', 10000000), salaryRow('2025-26', 11000000), salaryRow('2026-27', 12000000)],
+      noTradeClause: false, tradeKicker: null, tradeRestrictions: [], birdRights: null, freeAgency: null, tradeEligibility: null,
+    },
+    source: { provider: 'SalarySwish', playerPageUrl: 'https://salaryswish.com/players/player_one', scrapedAt: '2026-11-14T09:00:00Z' },
+    version: '1.0',
+  });
+  const artifactSha256 = await sha256Digest(artifactContent);
+  const input = {
+    releaseId: 'fixture-release',
+    releaseVersion: 1,
+    supersedes: null,
+    effectiveAt: '2026-11-14T09:28:06.158Z',
+    salaryCapYear: 2027,
+    observations: [{
+      observationId: `salaryswish:player_one:${artifactSha256.slice(-12)}`,
+      artifactPath: 'retained/player_one.json', artifactSha256,
+      sourceProvider: 'SalarySwish', sourceRecordVersion: '1.0',
+      observedAt: '2026-11-14T09:00:00Z', playerId: 'player_one', teamId: 'LAL', artifactContent,
+    }],
+  };
+  const releaseDigest = await sha256Digest(canonicalStringify(contractSourceReleaseDigestMaterial(input)));
+  const release = buildContractSourceRelease({ ...input, releaseDigest });
+  const artifact = JSON.stringify(release);
+  return {
+    classification: 'SIMULATION',
+    contractRelease: {
+      descriptor: {
+        releaseId: release.releaseId, releaseVersion: 1, releaseDigest,
+        artifactSha256: `sha256:${'0'.repeat(64)}`, filename: 'private-simulation-contract-release.json',
+      },
+      artifact,
+    },
+  } as Record<string, unknown>;
+}
+
+const data = {
+  history: {
+    throughDate: '2026-11-14',
+    checkedAt: '2026-12-05',
+    players: [{
+      playerId: 'player_one',
+      transactions: [{ date: '2024-07-06', kind: 'signed', team: 'LAL' }],
+      awards: [],
+      teamSeasons: { '2024-25': ['LAL'], '2025-26': ['LAL'] },
+    }],
+  },
+  yearsOfService: new Map([['player_one', 6]]),
+  league: {
+    signingSalaryCapYear: 2027,
+    salaryCaps: { '2027': 164_961_000 },
+    estimatedAveragePlayerSalary: null,
+    moratoriumEndsAt: '2026-07-06T12:00:00-04:00',
+    regularSeasonFirstDay: '2026-10-20',
+    firstGameDays: { '2026-27': '2026-10-20' },
+    document: {
+      provider: 'nba-communications', url: 'https://pr.nba.com/2026-27-salary-cap/', path: 'private:x.html',
+      sha256: `sha256:${'4'.repeat(64)}`, bytes: 1, retrievedAt: '2026-12-06T10:28:24Z', publishedAt: '2026-06-30',
+    },
+  },
+};
+
+const releaseOf = (financial: Record<string, unknown>) =>
+  JSON.parse((financial.contractRelease as { artifact: string }).artifact);
+
+describe('the publisher keeps the contract release in step with the rules', () => {
+  it('adds evidence as the next version, and the same data again changes nothing', async () => {
+    const first = await withExtensionEvidence(await basePackage(), data);
+    expect(first.releaseChanged).toBe(true);
+    expect(releaseOf(first.financial).releaseVersion).toBe(2);
+    const again = await withExtensionEvidence(first.financial, data);
+    expect(again.releaseChanged).toBe(false);
+    expect(again.financial).toBe(first.financial);
+  });
+
+  it('issues the next version when the rules change but the data does not', async () => {
+    const first = await withExtensionEvidence(await basePackage(), data);
+    // A release built by earlier rules: same data and digest, different evidence.
+    const earlier = releaseOf(first.financial);
+    earlier.records[0].resultingState.terms.extensionEvidence.awardEvidence.status = 'unknown';
+    const stale = { ...first.financial, contractRelease: { ...(first.financial.contractRelease as object), artifact: JSON.stringify(earlier) } };
+    const next = await withExtensionEvidence(stale, data);
+    expect(next.releaseChanged).toBe(true);
+    const rebuilt = releaseOf(next.financial);
+    expect(rebuilt.releaseVersion).toBe(3);
+    expect(rebuilt.supersedes).toMatchObject({ releaseVersion: 2, releaseDigest: earlier.releaseDigest });
+  });
+});
