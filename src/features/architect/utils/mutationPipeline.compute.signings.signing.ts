@@ -47,6 +47,13 @@ import type {
   MutationSigningCurrentState,
 } from './mutationPipeline';
 
+
+const EXCEPTION_NAMES: Record<string, string> = {
+  mle: 'Mid-Level Exception',
+  tpmle: 'Taxpayer Mid-Level Exception',
+  bae: 'Bi-annual Exception',
+  room: 'Room Mid-Level Exception',
+};
 export function resolveSigningMechanismForPipeline(
   contract: ArchitectMutationContract | null | undefined,
   signedUsing: string | null | undefined
@@ -538,7 +545,11 @@ export function consumeSigningExceptionUsage({
   if (!availability.enabled) {
     return {
       consumedExceptionKey: null,
-      error: `Cannot use ${mechanism} - canonical ${exceptionKey.toUpperCase()} owner is disabled.`,
+      error:
+        availability.totalAmount > 0 &&
+        availability.usedAmount >= availability.totalAmount
+          ? `Cannot use the ${EXCEPTION_NAMES[exceptionKey]}: this team has already used all of it this season.`
+          : `Cannot use ${mechanism} - canonical ${exceptionKey.toUpperCase()} owner is disabled.`,
     };
   }
   if (!availability.usable) {

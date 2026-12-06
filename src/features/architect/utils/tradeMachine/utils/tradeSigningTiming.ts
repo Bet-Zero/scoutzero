@@ -50,10 +50,18 @@ export function projectAmendmentTimingTerms(
         predecessor?.resultingState.terms.endSeason
       );
       const firstYear = originalEnd ? originalEnd + 1 : null;
+      // A Rookie Scale Extension extends a Rookie Scale Contract proper (CBA
+      // VII §7(b)). The terms carry the extended contract's own label, so an
+      // extension of a rookie-scale extension (a Veteran Extension, VII §7(a))
+      // would otherwise read as a Rookie Scale Extension.
+      const predecessorTerms = predecessor?.resultingState.terms;
+      const rookieScaleExtension =
+        predecessorTerms?.isRookieScale === true && predecessorTerms.isExtension !== true;
       return {
         ...terms,
         signingDate,
         isExtension: true,
+        isRookieScale: rookieScaleExtension,
         startSeason: firstYear ? toSeasonCode(firstYear) : null,
         salaries: firstYear
           ? terms.salaries.filter(

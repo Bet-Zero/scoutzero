@@ -625,12 +625,19 @@ export function validateCanonicalSigningExceptionAvailability({
   }
 
   if (!availability.enabled) {
+    const usedUp =
+      availability.totalAmount > 0 &&
+      availability.usedAmount >= availability.totalAmount;
     return {
       blocked: true,
-      reason: `${displayName} is disabled for this team`,
+      reason: usedUp
+        ? `${displayName} is already used up this season`
+        : `${displayName} is disabled for this team`,
       violation: {
         rule: 'exception_blocked',
-        message: `Cannot use ${displayName} - the canonical ${exceptionKey.toUpperCase()} owner is disabled for this team.`,
+        message: usedUp
+          ? `Cannot use ${displayName}: this team has already used all of it this season.`
+          : `Cannot use ${displayName} - the canonical ${exceptionKey.toUpperCase()} owner is disabled for this team.`,
         severity: 'error',
       },
     };
