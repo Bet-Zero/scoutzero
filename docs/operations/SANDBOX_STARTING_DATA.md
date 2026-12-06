@@ -204,7 +204,9 @@ the facts run through, not the date they were collected, with the World's
 date (owner decision, 2026-12-06). Contracts signed before July 1, 2015 have
 no complete transaction history in the feed, and the rules say so.
 
-The rules follow the 2023 CBA text (owner-supplied copy, SHA-256
+The rules follow the 2023 CBA text. The owner supplied the copy and
+accepted it as the rule source for these details, which the pinned rulebook
+names without spelling out (owner decision, 2026-12-06; SHA-256
 bf178ca0…7ab32):
 
 - Qualifying Veteran (I §1(yy)): some or all of each of the three preceding
