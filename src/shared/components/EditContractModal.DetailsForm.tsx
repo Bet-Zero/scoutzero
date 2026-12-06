@@ -531,10 +531,12 @@ export const ContractDetailsForm = ({
                             if (idx === 0) {
                               nextVal = clampFirstYearToGuardrails(parsed);
                             } else if (signingGuardrails.raisePct != null) {
+                              // A raise is capped at a share of the first
+                              // year's salary (CBA VII §5(a)), not compounded.
                               const prevSalary = arr[idx - 1] || 0;
-                              const allowed = Math.round(
-                                prevSalary * (1 + signingGuardrails.raisePct)
-                              );
+                              const allowed =
+                                prevSalary +
+                                Math.floor((arr[0] || 0) * signingGuardrails.raisePct);
                               nextVal = Math.min(parsed || 0, allowed);
                             }
                           }

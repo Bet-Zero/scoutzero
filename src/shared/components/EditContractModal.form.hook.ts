@@ -269,15 +269,12 @@ export const useEditContractModalForm = ({
       raisePct: number | null | undefined
     ): number[] => {
       const totalYears = Math.min(Math.max(years, 1), 5);
-      const series: number[] = [];
-      for (let i = 0; i < totalYears; i += 1) {
-        series.push(
-          i === 0
-            ? Math.round(firstYear)
-            : Math.round(series[i - 1] * (1 + (raisePct || 0)))
-        );
-      }
-      return series;
+      // Each raise is a share of the first year's salary, not compounded
+      // (CBA VII §5(a): "by no more than ... of the Salary for the first
+      // Salary Cap Year covered by the Contract").
+      const first = Math.round(firstYear);
+      const step = Math.floor(first * (raisePct || 0));
+      return Array.from({ length: totalYears }, (_, i) => first + step * i);
     },
     []
   );

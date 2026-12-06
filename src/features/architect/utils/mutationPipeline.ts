@@ -947,8 +947,9 @@ export async function applyWorldMutation({
     }
 
     // PHASE 4: PERSIST - Write to Firestore (ONLY place that writes)
-    // DEV DEBUG: Check for UID mismatch which causes PERMISSION_DENIED
-    if (import.meta.env.DEV) {
+    // DEV DEBUG: Check for UID mismatch which causes PERMISSION_DENIED.
+    // A Sandbox has no account owner, so the check does not apply to it.
+    if (import.meta.env.DEV && !isSandboxScopeId(worldId)) {
       try {
         const worldRef = worldMetadataRef(worldId);
         const { readWorldDoc } = await import(
