@@ -6,7 +6,9 @@ import {
   GovernedExtensionLeagueEvidenceZ,
 } from '@/schemas/governedExtension';
 import {
+  awardEvidence,
   buildExtensionEvidence,
+  designatedTeamRoute,
   projectedQualifyingVeteran,
   standardInstant,
   type LeagueSeasonFacts,
@@ -113,6 +115,7 @@ describe('extension evidence from the NBA records', () => {
       ],
     });
     expect(projectedQualifyingVeteran(waived, 'MIA', 2024)).toBe(false);
+    // A waiver claim keeps the clock only in the first of the three Seasons.
     const claimed = history({
       transactions: [
         { date: '2021-07-01', kind: 'signed', team: 'BOS' },
@@ -120,7 +123,8 @@ describe('extension evidence from the NBA records', () => {
         { date: '2023-01-07', kind: 'claimed', team: 'MIA' },
       ],
     });
-    expect(projectedQualifyingVeteran(claimed, 'MIA', 2024)).toBe(true);
+    expect(projectedQualifyingVeteran(claimed, 'MIA', 2024)).toBe(false);
+    expect(projectedQualifyingVeteran(claimed, 'MIA', 2025)).toBe(true);
     // Before the records: consecutive seasons with the team, or unknown.
     expect(
       projectedQualifyingVeteran(
@@ -130,6 +134,72 @@ describe('extension evidence from the NBA records', () => {
       )
     ).toBe(true);
     expect(projectedQualifyingVeteran(history(), 'MIA', 2016)).toBeNull();
+  });
+
+  it('decides the Designated service route from the first contract and trades (CBA II §7(a)(ii))', () => {
+    // First contract with LAC, traded to OKC within his first four cap years.
+    const sga = history({
+      transactions: [
+        { date: '2018-07-03', kind: 're-signed', team: 'LAC' },
+        { date: '2019-07-10', kind: 'traded', team: 'OKC', fromTeam: 'LAC' },
+        { date: '2021-08-06', kind: 're-signed', team: 'OKC' },
+      ],
+      teamSeasons: { '2018-19': ['LAC'], '2019-20': ['OKC'] },
+    });
+    expect(designatedTeamRoute(sga, 'OKC')).toBe('permitted-trade-history');
+    // A rookie signing with the prior team is not a change of team.
+    expect(
+      designatedTeamRoute(history({ transactions: [{ date: '2020-11-25', kind: 're-signed', team: 'MIA' }] }), 'MIA')
+    ).toBe('original-team');
+    // Traded in the fifth cap year under contract.
+    const late = history({
+      transactions: [
+        { date: '2018-07-03', kind: 'signed', team: 'LAC' },
+        { date: '2022-07-10', kind: 'traded', team: 'OKC', fromTeam: 'LAC' },
+      ],
+    });
+    expect(designatedTeamRoute(late, 'OKC')).toBe('ineligible');
+    // Changed teams as a free agent.
+    const moved = history({
+      transactions: [
+        { date: '2018-07-03', kind: 'signed', team: 'LAC' },
+        { date: '2020-07-10', kind: 'signed', team: 'OKC' },
+      ],
+    });
+    expect(designatedTeamRoute(moved, 'OKC')).toBe('ineligible');
+    // Career before the records begin.
+    expect(
+      designatedTeamRoute(
+        history({ transactions: [{ date: '2016-07-03', kind: 're-signed', team: 'MIA' }], teamSeasons: { '2014-15': ['MIA'] } }),
+        'MIA'
+      )
+    ).toBeNull();
+  });
+
+  it('applies the Higher Max Criteria (CBA II §7(a)(i))', () => {
+    const mvp = awardEvidence(history({ awards: [{ season: '2023-24', award: 'MVP' }] }), 2027);
+    expect(mvp).toMatchObject({ achievement: 'MVP', achievementSeason: '2023-24', qualificationWindowSatisfied: true, gameThresholdStatus: 'satisfied' });
+    expect(awardEvidence(history({ awards: [{ season: '2025-26', award: 'ALL_NBA' }] }), 2027)).toMatchObject({ achievement: 'ALL_NBA', qualificationWindowSatisfied: true });
+    expect(awardEvidence(history({ awards: [{ season: '2023-24', award: 'DPOY' }] }), 2027)).toMatchObject({ achievement: null, qualificationWindowSatisfied: false });
+    expect(
+      awardEvidence(history({ awards: [{ season: '2023-24', award: 'DPOY' }, { season: '2024-25', award: 'ALL_NBA' }] }), 2027)
+    ).toMatchObject({ qualificationWindowSatisfied: true, achievementSeason: '2024-25' });
+    expect(awardEvidence(history({ awards: [{ season: '2022-23', award: 'MVP' }] }), 2027).qualificationWindowSatisfied).toBe(false);
+  });
+
+  it('leaves the Higher Max pending for a Rookie Scale Contract (measured after the fourth Season)', () => {
+    const rookie = buildExtensionEvidence({
+      terms: { ...terms([row('2023-24', 5_000_000), row('2024-25', 5_200_000), row('2025-26', 5_400_000), row('2026-27', 7_000_000)], '2023-07-08'), isRookieScale: true, isExtension: false } as GovernedContractTerms,
+      teamId: 'MIA',
+      bio: { draftedBy: 'MIA', draftYear: 2023 },
+      sourceIdentity: identity,
+      // One honor only, in the Season immediately before signing.
+      history: history({ awards: [{ season: '2025-26', award: 'ALL_NBA' }], transactions: [{ date: '2023-07-08', kind: 're-signed', team: 'MIA' }] }),
+      historyObservedAt: '2026-11-20T10:00:00-05:00',
+      factsThrough: '2026-11-14',
+      league,
+    });
+    expect(rookie.contract.awardEvidence).toMatchObject({ status: 'unknown', qualificationWindowSatisfied: null });
   });
 
   it('builds contract and league evidence that the schemas accept', () => {
@@ -156,9 +226,9 @@ describe('extension evidence from the NBA records', () => {
       yearsOfServiceAtFirstExtendedSeason: 7,
       projectedQvfaAtOriginalExpiry: true,
       seasonsPlayedForCurrentTeam: 3,
-      // Not in the pinned rulebook's text yet: not derived (facts stay in the supplement).
-      designatedTeamRoute: null,
-      awardEvidence: { status: 'unknown', achievement: null },
+      // First signed with MIA, no team change: the original-team route.
+      designatedTeamRoute: 'original-team',
+      awardEvidence: { status: 'derived', achievement: null, qualificationWindowSatisfied: false },
     });
     expect(built.contract.originalCompensation[0].bonuses).toEqual([
       { bonusId: 'likely-incentives', classification: 'likely', amount: 500_000 },

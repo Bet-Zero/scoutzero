@@ -123,10 +123,13 @@ const SIGNINGS = new Set(['signed', 're-signed']);
 
 /**
  * Whether the player will be a Qualifying Veteran Free Agent when the
- * contract ends (CBA2-C14.2: three immediately preceding Seasons of Service
- * with the Prior Team, with the trade and waiver-claim continuity routes):
- * the clock runs through trades and claims and restarts on a free-agent move
- * to a new team or after clearing waivers. Null when the records cannot tell.
+ * contract ends. CBA I §1(yy) (CBA2-C14.2): Player Contracts covering some
+ * or all of each of the three preceding Seasons, exclusively with the Prior
+ * Team or changing Teams only (i) by trade, (ii) by waiver claim in the
+ * first of the three Seasons, or (iii) by signing with the Prior Team in the
+ * first of the three Seasons. So trades keep the clock; a claim or a signing
+ * with a new team (or after clearing waivers) starts it in that Season.
+ * Null when the records cannot tell.
  *
  * Only Contracts of three or more Seasons are extendable (CBA2-C16.23), and
  * such a Contract's own Seasons with its team (or a team that acquired it by
@@ -147,7 +150,10 @@ export function projectedQualifyingVeteran(
       waived = true;
       team = null;
     } else if (entry.kind === 'claimed') {
-      // A waiver claim keeps the player's prior service with the clock.
+      // A waiver claim keeps the clock only in the first of the three
+      // Seasons (CBA I §1(yy)(ii)): the claiming team's clock starts with it.
+      if (entry.team !== team || clockStartYear === null)
+        clockStartYear = seasonEndYearOfDate(entry.date);
       team = entry.team;
       waived = false;
     } else if (entry.kind === 'traded') {
@@ -176,13 +182,87 @@ export function projectedQualifyingVeteran(
 }
 
 /**
- * The Designated routes' trade-history window and the MVP, DPOY and All-NBA
- * lookbacks are not spelled out in the pinned rulebook (CBA2-C16.28 and
- * CBA2-C16.29 name them only), so they are not derived: the NBA's records of
- * trades and honors stay in the player-history supplement, and the rules
- * report these facts as not established until the rule text is pinned.
+ * The Designated Veteran service route, CBA II §7(a)(ii) and §7(c)(ii)(C):
+ * the player rendered his Years of Service for the Team with which he first
+ * executed a Player Contract, or changed Teams only by trade during the
+ * first four Salary Cap Years in which he was under a Player Contract.
+ * Null when his career began before the NBA's records do.
  */
-const AWARDS_NOT_ESTABLISHED: GovernedExtensionContractEvidence['awardEvidence'] = {
+export function designatedTeamRoute(
+  history: PlayerHistoryFacts,
+  teamId: string
+): GovernedExtensionContractEvidence['designatedTeamRoute'] {
+  const sorted = [...history.transactions].sort((a, b) => a.date.localeCompare(b.date));
+  const first = sorted.find((entry) => SIGNINGS.has(entry.kind));
+  if (!first || first.date < TRANSACTIONS_COVERAGE_START) return null;
+  const firstCapYear = seasonEndYearOfDate(first.date);
+  const earliestSeason = Object.keys(history.teamSeasons).sort()[0];
+  // Played before his first recorded signing: the career predates the records.
+  if (earliestSeason && endYear(earliestSeason)! < firstCapYear) return null;
+  let team = first.team;
+  let traded = false;
+  for (const entry of sorted.slice(sorted.indexOf(first) + 1)) {
+    if (entry.kind === 'traded') {
+      if (seasonEndYearOfDate(entry.date) > firstCapYear + 3) return 'ineligible';
+      traded = true;
+      team = entry.team;
+    } else if (SIGNINGS.has(entry.kind) || entry.kind === 'claimed') {
+      // Any change of Team other than by trade ends the route.
+      if (entry.team !== team) return 'ineligible';
+    }
+  }
+  if (team !== teamId) return null;
+  return traded ? 'permitted-trade-history' : 'original-team';
+}
+
+/**
+ * The Higher Max Criteria, CBA II §7(a)(i): All-NBA (first, second or third
+ * team) or Defensive Player of the Year in the immediately preceding Season
+ * or in two of the three immediately preceding Seasons, or MVP in one of the
+ * three immediately preceding Seasons; measured from the signing Salary Cap
+ * Year. A winner met the games requirement to be eligible for the honor
+ * (CBA XXIX §6(a)).
+ */
+export function awardEvidence(
+  history: PlayerHistoryFacts,
+  signingSalaryCapYear: number
+): GovernedExtensionContractEvidence['awardEvidence'] {
+  const window = [1, 2, 3].map((back) => seasonOf(signingSalaryCapYear - back));
+  const inWindow = history.awards.filter((a) => window.includes(a.season));
+  const mvp = inWindow.find((a) => a.award === 'MVP');
+  const honoredWith = (season: string) =>
+    inWindow.find((a) => a.season === season && (a.award === 'DPOY' || a.award === 'ALL_NBA'));
+  const honoredSeasons = window.filter((season) => honoredWith(season));
+  const qualifying = mvp
+    ? { achievement: 'MVP' as const, season: mvp.season }
+    : honoredWith(window[0]) || honoredSeasons.length >= 2
+      ? {
+          achievement: inWindow.some((a) => a.season === honoredSeasons[0] && a.award === 'DPOY')
+            ? ('DPOY' as const)
+            : ('ALL_NBA' as const),
+          season: honoredSeasons[0],
+        }
+      : null;
+  return qualifying
+    ? {
+        status: 'derived',
+        achievement: qualifying.achievement,
+        achievementSeason: qualifying.season,
+        qualificationWindowSatisfied: true,
+        gameThresholdStatus: 'satisfied',
+        determinationId: null,
+      }
+    : {
+        status: 'derived',
+        achievement: null,
+        achievementSeason: null,
+        qualificationWindowSatisfied: false,
+        gameThresholdStatus: 'unknown',
+        determinationId: null,
+      };
+}
+
+const HIGHER_MAX_PENDING: GovernedExtensionContractEvidence['awardEvidence'] = {
   status: 'unknown',
   achievement: null,
   achievementSeason: null,
@@ -206,8 +286,9 @@ export function buildExtensionEvidence(input: ExtensionEvidenceInput): {
     history.yearsOfService === null || firstExtended === null
       ? null
       : history.yearsOfService + (firstExtended - league.signingSalaryCapYear);
+  const rookieScaleContract = terms.isRookieScale === true && terms.isExtension !== true;
   const fourthSeason =
-    terms.isRookieScale === true && terms.isExtension !== true && input.bio.draftYear ? seasonOf(input.bio.draftYear + 4) : null;
+    rookieScaleContract && input.bio.draftYear ? seasonOf(input.bio.draftYear + 4) : null;
   const fourthSeasonFirstDay = fourthSeason ? league.firstGameDays[fourthSeason] : undefined;
   const compensation = originalCompensation(terms);
 
@@ -226,13 +307,19 @@ export function buildExtensionEvidence(input: ExtensionEvidenceInput): {
     seasonsPlayedForCurrentTeam: Object.values(history.teamSeasons).filter((teams) =>
       teams.includes(input.teamId)
     ).length,
-    designatedTeamRoute: null,
+    designatedTeamRoute: designatedTeamRoute(history, input.teamId),
     // The NBA's records list no renegotiation for current contracts.
     latestRenegotiationAt: unknownTemporal(),
     latestRenegotiationSalaryIncreasePercent: null,
     fourthSeasonFirstGameAt: fourthSeasonFirstDay ? standardInstant(fourthSeasonFirstDay) : unknownTemporal(),
     originalCompensation: compensation ?? [],
-    awardEvidence: AWARDS_NOT_ESTABLISHED,
+    // For a Rookie Scale Contract the Higher Max Criteria are measured as of
+    // the July 1 after the fourth Season (CBA II §7(a)(i)), after any
+    // extension is signed, so they stay pending. Otherwise they are measured
+    // when the Contract is executed (II §7(a)(ii), §7(c)(ii)).
+    awardEvidence: rookieScaleContract
+      ? HIGHER_MAX_PENDING
+      : awardEvidence(history, league.signingSalaryCapYear),
   };
 
   const capYear = firstExtended ?? league.signingSalaryCapYear;

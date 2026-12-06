@@ -164,9 +164,7 @@ const result = {
 console.log(JSON.stringify(result, null, 2));
 const ok =
   result.worldContracts > 500 &&
-  result.extensionStatus.ready > 450 &&
-  // Only rookie-scale extensions wait, for their rule text.
-  result.notReadyBecause.every((reason) => /rookie-scale extension/.test(reason)) &&
+  result.extensionStatus.ready === result.worldContracts &&
   result.allowed.allowed &&
   !result.refused.allowed;
 console.log(ok ? 'PROOF PASSED' : 'PROOF FAILED');
