@@ -594,7 +594,9 @@ describe('workflow-specific failure matrix', () => {
 
   it('extends a rookie-scale extension on the Veteran route (CBA VII §7(a)-(b))', () => {
     const baseline = baselineFor('veteran');
-    const state = (baseline.events[0] as any).resultingState;
+    const state = (baseline.events[0] as unknown as {
+      resultingState: Omit<GovernedContractState, 'stateDigest'> & { stateDigest?: string };
+    }).resultingState;
     state.terms.isRookieScale = true;
     state.terms.isExtension = true;
     delete state.stateDigest;
