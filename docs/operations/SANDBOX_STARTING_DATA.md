@@ -168,14 +168,16 @@ Scale deadlines). Collect them next to the history file:
 
 ```bash
 NODE_USE_ENV_PROXY=1 npx tsx scripts/architect/buildLeagueSeasonFacts.cli.ts \
-  docs/reference/cba/source-artifacts/post-canon/<season>-salary-cap.<sha256>.html \
+  <downloaded-copy-of-the-release>.html \
   https://pr.nba.com/<season>-salary-cap/ <published-date> <season> \
   scripts/architect/data/league-season-<season>.json
 ```
 
-The Salary Cap and moratorium end are read from the league's official
-release, saved in the repository with its SHA-256 in the name; the build
-stops if the release does not state them. First game days come from the
+The Salary Cap and moratorium end are read from a downloaded copy of the
+league's official release; the build stops if the release does not state
+them. The copy is an NBA source copy, so it stays out of this public
+repository; the file records the release's address and SHA-256, so anyone
+can download it again and check it. First game days come from the
 NBA's game log. The league does not publish the Estimated Average Player
 Salary, so it is recorded as unknown: the rules then allow a first extended
 salary up to 140% of the player's own final salary, and say why when a

@@ -2,12 +2,13 @@
  * Collects the league's season figures that extension rules need, next to
  * the NBA history steps and from the league's own records:
  *
- *   - the Salary Cap and the moratorium end, read from the league's retained
- *     official release (docs/reference/cba/source-artifacts/post-canon/);
+ *   - the Salary Cap and the moratorium end, read from a downloaded copy of
+ *     the league's official release (kept private: NBA source copies never go
+ *     in this public repository; the file records its address and SHA-256);
  *   - each season's first regular-season game day, from the NBA's game log.
  *
  *   NODE_USE_ENV_PROXY=1 npx tsx scripts/architect/buildLeagueSeasonFacts.cli.ts \
- *     <release.html> <release-url> <published-date> <season> <output.json>
+ *     <downloaded-release.html> <release-url> <published-date> <season> <output.json>
  *
  * The Estimated Average Player Salary is not published by the league, so it
  * is recorded as null; the extension rules then allow only the raise based
@@ -15,6 +16,7 @@
  */
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { fetchSeasonWindows } from './nbaContractHistory';
 
 const [htmlPath, url, publishedAt, season, outputPath] = process.argv.slice(2);
@@ -60,7 +62,8 @@ const facts = {
   document: {
     provider: 'nba-communications',
     url,
-    path: htmlPath,
+    // The copy stays private; its address and digest let anyone re-check it.
+    path: `private:${basename(htmlPath)}`,
     sha256,
     bytes: statSync(htmlPath).size,
     retrievedAt: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),

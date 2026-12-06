@@ -23,7 +23,7 @@
   "document": {
     "provider": "nba-communications",
     "url": "https://pr.nba.com/2026-27-salary-cap/",
-    "path": "docs/reference/cba/source-artifacts/post-canon/2026-27-salary-cap.42b04ae00c7cba1461b1e8cd4efa05dceb6468153802ed6818a36de6b8342180.html",
+    "path": "private:2026-27-salary-cap.42b04ae00c7cba1461b1e8cd4efa05dceb6468153802ed6818a36de6b8342180.html",
     "sha256": "sha256:42b04ae00c7cba1461b1e8cd4efa05dceb6468153802ed6818a36de6b8342180",
     "bytes": 28341,
     "retrievedAt": "2026-12-06T10:28:24Z",
