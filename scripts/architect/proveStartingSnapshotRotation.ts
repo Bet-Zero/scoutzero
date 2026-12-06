@@ -18,6 +18,7 @@ import { createArchitectWorldHandler } from '../../server/architectWorld';
 import { createSandboxStartHandler } from '../../server/sandboxStart';
 import { readCurrentStartingSnapshot } from '../../functions/src/architect/startingSnapshots';
 import { publishNextStartingSnapshot } from './startingSnapshotPublisher';
+import { LEAGUE_SEASON_PATH } from './contractExtensionEvidence';
 
 const host = process.env.FIRESTORE_EMULATOR_HOST ?? '';
 if (!/^127\.0\.0\.1:\d+$/.test(host)) throw new Error('Run against the local demo emulator only.');
@@ -124,6 +125,8 @@ const second = await publishNextStartingSnapshot({
     yearsOfService: years,
     freeAgents: json('scripts/architect/data/sandbox-free-agents-2026-11-14.json'),
     june5Release: json('server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'),
+    contractHistory: json('scripts/architect/data/nba-contract-history-2026-11-14.json'),
+    leagueSeason: json(LEAGUE_SEASON_PATH),
   },
   publishedBy: 'rotation proof (emulator)',
   now: () => new Date().toISOString(),

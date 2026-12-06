@@ -394,6 +394,120 @@ describe('BZE-274 deterministic retained-source release', () => {
   });
 });
 
+describe('retained NBA supplements give contracts extension evidence', () => {
+  async function supplement(
+    observationId: string,
+    kind: 'player-history' | 'league-season',
+    playerId: string | null,
+    facts: unknown,
+    factsThrough = '2026-06-01'
+  ) {
+    const artifactContent = JSON.stringify(facts);
+    return {
+      observationId,
+      kind,
+      artifactPath: `retained/${observationId}.json`,
+      artifactSha256: await sha256Digest(artifactContent),
+      sourceProvider: 'nba',
+      sourceUrl: 'nba-records',
+      observedAt: '2026-06-05T12:00:00Z',
+      factsThrough,
+      playerId,
+      artifactContent,
+    };
+  }
+  const leagueFacts = {
+    signingSalaryCapYear: 2026,
+    salaryCaps: { '2026': 154_647_000 },
+    estimatedAveragePlayerSalary: null,
+    moratoriumEndsAt: '2025-07-06T12:00:00-04:00',
+    regularSeasonFirstDay: '2025-10-21',
+    firstGameDays: {},
+    document: {
+      provider: 'league-office',
+      url: 'league-release:2025-26-salary-cap',
+      path: 'docs/league.html',
+      sha256: `sha256:${'5'.repeat(64)}`,
+      bytes: 1,
+      retrievedAt: '2026-06-05T12:00:00Z',
+      publishedAt: '2025-06-30',
+    },
+  };
+
+  async function build(factsThrough?: string) {
+    const supplements = {
+      league: await supplement('league:2025-26', 'league-season', null, leagueFacts),
+      playerHistories: [
+        await supplement(
+          'nba-history:player_one',
+          'player-history',
+          'player_one',
+          {
+            playerId: 'player_one',
+            yearsOfService: 5,
+            transactions: [{ date: '2025-07-01', kind: 'signed', team: 'LAL' }],
+            awards: [],
+            teamSeasons: { '2025-26': ['LAL'] },
+          },
+          factsThrough
+        ),
+      ],
+    };
+    const input = {
+      releaseId: 'with-supplements',
+      releaseVersion: 1,
+      supersedes: null,
+      effectiveAt: '2026-06-05T12:00:00Z',
+      salaryCapYear: 2026,
+      observations: [await observation('player_one', rawContract())],
+      supplements,
+    };
+    const releaseDigest = await sha256Digest(
+      canonicalStringify(contractSourceReleaseDigestMaterial(input))
+    );
+    return buildContractSourceRelease({ ...input, releaseDigest });
+  }
+
+  it('builds evidence tied to the record and verifies it', async () => {
+    const release = await build();
+    const terms = release.records[0].resultingState.terms;
+    expect(terms.extensionEvidence?.sourceIdentity).toMatchObject({
+      releaseDigest: release.releaseDigest,
+      sourceObservationId: release.records[0].sourceObservationId,
+    });
+    expect(terms.extensionEvidence).toMatchObject({
+      status: 'derived',
+      yearsOfServiceAtFirstExtendedSeason: 7, // 5 before 2025-26, plus 2025-26 and 2026-27
+      originalSignedAt: { value: '2025-07-01T12:00:00-04:00' },
+      factsThrough: { value: '2026-06-01' },
+    });
+    expect(terms.extensionLeagueEvidence?.salaryCap).toBe(154_647_000);
+    await expect(verifyContractSourceRelease(release, release)).resolves.toEqual(release);
+  });
+
+  it('refuses edited supplements and facts after the release date', async () => {
+    const release = await build();
+    const edited = structuredClone(release);
+    edited.supplements!.playerHistories[0].artifactContent = edited.supplements!.playerHistories[0].artifactContent.replace('"yearsOfService":5', '"yearsOfService":9');
+    await expect(verifyContractSourceRelease(edited, release)).rejects.toThrow(/artifact digest mismatch/);
+    const reDigested = structuredClone(edited);
+    reDigested.supplements!.playerHistories[0].artifactSha256 = await sha256Digest(
+      reDigested.supplements!.playerHistories[0].artifactContent
+    );
+    await expect(verifyContractSourceRelease(reDigested, release)).rejects.toThrow();
+    const late = await build('2026-06-30');
+    await expect(verifyContractSourceRelease(late, late)).rejects.toThrow(
+      /facts after the release date/
+    );
+  });
+
+  it('leaves releases without supplements and their digests as they were', async () => {
+    const plain = await releaseFor([await observation('player_one', rawContract())]);
+    expect(plain).not.toHaveProperty('supplements');
+    expect(plain.records[0].resultingState.terms.extensionEvidence).toBeUndefined();
+  });
+});
+
 describe('BZE-274 checked-in source release', () => {
   it('verifies the exact corpus and produces safe replayable world documents', async () => {
     const release = await verifyContractSourceRelease(

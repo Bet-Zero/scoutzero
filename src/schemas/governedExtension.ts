@@ -49,6 +49,12 @@ export const GovernedExtensionContractEvidenceZ = z.strictObject({
   evidenceVersion: z.literal(1),
   status: ContractEvidenceStatusZ,
   observedAt: ContractTemporalValueZ,
+  /**
+   * The last date the facts describe. Facts collected later about an earlier
+   * date are not hindsight; when present, this (not observedAt) is compared
+   * with the plan date.
+   */
+  factsThrough: ContractTemporalValueZ.optional(),
   sourceIdentity: GovernedExtensionSourceIdentityZ,
   transactionHistoryComplete: z.boolean(),
   originalSignedAt: ContractTemporalValueZ,
@@ -92,7 +98,17 @@ export const GovernedExtensionLeagueEvidenceZ = z.strictObject({
   signingSalaryCapYear: z.number().int(),
   firstExtendedSalaryCapYear: z.number().int(),
   salaryCap: MoneyZ,
-  estimatedAveragePlayerSalary: MoneyZ,
+  /**
+   * False when the first extended Season's Salary Cap is not published yet:
+   * salaryCap is then the signing Season's, a lower bound that may serve only
+   * as a ceiling, never as an exact amount. Absent means published.
+   */
+  salaryCapPublished: z.boolean().optional(),
+  /**
+   * Null when no published figure is retained: a raise is then checked only
+   * against the player's own final salary (the other arm cannot be confirmed).
+   */
+  estimatedAveragePlayerSalary: MoneyZ.nullable(),
   moratoriumEndsAt: ContractTemporalValueZ,
   regularSeasonFirstDay: ContractTemporalValueZ,
   source: z.strictObject({
@@ -102,6 +118,8 @@ export const GovernedExtensionLeagueEvidenceZ = z.strictObject({
     artifactSha256: z.string().regex(/^sha256:[0-9a-f]{64}$/),
     artifactBytes: z.number().int().positive(),
     retrievedAt: z.string(),
+    /** The document's own publication date; compared with the plan date when present. */
+    publishedAt: z.string().optional(),
   }),
 });
 

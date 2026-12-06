@@ -580,6 +580,90 @@ describe('workflow-specific failure matrix', () => {
     expect(result.success, JSON.stringify(result)).toBe(true);
   });
 
+  it('refuses an exact Designated Veteran share when that season\'s cap is not published', () => {
+    const published = decideGovernedExtension(request('designated-veteran'));
+    expect(published.success, JSON.stringify(published)).toBe(true);
+    const baseline = baselineFor('designated-veteran', {
+      leagueEvidence: { salaryCapPublished: false },
+    });
+    const result = decideGovernedExtension(request('designated-veteran', { baseline }));
+    expect(result.success).toBe(false);
+    if (!result.success)
+      expect(result.reasons.join(' ')).toMatch(/2027-28 Salary Cap is not published yet/);
+  });
+
+  it('offers no route for a rookie-scale extension until its rule is pinned', () => {
+    const baseline = baselineFor('veteran');
+    const state = (baseline.events[0] as any).resultingState;
+    state.terms.isRookieScale = true;
+    state.terms.isExtension = true;
+    delete state.stateDigest;
+    state.stateDigest = deterministicStateDigest(state);
+    const availability = inspectGovernedExtension({
+      authority: resolveGovernedExtensionLedgerAuthority({ baselineLedger: baseline, baselineSalaryCapYear: 2027 }),
+      worldAsOfDate: WORLD_DATE,
+      playerId: PLAYER_ID,
+      contractId: CONTRACT_ID,
+    });
+    expect(availability.status).toBe('needs-input');
+    expect(availability.allowedRoutes).toEqual([]);
+    expect(availability.reasons.join(' ')).toMatch(/rookie-scale extension/);
+  });
+
+  it('without a published league average, allows 140% of the final salary only', () => {
+    const baseline = baselineFor('veteran', {
+      leagueEvidence: { estimatedAveragePlayerSalary: null },
+    });
+    // 22M x 140% = 30.8M is allowed only when the league average is known.
+    const rejected = decideGovernedExtension(request('veteran', { baseline }));
+    expect(rejected.success).toBe(false);
+    if (!rejected.success)
+      expect(rejected.reasons.join(' ')).toMatch(/Estimated Average Player Salary is not published/);
+    const atOwn = proposal('veteran');
+    const first = 28_000_000; // 140% of the 20M final salary
+    atOwn.salariesByYear = atOwn.salariesByYear.map((row, index) => ({
+      ...row,
+      salaryExcludingIncentive: first + first * 0.08 * index,
+      regularSalary: first + first * 0.08 * index,
+    }));
+    const accepted = decideGovernedExtension(request('veteran', { baseline, proposal: atOwn }));
+    expect(accepted.success, JSON.stringify(accepted)).toBe(true);
+  });
+
+  it('judges hindsight by the date the facts run through, and by the league document date', () => {
+    const later = (over: Parameters<typeof baselineFor>[1]) =>
+      inspectGovernedExtension({
+        authority: resolveGovernedExtensionLedgerAuthority({
+          baselineLedger: baselineFor('veteran', over),
+          baselineSalaryCapYear: 2027,
+        }),
+        worldAsOfDate: WORLD_DATE,
+        playerId: PLAYER_ID,
+        contractId: CONTRACT_ID,
+      });
+    // Collected after the plan date, about facts through an earlier date: fine.
+    const collectedLater = later({
+      contractEvidence: {
+        observedAt: instant('2026-11-20T10:00:00-05:00'),
+        factsThrough: date('2026-10-01'),
+      },
+      leagueEvidence: {
+        source: { ...leagueEvidence().source, retrievedAt: '2026-11-20T10:00:00-05:00', publishedAt: '2026-06-30' },
+      },
+    });
+    expect(collectedLater.status, collectedLater.reasons.join(' ')).toBe('ready');
+    // Facts that run past the plan date are hindsight.
+    const factsAfter = later({ contractEvidence: { factsThrough: date('2026-11-14') } });
+    expect(factsAfter.reasons.join(' ')).toMatch(/describes facts after the Team Plan date/);
+    // Without dates of their own, the collection dates still decide.
+    const observedAfter = later({ contractEvidence: { observedAt: instant('2026-11-20T10:00:00-05:00') } });
+    expect(observedAfter.reasons.join(' ')).toMatch(/observed after the Team Plan date/);
+    const publishedAfter = later({
+      leagueEvidence: { source: { ...leagueEvidence().source, publishedAt: '2026-11-01' } },
+    });
+    expect(publishedAfter.reasons.join(' ')).toMatch(/published after the Team Plan date/);
+  });
+
   it('rejects the first-year Veteran ceiling and Regular Salary annual change by one cent', () => {
     const tooRich = proposal('veteran');
     tooRich.salariesByYear[0].salaryExcludingIncentive += 0.01;

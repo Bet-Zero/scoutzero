@@ -4,7 +4,8 @@
  *
  * The next snapshot is the current one with the repository's collected NBA
  * data applied: Mid-Levels in their slots and every player's years of
- * service (worldPackageCorrections.ts), and the Sandbox's free-agent pool.
+ * service (worldPackageCorrections.ts), extension evidence on every rostered
+ * contract (contractExtensionEvidence.ts), and the Sandbox's free-agent pool.
  * Every existing check runs before anything is written:
  *
  *   - World creation's own package parsers and coverage checks;
@@ -28,6 +29,8 @@ import { buildPublicSandboxStart } from './publicSandboxStart';
 import { buildSandboxFreeAgents, withFreeAgents } from './sandboxFreeAgents';
 import { assertStartParity } from './startParity';
 import { correctWorldFinancialPackage, type YearsOfServiceRecord } from './worldPackageCorrections';
+import { withExtensionEvidence, type NbaContractHistoryFile } from './contractExtensionEvidence';
+import type { LeagueSeasonFacts } from '../../src/features/architect/utils/contractSource/extensionEvidence';
 
 const sha256 = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
 
@@ -38,6 +41,10 @@ export type SnapshotData = {
   freeAgents: { players: { playerId: string; displayName: string }[] };
   /** server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json */
   june5Release: unknown;
+  /** scripts/architect/data/nba-contract-history-<date>.json */
+  contractHistory: NbaContractHistoryFile;
+  /** scripts/architect/data/league-season-<season>.json */
+  leagueSeason: LeagueSeasonFacts;
 };
 
 async function readPackage(db: Firestore, kind: 'financial' | 'draft', digest: string) {
@@ -66,7 +73,15 @@ export async function prepareStartingSnapshot(args: {
     JSON.parse(baseFinancial.toString('utf8')),
     args.data.yearsOfService.players
   );
-  const financialBytes = Buffer.from(JSON.stringify(corrected.financial));
+  const yearsOfService = new Map(
+    args.data.yearsOfService.players.map((record) => [record.playerId, record.yearsOfService])
+  );
+  const extended = await withExtensionEvidence(corrected.financial, {
+    history: args.data.contractHistory,
+    yearsOfService,
+    league: args.data.leagueSeason,
+  });
+  const financialBytes = Buffer.from(JSON.stringify(extended.financial));
 
   // World creation's own checks, then the installer's coverage checks.
   const finance = parseSimulationFinancialBaseline(financialBytes);
@@ -84,9 +99,7 @@ export async function prepareStartingSnapshot(args: {
   const freeAgents = await buildSandboxFreeAgents({
     june5Release: args.data.june5Release,
     players: args.data.freeAgents.players,
-    yearsOfService: new Map(
-      args.data.yearsOfService.players.map((record) => [record.playerId, record.yearsOfService])
-    ),
+    yearsOfService,
     rosteredPlayerIds: new Set(built.start.contracts.records.map((record) => record.playerId)),
   });
 
@@ -119,6 +132,8 @@ export async function prepareStartingSnapshot(args: {
       startSha256: publicStart.sha256,
       mleSlotsMoved: corrected.mleMoved.map((entry) => `${entry.team}:${entry.slot}`),
       rosteredYearsOfServiceChanged: corrected.yearsOfServiceChanges.length,
+      contractReleaseRebuilt: extended.releaseChanged,
+      contractsWithExtensionEvidence: extended.contractsWithEvidence,
       freeAgents: freeAgents.length,
       freeAgentsWithYearsOfService: freeAgents.filter((agent) => agent.bio.yearsOfService != null)
         .length,
@@ -145,6 +160,7 @@ export async function publishNextStartingSnapshot(args: {
       packageParsers: 'passed',
       coverage: 'passed',
       contractSourceCheck: 'passed',
+      extensionEvidence: `passed (${prepared.summary.contractsWithExtensionEvidence} contracts)`,
       sourceTraceScrub: 'passed',
       worldParity: `passed (${prepared.summary.parityDocuments} documents)`,
       freeAgentPool: 'passed',

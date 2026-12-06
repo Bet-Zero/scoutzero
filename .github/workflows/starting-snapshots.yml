@@ -11,6 +11,10 @@ on:
     paths:
       - scripts/architect/data/nba-years-of-service-*.json
       - scripts/architect/data/sandbox-free-agents-*.json
+      - scripts/architect/data/nba-contract-history-*.json
+      - scripts/architect/data/league-season-*.json
+      - scripts/architect/contractExtensionEvidence.ts
+      - src/features/architect/utils/contractSource/**
       - scripts/architect/worldPackageCorrections.ts
       - scripts/architect/sandboxMleSlots.ts
       - scripts/architect/startingSnapshotPublisher.ts

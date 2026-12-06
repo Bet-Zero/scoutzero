@@ -116,6 +116,20 @@ export async function verifyContractSourceRelease(
       );
     }
   });
+  if (release.supplements) {
+    const supplements = [release.supplements.league, ...release.supplements.playerHistories];
+    for (const supplement of supplements) {
+      if ((await sha256Digest(supplement.artifactContent)) !== supplement.artifactSha256)
+        throw new ContractSourceReleaseError(
+          `artifact digest mismatch for ${supplement.observationId}`
+        );
+      // Hindsight guard: supplements describe no later than the release date.
+      if (supplement.factsThrough > release.effectiveAt.slice(0, 10))
+        throw new ContractSourceReleaseError(
+          `${supplement.observationId} describes facts after the release date`
+        );
+    }
+  }
 
   const digestMaterial = contractSourceReleaseDigestMaterial({
     releaseId: release.releaseId,
@@ -124,6 +138,7 @@ export async function verifyContractSourceRelease(
     effectiveAt: release.effectiveAt,
     salaryCapYear: release.salaryCapYear,
     observations: release.observations,
+    supplements: release.supplements,
     sourceDescription: {
       retainedCorpus: release.source.retainedCorpus,
       limitations: release.source.limitations,
@@ -146,6 +161,7 @@ export async function verifyContractSourceRelease(
     effectiveAt: release.effectiveAt,
     salaryCapYear: release.salaryCapYear,
     observations: release.observations,
+    supplements: release.supplements,
     sourceDescription: {
       retainedCorpus: release.source.retainedCorpus,
       limitations: release.source.limitations,

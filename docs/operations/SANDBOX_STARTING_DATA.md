@@ -41,7 +41,8 @@ to the collected starting data reach `main`, daily, or by hand. It:
 1. Reads the current snapshot's packages from Firestore.
 2. Applies the repository's collected data: every team's Mid-Level in the slot
    its amount names, and every rostered player's years of service
-   (`worldPackageCorrections.ts`); then the free-agent pool.
+   (`worldPackageCorrections.ts`); extension evidence on every rostered
+   contract (`contractExtensionEvidence.ts`, below); then the free-agent pool.
 3. Runs every check: World creation's package parsers and coverage, the full
    contract source check (every contract rebuilt from its retained snapshot),
    the source-trace scrub, private/public World parity, and the free-agent
@@ -60,10 +61,13 @@ Locally, against the demo emulator (`FIRESTORE_EMULATOR_HOST=127.0.0.1:8082`):
 npx tsx scripts/architect/publishStartingSnapshot.cli.ts --target=emulator \
   [--dry-run] [--bootstrap-financial=<sha256> --bootstrap-draft=<sha256>]
 npx tsx scripts/architect/proveStartingSnapshotRotation.ts
+npx tsx scripts/architect/proveExtensionEvidence.ts
 ```
 
 The second command proves that a second snapshot changes what new Worlds and
 fresh Sandboxes start from and leaves a World from the first unchanged. The
+third proves a new World's contracts carry extension evidence and that the
+extension rules allow and refuse on it. The
 emulator must be the pinned version (`npm run cloud:setup`), which accepts a
 World's 8 MB first write.
 
@@ -154,5 +158,56 @@ and an extension should be one the NBA names as an extension. Mismatches are
 listed in `contracts[].check` for review.
 
 `--movement <file>` reads a saved copy of the feed instead of downloading it.
-Keep that copy private. This file holds the collected facts only; turning them
-into each contract's `extensionEvidence` is a separate, later step.
+Keep that copy private.
+
+### League season figures
+
+Extension limits also need the league's figures for the season: the Salary
+Cap, when the moratorium ends, and each season's first game day (Rookie
+Scale deadlines). Collect them next to the history file:
+
+```bash
+NODE_USE_ENV_PROXY=1 npx tsx scripts/architect/buildLeagueSeasonFacts.cli.ts \
+  <downloaded-copy-of-the-release>.html \
+  https://pr.nba.com/<season>-salary-cap/ <published-date> <season> \
+  scripts/architect/data/league-season-<season>.json
+```
+
+The Salary Cap and moratorium end are read from a downloaded copy of the
+league's official release; the build stops if the release does not state
+them. The copy is an NBA source copy, so it stays out of this public
+repository; the file records the release's address and SHA-256, so anyone
+can download it again and check it. First game days come from the
+NBA's game log. The league does not publish the Estimated Average Player
+Salary, so it is recorded as unknown: the rules then allow a first extended
+salary up to 140% of the player's own final salary, and say why when a
+proposal is above that. A later season's Salary Cap is not set until that
+season, so the current one stands in for it, marked as unpublished. It is
+used only as a ceiling (maximum salaries come out a little low, never high).
+A Designated Veteran salary must be an exact share of that season's cap, so
+those extensions are refused until the cap is published, with that reason.
+
+### From facts to extension evidence
+
+The publisher rebuilds the World package's contract release with each
+rostered player's NBA history (with years of service) and the league figures
+retained beside the contract pages. The same code that builds every contract
+record then adds its `extensionEvidence` and `extensionLeagueEvidence`, and
+the full source check rebuilds them, so the evidence is covered by the same
+check as the contract. The rebuilt release keeps its ID and gets the next
+version, naming the one it replaces; the same data again gives the same
+release.
+
+Signing times are not published: every signing date is taken at noon
+Eastern (owner decision, 2026-12-06). The extension rules compare the date
+the facts run through, not the date they were collected, with the World's
+date (owner decision, 2026-12-06). Contracts signed before July 1, 2015 have
+no complete transaction history in the feed, and the rules say so.
+
+Not derived yet, because the pinned rulebook names these rules without
+their detail: the Designated routes' trade-history window, the MVP, Defensive
+Player of the Year and All-NBA lookbacks, and which extension may follow a
+rookie-scale extension. The NBA facts for them are collected (in each
+player's history); the rules report them as not established, so Designated
+Veteran and Higher Max extensions, and extensions of rookie-scale
+extensions, are refused with that reason until the rule text is pinned.
