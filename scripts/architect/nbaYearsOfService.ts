@@ -15,8 +15,11 @@
  *   - salary-site count below the floor and NBA count 10 or more: the NBA
  *     count (the salary site's June 5 value cut off the second digit);
  *   - no NBA seasons, no salary-site count, drafted this season: 0;
- *   - anything else (a count below the NBA floor, two-way-only careers,
- *     unmatched players): null with the reason, for review.
+ *   - otherwise, when the NBA count equals every season he could have been
+ *     on a roster (his contracts in the NBA's transactions, since July 2015),
+ *     the NBA count: two-way seasons count like any other;
+ *   - anything else (a count below the NBA floor, a season under contract
+ *     without games, unmatched players): null with the reason, for review.
  *
  * The NBA's SEASON_EXP field is not used: it disagreed with both sources for
  * most players checked.
@@ -28,7 +31,7 @@
 export const NBA_STATS = 'https://stats.nba.com/stats';
 
 // stats.nba.com answers only requests that look like its own site's.
-const NBA_HEADERS: Record<string, string> = {
+export const NBA_HEADERS: Record<string, string> = {
   'User-Agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:120.0) Gecko/20100101 Firefox/120.0',
   Accept: 'application/json, text/plain, */*',
@@ -129,6 +132,7 @@ export type YearsOfServiceStatus =
   | 'salary-site-above-nba-floor'
   | 'nba-10-plus'
   | 'drafted-this-season'
+  | 'nba-every-possible-season'
   | 'salary-site-below-nba-floor'
   | 'no-salary-site-count'
   | 'not-in-nba-index'
@@ -140,6 +144,12 @@ export function decideYearsOfService(args: {
   salarySiteCount: number | null;
   /** True for a player drafted in the start's own season (e.g. 2026 for 2026-27). */
   draftedThisSeason?: boolean;
+  /**
+   * Seasons he could have been on an NBA roster for a regular-season day
+   * (contracts from the NBA's transactions, plus seasons with games). When
+   * the NBA count reaches it, the count is exact. Null when unknown.
+   */
+  possibleSeasons?: number | null;
   status?: 'not-in-nba-index' | 'nba-lookup-failed';
 }): { yearsOfService: number | null; status: YearsOfServiceStatus } {
   if (args.status) return { yearsOfService: null, status: args.status };
@@ -150,6 +160,14 @@ export function decideYearsOfService(args: {
   if (salarySiteCount !== null && salarySiteCount === nbaSeasons)
     return { yearsOfService: nbaSeasons, status: 'nba-and-salary-site-agree' };
   if (nbaSeasons >= 10) return { yearsOfService: nbaSeasons, status: 'nba-10-plus' };
+  if (salarySiteCount === null && nbaSeasons === 0 && args.draftedThisSeason)
+    return { yearsOfService: 0, status: 'drafted-this-season' };
+  // Two-way seasons count like any other (owner, 2026-12-05): a season on an
+  // active or inactive list for one regular-season day. Every season with a
+  // game is one; when those are all the seasons he could have been on a
+  // roster, nothing else can count.
+  if (args.possibleSeasons != null && args.possibleSeasons === nbaSeasons)
+    return { yearsOfService: nbaSeasons, status: 'nba-every-possible-season' };
   if (salarySiteCount === null) {
     return nbaSeasons === 0 && args.draftedThisSeason
       ? { yearsOfService: 0, status: 'drafted-this-season' }

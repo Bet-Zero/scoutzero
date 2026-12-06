@@ -62,14 +62,20 @@ NODE_USE_ENV_PROXY=1 npx tsx scripts/architect/buildNbaYearsOfService.cli.ts \
 ```
 
 One rule for every player (`scripts/architect/nbaYearsOfService.ts`). A year
-of service is a season on a roster for at least one regular-season day, so the
-NBA's games list is a floor (it misses seasons spent injured on a roster) and
-the salary site's count is used when it is at or above that floor. The NBA
-count repairs a salary-site count below the floor only at 10+ (the June 5
-value cut the second digit). A player drafted this season with no NBA seasons
-has 0. Everything else is null with the reason in `status`: a count below the
-floor under 10, two-way-only careers without a salary-site count (a rules
-decision), and unmatched players. Players the NBA lists under another name
+of service is a season on an NBA roster (active or inactive list) for at least
+one regular-season day; two-way seasons count the same way (owner,
+2026-12-05). The NBA's games list is a floor: a season with a game counts, and
+a season spent injured on a roster has none. The salary site's count is used
+when it is at or above that floor; the NBA count repairs a lower salary-site
+count at 10+ (the June 5 value cut the second digit). A player drafted this
+season with no NBA seasons has 0. Otherwise, when the player's NBA games cover
+every season he could have been on a roster, the NBA count is exact: his
+contracts come from the NBA's player-movement feed (a camp deal waived before
+a season's first game gives no day of it), and each season's first and last
+game day from the NBA's game log. Everything else is null with the reason in
+`status`: a season under contract without a game, a count below the floor that
+no rule settles, and unmatched players. Pass `--movement <saved-feed.json>` to
+reuse a saved copy of the feed (keep it private). Players the NBA lists under another name
 belong in `player-scrape/shared/nba_ids_cache.json`. The NBA's `SEASON_EXP`
 field is not used; it disagreed with both sources for most players.
 
@@ -92,3 +98,32 @@ Each team's Mid-Level is placed in `mle`, `taxpayerMle` or `room` by its
 amount (`scripts/architect/sandboxMleSlots.ts`, the same rule the team
 scraper now applies): the salary site's team page does not name the type, and
 each Salary Cap Year has one official amount per type.
+
+## Contract and extension history
+
+Extensions need each contract's history: trades and renegotiations since it
+was signed, seasons with the current team, whether the player stayed with
+his drafting team, and MVP, Defensive Player of the Year and All-NBA
+selections. Collect them from the NBA's records, next to the years-of-service
+step and from the same source:
+
+```bash
+NODE_USE_ENV_PROXY=1 npx tsx scripts/architect/buildNbaContractHistory.cli.ts \
+  <start.json> scripts/architect/data/nba-years-of-service-<start-date>.json \
+  <start-date> <last-completed-season> \
+  scripts/architect/data/nba-contract-history-<start-date>.json
+```
+
+It reads the NBA's player-movement feed (every signing, trade, waiver, claim
+and contract conversion since July 1, 2015; signings name the contract kind,
+such as Veteran Extension or Two-Way Contract), awards (`playerawards`) and
+teams by season (`playercareerstats`). Only structured facts are kept, never
+the NBA's text. Later transactions and seasons are left out, so the file
+describes the league on the start's date. Each rostered contract is checked:
+the salary site's signing date should match an NBA signing within three days,
+and an extension should be one the NBA names as an extension. Mismatches are
+listed in `contracts[].check` for review.
+
+`--movement <file>` reads a saved copy of the feed instead of downloading it.
+Keep that copy private. This file holds the collected facts only; turning them
+into each contract's `extensionEvidence` is a separate, later step.
