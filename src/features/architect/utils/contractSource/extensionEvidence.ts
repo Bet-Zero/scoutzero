@@ -262,6 +262,15 @@ export function awardEvidence(
       };
 }
 
+const HIGHER_MAX_PENDING: GovernedExtensionContractEvidence['awardEvidence'] = {
+  status: 'unknown',
+  achievement: null,
+  achievementSeason: null,
+  qualificationWindowSatisfied: null,
+  gameThresholdStatus: 'unknown',
+  determinationId: null,
+};
+
 export function buildExtensionEvidence(input: ExtensionEvidenceInput): {
   contract: GovernedExtensionContractEvidence;
   league: GovernedExtensionLeagueEvidence;
@@ -277,8 +286,9 @@ export function buildExtensionEvidence(input: ExtensionEvidenceInput): {
     history.yearsOfService === null || firstExtended === null
       ? null
       : history.yearsOfService + (firstExtended - league.signingSalaryCapYear);
+  const rookieScaleContract = terms.isRookieScale === true && terms.isExtension !== true;
   const fourthSeason =
-    terms.isRookieScale === true && terms.isExtension !== true && input.bio.draftYear ? seasonOf(input.bio.draftYear + 4) : null;
+    rookieScaleContract && input.bio.draftYear ? seasonOf(input.bio.draftYear + 4) : null;
   const fourthSeasonFirstDay = fourthSeason ? league.firstGameDays[fourthSeason] : undefined;
   const compensation = originalCompensation(terms);
 
@@ -303,7 +313,13 @@ export function buildExtensionEvidence(input: ExtensionEvidenceInput): {
     latestRenegotiationSalaryIncreasePercent: null,
     fourthSeasonFirstGameAt: fourthSeasonFirstDay ? standardInstant(fourthSeasonFirstDay) : unknownTemporal(),
     originalCompensation: compensation ?? [],
-    awardEvidence: awardEvidence(history, league.signingSalaryCapYear),
+    // For a Rookie Scale Contract the Higher Max Criteria are measured as of
+    // the July 1 after the fourth Season (CBA II §7(a)(i)), after any
+    // extension is signed, so they stay pending. Otherwise they are measured
+    // when the Contract is executed (II §7(a)(ii), §7(c)(ii)).
+    awardEvidence: rookieScaleContract
+      ? HIGHER_MAX_PENDING
+      : awardEvidence(history, league.signingSalaryCapYear),
   };
 
   const capYear = firstExtended ?? league.signingSalaryCapYear;

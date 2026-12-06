@@ -187,6 +187,21 @@ describe('extension evidence from the NBA records', () => {
     expect(awardEvidence(history({ awards: [{ season: '2022-23', award: 'MVP' }] }), 2027).qualificationWindowSatisfied).toBe(false);
   });
 
+  it('leaves the Higher Max pending for a Rookie Scale Contract (measured after the fourth Season)', () => {
+    const rookie = buildExtensionEvidence({
+      terms: { ...terms([row('2023-24', 5_000_000), row('2024-25', 5_200_000), row('2025-26', 5_400_000), row('2026-27', 7_000_000)], '2023-07-08'), isRookieScale: true, isExtension: false } as GovernedContractTerms,
+      teamId: 'MIA',
+      bio: { draftedBy: 'MIA', draftYear: 2023 },
+      sourceIdentity: identity,
+      // One honor only, in the Season immediately before signing.
+      history: history({ awards: [{ season: '2025-26', award: 'ALL_NBA' }], transactions: [{ date: '2023-07-08', kind: 're-signed', team: 'MIA' }] }),
+      historyObservedAt: '2026-11-20T10:00:00-05:00',
+      factsThrough: '2026-11-14',
+      league,
+    });
+    expect(rookie.contract.awardEvidence).toMatchObject({ status: 'unknown', qualificationWindowSatisfied: null });
+  });
+
   it('builds contract and league evidence that the schemas accept', () => {
     const built = buildExtensionEvidence({
       terms: terms([row('2023-24', 10_000_000, 500_000), row('2024-25', 11_000_000), row('2025-26', 12_000_000), row('2026-27', 13_000_000, 0, 250_000)]),
