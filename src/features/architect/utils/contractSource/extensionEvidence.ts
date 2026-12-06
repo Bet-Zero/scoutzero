@@ -123,9 +123,16 @@ const SIGNINGS = new Set(['signed', 're-signed']);
 
 /**
  * Whether the player will be a Qualifying Veteran Free Agent when the
- * contract ends: three or more seasons with his team (or teams that traded
- * for or claimed him) without changing teams as a free agent. Null when the
- * NBA's records cannot tell.
+ * contract ends (CBA2-C14.2: three immediately preceding Seasons of Service
+ * with the Prior Team, with the trade and waiver-claim continuity routes):
+ * the clock runs through trades and claims and restarts on a free-agent move
+ * to a new team or after clearing waivers. Null when the records cannot tell.
+ *
+ * Only Contracts of three or more Seasons are extendable (CBA2-C16.23), and
+ * such a Contract's own Seasons with its team (or a team that acquired it by
+ * trade or claim) already reach three by its end, so finer points of the
+ * clock (partial seasons, the one-season trade-consent rule of CBA2-C14.20)
+ * cannot change an extendable Contract's result.
  */
 export function projectedQualifyingVeteran(
   history: PlayerHistoryFacts,
@@ -168,70 +175,21 @@ export function projectedQualifyingVeteran(
   return null;
 }
 
-/** Original team, or acquired by trade within four seasons of his draft; else ineligible. */
-export function designatedTeamRoute(
-  history: PlayerHistoryFacts,
-  teamId: string,
-  bio: ExtensionEvidenceInput['bio']
-): GovernedExtensionContractEvidence['designatedTeamRoute'] {
-  if (!bio.draftYear || !bio.draftedBy) return 'ineligible';
-  const sorted = [...history.transactions].sort((a, b) => a.date.localeCompare(b.date));
-  if (bio.draftYear < 2016 && !sorted.length) return null;
-  const freeAgentMove = sorted.some(
-    (entry) => entry.kind === 'waived' || (SIGNINGS.has(entry.kind) && entry.team !== teamId)
-  );
-  const trades = sorted.filter((entry) => entry.kind === 'traded');
-  if (bio.draftedBy === teamId && !trades.length && !freeAgentMove) return 'original-team';
-  const arrival = [...trades].reverse().find((entry) => entry.team === teamId);
-  const fourSeasonsEnd = `${bio.draftYear + 4}-07-01`;
-  if (arrival && arrival.date < fourSeasonsEnd && !freeAgentMove) return 'permitted-trade-history';
-  return 'ineligible';
-}
-
 /**
- * MVP in one of the three seasons before signing, or Defensive Player of the
- * Year or All-NBA in the season before or in two of the three before.
+ * The Designated routes' trade-history window and the MVP, DPOY and All-NBA
+ * lookbacks are not spelled out in the pinned rulebook (CBA2-C16.28 and
+ * CBA2-C16.29 name them only), so they are not derived: the NBA's records of
+ * trades and honors stay in the player-history supplement, and the rules
+ * report these facts as not established until the rule text is pinned.
  */
-export function awardEvidence(
-  history: PlayerHistoryFacts,
-  signingSalaryCapYear: number
-): GovernedExtensionContractEvidence['awardEvidence'] {
-  const window = [1, 2, 3].map((back) => seasonOf(signingSalaryCapYear - back));
-  const inWindow = history.awards.filter((a) => window.includes(a.season));
-  const mvp = inWindow.find((a) => a.award === 'MVP');
-  const honored = (season: string) =>
-    inWindow.some((a) => a.season === season && (a.award === 'DPOY' || a.award === 'ALL_NBA'));
-  const lastSeason = window[0];
-  const honoredSeasons = window.filter(honored);
-  const qualifying = mvp
-    ? { achievement: 'MVP' as const, season: mvp.season }
-    : honored(lastSeason) || honoredSeasons.length >= 2
-      ? {
-          achievement: inWindow.find((a) => a.season === honoredSeasons[0] && a.award === 'DPOY')
-            ? ('DPOY' as const)
-            : ('ALL_NBA' as const),
-          season: honoredSeasons[0],
-        }
-      : null;
-  return qualifying
-    ? {
-        status: 'derived',
-        achievement: qualifying.achievement,
-        achievementSeason: qualifying.season,
-        qualificationWindowSatisfied: true,
-        // Award winners met the league's games requirement to be eligible.
-        gameThresholdStatus: 'satisfied',
-        determinationId: null,
-      }
-    : {
-        status: 'derived',
-        achievement: null,
-        achievementSeason: null,
-        qualificationWindowSatisfied: false,
-        gameThresholdStatus: 'unknown',
-        determinationId: null,
-      };
-}
+const AWARDS_NOT_ESTABLISHED: GovernedExtensionContractEvidence['awardEvidence'] = {
+  status: 'unknown',
+  achievement: null,
+  achievementSeason: null,
+  qualificationWindowSatisfied: null,
+  gameThresholdStatus: 'unknown',
+  determinationId: null,
+};
 
 export function buildExtensionEvidence(input: ExtensionEvidenceInput): {
   contract: GovernedExtensionContractEvidence;
@@ -268,23 +226,26 @@ export function buildExtensionEvidence(input: ExtensionEvidenceInput): {
     seasonsPlayedForCurrentTeam: Object.values(history.teamSeasons).filter((teams) =>
       teams.includes(input.teamId)
     ).length,
-    designatedTeamRoute: designatedTeamRoute(history, input.teamId, input.bio),
+    designatedTeamRoute: null,
     // The NBA's records list no renegotiation for current contracts.
     latestRenegotiationAt: unknownTemporal(),
     latestRenegotiationSalaryIncreasePercent: null,
     fourthSeasonFirstGameAt: fourthSeasonFirstDay ? standardInstant(fourthSeasonFirstDay) : unknownTemporal(),
     originalCompensation: compensation ?? [],
-    awardEvidence: awardEvidence(history, league.signingSalaryCapYear),
+    awardEvidence: AWARDS_NOT_ESTABLISHED,
   };
 
   const capYear = firstExtended ?? league.signingSalaryCapYear;
+  const publishedCap = league.salaryCaps[String(capYear)];
   const leagueEvidence: GovernedExtensionLeagueEvidence = {
     evidenceVersion: 1,
     status: 'derived',
     signingSalaryCapYear: league.signingSalaryCapYear,
     firstExtendedSalaryCapYear: capYear,
-    // A later season's cap is not set yet: at least the signing season's (named assumption).
-    salaryCap: league.salaryCaps[String(capYear)] ?? league.salaryCaps[String(league.signingSalaryCapYear)],
+    // A later season's cap is not set yet: the signing season's, a lower bound
+    // for ceilings only; marked so exact-share rules refuse instead.
+    salaryCap: publishedCap ?? league.salaryCaps[String(league.signingSalaryCapYear)],
+    ...(publishedCap === undefined ? { salaryCapPublished: false } : {}),
     estimatedAveragePlayerSalary: league.estimatedAveragePlayerSalary,
     moratoriumEndsAt: { precision: 'instant', value: league.moratoriumEndsAt, rawValue: league.moratoriumEndsAt },
     regularSeasonFirstDay: {

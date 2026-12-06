@@ -99,6 +99,12 @@ export const GovernedExtensionLeagueEvidenceZ = z.strictObject({
   firstExtendedSalaryCapYear: z.number().int(),
   salaryCap: MoneyZ,
   /**
+   * False when the first extended Season's Salary Cap is not published yet:
+   * salaryCap is then the signing Season's, a lower bound that may serve only
+   * as a ceiling, never as an exact amount. Absent means published.
+   */
+  salaryCapPublished: z.boolean().optional(),
+  /**
    * Null when no published figure is retained: a raise is then checked only
    * against the player's own final salary (the other arm cannot be confirmed).
    */

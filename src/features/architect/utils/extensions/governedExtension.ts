@@ -375,9 +375,8 @@ function validateRetainedEvidence({
 }
 
 /**
- * A Rookie Scale Contract proper. A rookie-scale extension is a new Contract
- * (a Veteran Contract under the CBA), though sources still label it rookie
- * scale, so its next extension is a Veteran Extension.
+ * A Rookie Scale Contract proper, as opposed to a rookie-scale extension
+ * (sources label both rookie scale).
  */
 export function isRookieScaleContract(terms: {
   isRookieScale: boolean | null;
@@ -386,8 +385,22 @@ export function isRookieScaleContract(terms: {
   return terms.isRookieScale === true && terms.isExtension !== true;
 }
 
+/**
+ * Which extension may follow a rookie-scale extension is not in the pinned
+ * rulebook, so no route is offered for one until that rule text is pinned.
+ */
+function isRookieScaleExtension(terms: {
+  isRookieScale: boolean | null;
+  isExtension: boolean | null;
+}): boolean {
+  return terms.isRookieScale === true && terms.isExtension === true;
+}
+const ROOKIE_SCALE_EXTENSION_REASON =
+  'This Contract is a rookie-scale extension. The rule for which extension may follow one is not in the pinned rulebook yet, so it cannot be extended here.';
+
 function inferRoutes(evidence: ReadyEvidence): GovernedExtensionRoute[] {
   const routes: GovernedExtensionRoute[] = [];
+  if (isRookieScaleExtension(evidence.state.terms)) return routes;
   const rookieScale = isRookieScaleContract(evidence.state.terms);
   if (rookieScale) routes.push('rookie-scale');
   else routes.push('veteran');
@@ -415,6 +428,7 @@ export function inspectGovernedExtension({
   const checked = validateRetainedEvidence({ authority, worldAsOfDate });
   const { state } = latestState(authority);
   const reasons = [...checked.reasons];
+  if (state && isRookieScaleExtension(state.terms)) reasons.push(ROOKIE_SCALE_EXTENSION_REASON);
   if (state && (state.playerId !== playerId || state.contractId !== contractId)) {
     reasons.push('The requested player or Contract does not match saved contract history.');
   }
@@ -928,6 +942,11 @@ function validateDesignatedVeteranRoute(
   const percentage = proposal.agreedDesignatedVeteranPercentage;
   if (percentage === null || percentage < 30 || percentage > 35) {
     reasons.push('The agreed Designated Veteran percentage must be between 30% and 35%.');
+  } else if (evidence.league.salaryCapPublished === false) {
+    // An exact share needs that Season's own Salary Cap, not a stand-in.
+    reasons.push(
+      `The ${toSeasonCode(evidence.league.firstExtendedSalaryCapYear)} Salary Cap is not published yet, so a Designated Veteran salary (an exact share of that cap) cannot be set.`
+    );
   } else {
     const exactSalary = money(evidence.league.salaryCap * (percentage / 100));
     if (money(compensationTotal(proposal.salariesByYear[0])) !== exactSalary) {

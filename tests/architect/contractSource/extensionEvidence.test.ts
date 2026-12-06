@@ -6,9 +6,7 @@ import {
   GovernedExtensionLeagueEvidenceZ,
 } from '@/schemas/governedExtension';
 import {
-  awardEvidence,
   buildExtensionEvidence,
-  designatedTeamRoute,
   projectedQualifyingVeteran,
   standardInstant,
   type LeagueSeasonFacts,
@@ -134,48 +132,6 @@ describe('extension evidence from the NBA records', () => {
     expect(projectedQualifyingVeteran(history(), 'MIA', 2016)).toBeNull();
   });
 
-  it('decides the Designated route from the draft and trade history', () => {
-    expect(designatedTeamRoute(history(), 'MIA', { draftedBy: 'MIA', draftYear: 2020 })).toBe(
-      'original-team'
-    );
-    const tradedEarly = history({
-      transactions: [{ date: '2022-02-01', kind: 'traded', team: 'MIA', fromTeam: 'BOS' }],
-    });
-    expect(designatedTeamRoute(tradedEarly, 'MIA', { draftedBy: 'BOS', draftYear: 2020 })).toBe(
-      'permitted-trade-history'
-    );
-    const tradedLate = history({
-      transactions: [{ date: '2024-08-01', kind: 'traded', team: 'MIA', fromTeam: 'BOS' }],
-    });
-    expect(designatedTeamRoute(tradedLate, 'MIA', { draftedBy: 'BOS', draftYear: 2020 })).toBe(
-      'ineligible'
-    );
-    expect(designatedTeamRoute(history(), 'MIA', { draftedBy: null, draftYear: null })).toBe(
-      'ineligible'
-    );
-    expect(designatedTeamRoute(history(), 'MIA', { draftedBy: 'MIA', draftYear: 2012 })).toBeNull();
-  });
-
-  it('finds the award that qualifies, or records that none does', () => {
-    const mvp = awardEvidence(history({ awards: [{ season: '2023-24', award: 'MVP' }] }), 2027);
-    expect(mvp).toMatchObject({ achievement: 'MVP', achievementSeason: '2023-24', qualificationWindowSatisfied: true });
-    const allNbaLast = awardEvidence(history({ awards: [{ season: '2025-26', award: 'ALL_NBA' }] }), 2027);
-    expect(allNbaLast).toMatchObject({ achievement: 'ALL_NBA', qualificationWindowSatisfied: true });
-    const oneOld = awardEvidence(history({ awards: [{ season: '2023-24', award: 'DPOY' }] }), 2027);
-    expect(oneOld).toMatchObject({ achievement: null, qualificationWindowSatisfied: false });
-    const twoOfThree = awardEvidence(
-      history({
-        awards: [
-          { season: '2023-24', award: 'DPOY' },
-          { season: '2024-25', award: 'ALL_NBA' },
-        ],
-      }),
-      2027
-    );
-    expect(twoOfThree).toMatchObject({ achievement: 'ALL_NBA', achievementSeason: '2024-25' });
-    expect(awardEvidence(history({ awards: [{ season: '2022-23', award: 'MVP' }] }), 2027).achievement).toBeNull();
-  });
-
   it('builds contract and league evidence that the schemas accept', () => {
     const built = buildExtensionEvidence({
       terms: terms([row('2023-24', 10_000_000, 500_000), row('2024-25', 11_000_000), row('2025-26', 12_000_000), row('2026-27', 13_000_000, 0, 250_000)]),
@@ -200,7 +156,9 @@ describe('extension evidence from the NBA records', () => {
       yearsOfServiceAtFirstExtendedSeason: 7,
       projectedQvfaAtOriginalExpiry: true,
       seasonsPlayedForCurrentTeam: 3,
-      designatedTeamRoute: 'ineligible',
+      // Not in the pinned rulebook's text yet: not derived (facts stay in the supplement).
+      designatedTeamRoute: null,
+      awardEvidence: { status: 'unknown', achievement: null },
     });
     expect(built.contract.originalCompensation[0].bonuses).toEqual([
       { bonusId: 'likely-incentives', classification: 'likely', amount: 500_000 },
@@ -209,6 +167,7 @@ describe('extension evidence from the NBA records', () => {
     expect(built.league).toMatchObject({
       firstExtendedSalaryCapYear: 2028,
       salaryCap: 164_961_000,
+      salaryCapPublished: false,
       estimatedAveragePlayerSalary: null,
     });
   });

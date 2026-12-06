@@ -580,6 +580,36 @@ describe('workflow-specific failure matrix', () => {
     expect(result.success, JSON.stringify(result)).toBe(true);
   });
 
+  it('refuses an exact Designated Veteran share when that season\'s cap is not published', () => {
+    const published = decideGovernedExtension(request('designated-veteran'));
+    expect(published.success, JSON.stringify(published)).toBe(true);
+    const baseline = baselineFor('designated-veteran', {
+      leagueEvidence: { salaryCapPublished: false },
+    });
+    const result = decideGovernedExtension(request('designated-veteran', { baseline }));
+    expect(result.success).toBe(false);
+    if (!result.success)
+      expect(result.reasons.join(' ')).toMatch(/2027-28 Salary Cap is not published yet/);
+  });
+
+  it('offers no route for a rookie-scale extension until its rule is pinned', () => {
+    const baseline = baselineFor('veteran');
+    const state = (baseline.events[0] as any).resultingState;
+    state.terms.isRookieScale = true;
+    state.terms.isExtension = true;
+    delete state.stateDigest;
+    state.stateDigest = deterministicStateDigest(state);
+    const availability = inspectGovernedExtension({
+      authority: resolveGovernedExtensionLedgerAuthority({ baselineLedger: baseline, baselineSalaryCapYear: 2027 }),
+      worldAsOfDate: WORLD_DATE,
+      playerId: PLAYER_ID,
+      contractId: CONTRACT_ID,
+    });
+    expect(availability.status).toBe('needs-input');
+    expect(availability.allowedRoutes).toEqual([]);
+    expect(availability.reasons.join(' ')).toMatch(/rookie-scale extension/);
+  });
+
   it('without a published league average, allows 140% of the final salary only', () => {
     const baseline = baselineFor('veteran', {
       leagueEvidence: { estimatedAveragePlayerSalary: null },

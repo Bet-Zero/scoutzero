@@ -180,7 +180,10 @@ NBA's game log. The league does not publish the Estimated Average Player
 Salary, so it is recorded as unknown: the rules then allow a first extended
 salary up to 140% of the player's own final salary, and say why when a
 proposal is above that. A later season's Salary Cap is not set until that
-season, so the current one is used (a lower bound).
+season, so the current one stands in for it, marked as unpublished. It is
+used only as a ceiling (maximum salaries come out a little low, never high).
+A Designated Veteran salary must be an exact share of that season's cap, so
+those extensions are refused until the cap is published, with that reason.
 
 ### From facts to extension evidence
 
@@ -199,6 +202,10 @@ the facts run through, not the date they were collected, with the World's
 date (owner decision, 2026-12-06). Contracts signed before July 1, 2015 have
 no complete transaction history in the feed, and the rules say so.
 
-A rookie-scale extension is a new contract (a Veteran Contract under the
-CBA), though sources label it rookie scale; its next extension is a Veteran
-Extension.
+Not derived yet, because the pinned rulebook names these rules without
+their detail: the Designated routes' trade-history window, the MVP, Defensive
+Player of the Year and All-NBA lookbacks, and which extension may follow a
+rookie-scale extension. The NBA facts for them are collected (in each
+player's history); the rules report them as not established, so Designated
+Veteran and Higher Max extensions, and extensions of rookie-scale
+extensions, are refused with that reason until the rule text is pinned.
