@@ -49,9 +49,11 @@ const db = getFirestore(app);
 const now = () => new Date().toISOString();
 
 const moveTo = option('move-to');
+const dryRun = args.includes('--dry-run');
 if (moveTo) {
-  const moved = await moveCurrentStartingSnapshot(db, moveTo, now);
-  console.log(JSON.stringify({ target, current: moved }, null, 2));
+  // A dry run checks the snapshot it would move to and writes nothing.
+  const moved = await moveCurrentStartingSnapshot(db, moveTo, now, { checkOnly: dryRun });
+  console.log(JSON.stringify({ target, dryRun, [dryRun ? 'wouldBecomeCurrent' : 'current']: moved }, null, 2));
   process.exit(0);
 }
 
@@ -76,7 +78,7 @@ const result = await publishNextStartingSnapshot({
     ? `github-actions run ${process.env.GITHUB_RUN_ID ?? '?'} at ${process.env.GITHUB_SHA ?? '?'}`
     : `local ${target}`,
   now,
-  dryRun: args.includes('--dry-run'),
+  dryRun,
 });
 console.log(JSON.stringify({ target, ...result }, null, 2));
 process.exit(0);

@@ -150,6 +150,12 @@ describe('starting snapshots', () => {
     const first = snapshotInput('A');
     await publishStartingSnapshot(db, first);
     await publishStartingSnapshot(db, snapshotInput('B'));
+    const second = (await readCurrentStartingSnapshot(db))!.snapshotId;
+    // A check-only roll back verifies the target and moves nothing.
+    expect((await moveCurrentStartingSnapshot(db, first.snapshotId, now, { checkOnly: true })).snapshotId).toBe(
+      first.snapshotId
+    );
+    expect((await readCurrentStartingSnapshot(db))?.snapshotId).toBe(second);
     await moveCurrentStartingSnapshot(db, first.snapshotId, now);
     expect((await readCurrentStartingSnapshot(db))?.snapshotId).toBe(first.snapshotId);
     await expect(moveCurrentStartingSnapshot(db, '2026-01-01-deadbeef', now)).rejects.toThrow(

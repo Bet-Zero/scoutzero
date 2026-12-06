@@ -257,11 +257,15 @@ export async function publishStartingSnapshot(
   };
 }
 
-/** Points the current reference back at an earlier, intact snapshot. */
+/**
+ * Points the current reference back at an earlier, intact snapshot. With
+ * `checkOnly`, verifies the snapshot and writes nothing.
+ */
 export async function moveCurrentStartingSnapshot(
   db: Firestore,
   snapshotId: string,
-  now: () => string
+  now: () => string,
+  options: { checkOnly?: boolean } = {}
 ): Promise<CurrentStartingSnapshot> {
   const record = await db.collection(STARTING_SNAPSHOTS_COLLECTION).doc(snapshotId).get();
   if (!record.exists || !isCurrent(record.data()))
@@ -275,6 +279,7 @@ export async function moveCurrentStartingSnapshot(
     if (!pkg.exists) throw new Error(`Snapshot ${snapshotId} is missing its ${kind} package.`);
   }
   await readPublicStart(db, target);
+  if (options.checkOnly) return target;
   await db
     .collection(STARTING_SNAPSHOTS_COLLECTION)
     .doc(CURRENT_SNAPSHOT_ID)
