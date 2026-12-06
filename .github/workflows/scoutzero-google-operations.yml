@@ -6,7 +6,7 @@ on:
         description: Exact reviewed operation
         required: true
         type: choice
-        options: [status, rules, index-team, index-affected, packages]
+        options: [status, rules, index-team, index-affected]
   issue_comment:
     types: [created]
 permissions: {}
@@ -53,7 +53,5 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    secrets:
-      SCOUTZERO_LINEAR_ARCHIVE_READ_KEY: ${{ secrets.SCOUTZERO_LINEAR_ARCHIVE_READ_KEY }}
     with:
       operation: ${{ needs.request.outputs.operation }}

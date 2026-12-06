@@ -7,7 +7,6 @@ const operationEnvironment={
   rules:'scoutzero-google-rules',
   'index-team':'scoutzero-google-indexes',
   'index-affected':'scoutzero-google-indexes',
-  packages:'scoutzero-google-packages',
 };
 export function assertMainRules(rules) {
   if (!Array.isArray(rules) ||

@@ -11,6 +11,19 @@ check here first. Nothing listed below is lost: every removed or replaced file
 is still in git history, and any AI can bring it back on request ("restore
 `<file>` as it was before the November 22, 2026 workflow cleanup").
 
+## December 6, 2026: starting snapshots publish on their own
+
+**Why.** Each update of Architect's starting data took six manual steps: a
+private file on Linear, a code change to accept it, a GitHub setting, an owner
+command, a Vercel setting and a redeploy. The owner asked for a repeatable
+publication that keeps the real checks and can run on a schedule.
+
+| Change | Where the old version is |
+| --- | --- |
+| `AGENTS.md`: the `starting-snapshots` job may publish starting snapshots without a per-run owner approval. Every other production write still needs the owner. | git history |
+| `AGENTS.md`: the private starting-data packages live in Firestore, not on Linear. | git history |
+| The `packages` operation of the ScoutZero Google operations job, with its Linear download (`ops/scoutzero-google/intake.mjs`) and archive check (`extract-approved.py`), is removed; the `starting-snapshots` job replaces it. | git history |
+
 ## November 22, 2026: stage 1 of the workflow cleanup
 
 **Why.** A workflow audit on November 17, 2026 found that the agent rules had

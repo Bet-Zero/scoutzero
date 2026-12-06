@@ -45,7 +45,10 @@ Don't do these without the owner's explicit OK:
   `architect_draftPickReleases`.
 - Run production push, admin or Firestore pipeline scripts, deploy Firebase
   Functions, Rules or indexes, publish data to production, or migrate existing
-  saved worlds.
+  saved worlds. One exception: the `starting-snapshots` GitHub job publishes
+  Architect starting snapshots on its own once its checks pass (owner decision,
+  December 6, 2026). Merging a change to the collected starting data is the
+  approval; see [SANDBOX_STARTING_DATA.md](docs/operations/SANDBOX_STARTING_DATA.md).
 - Turn on billing, buy anything, create credentials, change account
   permissions or repository settings, or contact outside people or companies.
 - Put private data (the starting-data packages, NBA source copies, credentials,
@@ -77,7 +80,7 @@ merging your own reviewed pull requests (see step 7 below).
 | Firestore schema | [CURRENT_FIRESTORE_SCHEMA.md](docs/reference/schema/CURRENT_FIRESTORE_SCHEMA.md) |
 | Running the full app with real data in the cloud | [CLOUD_DEVELOPMENT.md](docs/operations/CLOUD_DEVELOPMENT.md) |
 | NBA data refresh | [NBA_MAINTENANCE.md](docs/operations/NBA_MAINTENANCE.md) |
-| Private 2026–27 starting-data packages | Attached to Linear BZE-243; recovery steps are in its November 16, 2026 comment. A permanent private home is still to be chosen. Never leave private data only on a session's disk. |
+| Architect starting snapshots (new Worlds and the Sandbox) | Firestore: private packages in `architect_privateSimulationPackages`, snapshot records and the `current` reference in `architect_startingSnapshots`. Published by the `starting-snapshots` job; see [SANDBOX_STARTING_DATA.md](docs/operations/SANDBOX_STARTING_DATA.md). The older archives on Linear BZE-243 are historical backups only. Never leave private data only on a session's disk. |
 
 Finished plans in `work/`, everything in `archive/`, and old Linear comments
 are history. They explain why things are the way they are; they don't give

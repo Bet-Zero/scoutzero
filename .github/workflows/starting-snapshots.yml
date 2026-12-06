@@ -1,0 +1,85 @@
+name: Architect starting snapshots
+# Publishes the next starting snapshot (new Worlds and fresh Sandboxes) to
+# Firestore and moves the current reference to it. It runs after changes to
+# the collected starting data reach main, daily, or on demand. Every check in
+# scripts/architect/startingSnapshotPublisher.ts must pass first; when nothing
+# changed, nothing is written. Earlier snapshots are never changed, so saved
+# Worlds are unaffected. Roll back with the move-to input.
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/architect/data/nba-years-of-service-*.json
+      - scripts/architect/data/sandbox-free-agents-*.json
+      - scripts/architect/worldPackageCorrections.ts
+      - scripts/architect/sandboxMleSlots.ts
+      - scripts/architect/startingSnapshotPublisher.ts
+      - functions/src/architect/startingSnapshots.ts
+  schedule:
+    - cron: '17 11 * * *'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Check only; write nothing
+        type: boolean
+        default: false
+      move-to:
+        description: Roll back - make this existing snapshot current (optional)
+        type: string
+        default: ''
+permissions: {}
+concurrency:
+  group: architect-starting-snapshots
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository_id == '997820257' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: starting-snapshots
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.22.3
+      - name: Install pinned dependencies (no lifecycle scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check the next snapshot without Google access
+        if: inputs.move-to == ''
+        env:
+          FIRESTORE_EMULATOR_HOST: ''
+        run: node --import tsx --test --test-reporter=dot tests/tooling/worldPackageCorrections.node-test.ts tests/tooling/nbaYearsOfService.node-test.ts
+      - name: Obtain Firestore access for starting snapshots
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: ${{ vars.SCOUTZERO_GOOGLE_WIF_PROVIDER }}
+          service_account: ${{ vars.SCOUTZERO_GOOGLE_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+          export_environment_variables: true
+      - name: Publish (or check, or roll back)
+        env:
+          DRY_RUN: ${{ inputs.dry-run && '--dry-run' || '' }}
+          MOVE_TO: ${{ inputs.move-to }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$MOVE_TO" ]]; then
+            [[ "$MOVE_TO" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8,64}$ ]]
+            npx tsx scripts/architect/publishStartingSnapshot.cli.ts --target=production "--move-to=$MOVE_TO"
+            exit 0
+          fi
+          # The pins live before the first snapshot; ignored once one exists.
+          npx tsx scripts/architect/publishStartingSnapshot.cli.ts --target=production $DRY_RUN \
+            --bootstrap-financial=577df3452b1c54cfcd80d14d96f7b1adb35dff2c967bf386c7171190eee05419 \
+            --bootstrap-draft=43d725448133c416b93af0d82529cb3f6c6021a01be07a6030b493987ffbf331 \
+            | tee "$RUNNER_TEMP/result.json"
+          {
+            echo '### Starting snapshot'
+            echo '```json'
+            cat "$RUNNER_TEMP/result.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

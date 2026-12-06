@@ -7,38 +7,68 @@ owner's decision (2026-11-29) the public copy carries no source identity: no
 provider name, page URLs, scrape times, raw scraped copies, source snapshots
 or agent fields. Source names in IDs and notes are neutral.
 
-## Where it lives
+## Where it lives: starting snapshots
 
-- `public/architect/sandbox-starts/<startId>.json`: the public file.
-- `src/features/architect/workspace/sandboxStart.ts`: `SANDBOX_START_PIN`,
-  the app's pinned start ID, URL and SHA-256. The browser refuses any other
-  bytes.
+New Worlds and fresh Sandboxes start from the **current starting snapshot** in
+Firestore (`functions/src/architect/startingSnapshots.ts`):
 
-## Making a new version
+- `architect_privateSimulationPackages/{financial|draft}-<sha256>`: the
+  private World packages, named by their content. Never public.
+- `architect_startingSnapshots/<date>-<key>`: one record per snapshot (its two
+  package pins, its public Sandbox start in `publicStartParts`, the checks it
+  passed, who published it and when, and the snapshot before it).
+- `architect_startingSnapshots/current`: which snapshot is current.
 
-When new current-World packages are installed (the `financial.json` and
-`draft.json` pair the Google operations `packages` job installs):
+Snapshots are never changed or deleted, so every earlier one stays available.
+A saved World copies its starting state when created, so a new snapshot never
+changes an existing World. World creation (`server/architectWorld.ts`) reads
+`current` for each new World. The Sandbox asks the site's server
+(`/api/architect/sandbox-start`, `server/sandboxStart.ts`), which reads it
+with the World server's identity; visitors never read Firestore.
+
+Before the first snapshot exists, World creation uses the Vercel
+`SCOUTZERO_SIMULATION_*_SHA256` pins and the Sandbox uses the start bundled
+with the app (`public/architect/sandbox-starts/`, pinned by
+`SANDBOX_START_PIN`). The Sandbox also uses the bundled start when the server
+cannot be reached, and then never replaces a Sandbox on another start.
+
+## Publishing a snapshot
+
+The `starting-snapshots` GitHub job (`.github/workflows/starting-snapshots.yml`)
+runs `scripts/architect/publishStartingSnapshot.cli.ts`. It runs when changes
+to the collected starting data reach `main`, daily, or by hand. It:
+
+1. Reads the current snapshot's packages from Firestore.
+2. Applies the repository's collected data: every team's Mid-Level in the slot
+   its amount names, and every rostered player's years of service
+   (`worldPackageCorrections.ts`); then the free-agent pool.
+3. Runs every check: World creation's package parsers and coverage, the full
+   contract source check (every contract rebuilt from its retained snapshot),
+   the source-trace scrub, private/public World parity, and the free-agent
+   pool's checks.
+4. If the result is the current snapshot, writes nothing. Otherwise writes
+   the new snapshot and then moves `current` to it.
+
+Merging a change to the collected data is the approval (owner decision,
+2026-12-06). To check without writing, run the job with `dry-run`. To roll
+back, run it with `move-to` set to an earlier snapshot ID: that only moves
+`current`.
+
+Locally, against the demo emulator (`FIRESTORE_EMULATOR_HOST=127.0.0.1:8082`):
 
 ```bash
-npx tsx scripts/architect/buildPublicSandboxStart.cli.ts \
-  <financial.json> <draft.json> \
-  public/architect/sandbox-starts/<startId>.json
+npx tsx scripts/architect/publishStartingSnapshot.cli.ts --target=emulator \
+  [--dry-run] [--bootstrap-financial=<sha256> --bootstrap-draft=<sha256>]
+npx tsx scripts/architect/proveStartingSnapshotRotation.ts
 ```
 
-The script:
+The second command proves that a second snapshot changes what new Worlds and
+fresh Sandboxes start from and leaves a World from the first unchanged. The
+emulator must be the pinned version (`npm run cloud:setup`), which accepts a
+World's 8 MB first write.
 
-1. Runs World creation's own checks on the private package and the full
-   source check: every contract is rebuilt from its retained snapshot.
-2. Cleans the data and fails if any source trace remains.
-3. Proves parity: a World built from the private inputs and one built from
-   the clean inputs hold the same basketball state, with digests and removed
-   source fields set aside.
-4. Prints the new start ID and SHA-256 for `SANDBOX_START_PIN`.
-
-Commit the new file next to the old one and update the pin. Never edit a
-published version in place. Existing Sandboxes keep their own data until the
-visitor resets; an untouched Sandbox moves to the new version on its own.
-Keep the private inputs out of Git.
+`scripts/architect/buildPublicSandboxStart.cli.ts` still builds a public start
+file from a pair of package files, with the same checks, for inspection.
 
 ## The free-agent pool
 
@@ -90,9 +120,8 @@ npx tsx scripts/architect/buildSandboxStartWithFreeAgents.cli.ts \
   <new-start-id> public/architect/sandbox-starts/<new-start-id>.json
 ```
 
-Rostered players keep the values in the start for now: saved Worlds are built
-from a private package with its own copy, and the two must stay the same. The
-file already holds rostered players' values for the next build of both.
+Rostered players' years of service come from the same file: the publisher
+sets them in the World package, so new Worlds and the Sandbox always agree.
 
 Each team's Mid-Level is placed in `mle`, `taxpayerMle` or `room` by its
 amount (`scripts/architect/sandboxMleSlots.ts`, the same rule the team
