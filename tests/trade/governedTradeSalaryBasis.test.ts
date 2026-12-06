@@ -198,12 +198,14 @@ function resolve(
   options: {
     extensionEffectiveAt?: string | null;
     salaryCapAtTrade?: number | null;
+    rookieScaleExtension?: boolean;
   } = {}
 ) {
   return resolveGovernedTradeSalaryBasis({
     contractState,
     contractManifest: manifest(contractState),
     extensionEffectiveAt: options.extensionEffectiveAt,
+    rookieScaleExtension: options.rookieScaleExtension,
     calendar,
     worldId: WORLD_ID,
     teamId: TEAM_ID,
@@ -901,6 +903,14 @@ describe('governed poison-pill incoming basis', () => {
     });
     expect(active.poisonPillIncomingSalary).toBe(19_000_000);
     expect(active.canonLeafIds).toContain('CBA2-A03.5');
+    // The same terms extending a contract that was itself an extension (a
+    // Veteran Extension, VII §7(a)), even with an old copied rookie label.
+    const veteran = resolve(contractState, '2027-02-01', {
+      extensionEffectiveAt: extensionSignedAt,
+      rookieScaleExtension: false,
+    });
+    expect(veteran.poisonPillIncomingSalary ?? null).toBeNull();
+    expect(veteran.canonLeafIds).not.toContain('CBA2-A03.5');
     // Still before July 1; post-season changes outgoing, not poison-pill timing.
     expect(expired.poisonPillIncomingSalary).toBe(19_000_000);
   });

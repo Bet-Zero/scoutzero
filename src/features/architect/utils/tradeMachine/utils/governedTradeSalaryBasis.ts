@@ -81,6 +81,8 @@ type ProjectedContract = {
   state: GovernedContractState;
   manifest: LifecycleProjectionManifest;
   extensionEffectiveAt: string | null;
+  /** The latest extension extended a Rookie Scale Contract proper (CBA VII §7(b)). */
+  rookieScaleExtension: boolean;
 };
 
 export function collectUniqueWorldContractEventLedgers(
@@ -287,10 +289,7 @@ function computePoisonPillSalary({
   reasons: string[];
   leaves: string[];
 }): number | null {
-  if (
-    !projected.extensionEffectiveAt ||
-    projected.state.terms.isRookieScale !== true
-  ) {
+  if (!projected.extensionEffectiveAt || !projected.rookieScaleExtension) {
     return null;
   }
   const parsed = GovernedTradeSalaryBasisEvidenceZ.safeParse(rawEvidence);
@@ -841,6 +840,8 @@ export function resolveGovernedTradeSalaryBasis(input: {
   salaryCapYear: number;
   salaryCapAtTrade?: number | null;
   acquisitionHistory?: unknown;
+  /** The extension extended a Rookie Scale Contract proper (CBA VII §7(b)). */
+  rookieScaleExtension?: boolean;
 }): GovernedTradeSalaryBasis {
   if (!isDateOnly(input.asOfDate)) {
     throw new Error(
@@ -852,6 +853,9 @@ export function resolveGovernedTradeSalaryBasis(input: {
       state: input.contractState,
       manifest: input.contractManifest,
       extensionEffectiveAt: input.extensionEffectiveAt ?? null,
+      // Without the contract history, the state's own label stands in.
+      rookieScaleExtension:
+        input.rookieScaleExtension ?? input.contractState.terms.isRookieScale === true,
     },
     calendar: input.calendar,
     worldId: input.worldId,
@@ -1005,15 +1009,27 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
     ) {
       continue;
     }
-    const extensionEffectiveAt =
+    const latestExtension =
       projection.consumedEvents
         .filter((event) => event.eventKind === 'extension')
-        .at(-1)?.effectiveAt ?? null;
+        .at(-1) ?? null;
+    const extensionEffectiveAt = latestExtension?.effectiveAt ?? null;
+    // Taken from the contract it extended, not the extension's own label,
+    // which extensions saved before 2026-12-07 copied from that contract.
+    const extendedTerms = latestExtension
+      ? projection.consumedEvents.find(
+          (event) =>
+            event.resultingContractVersion ===
+            latestExtension.predecessorContractVersion
+        )?.resultingState.terms
+      : null;
     const list = projectedByPlayer.get(projection.contractState.playerId) ?? [];
     list.push({
       state: projection.contractState,
       manifest: projection.manifest,
       extensionEffectiveAt,
+      rookieScaleExtension:
+        extendedTerms?.isRookieScale === true && extendedTerms.isExtension !== true,
     });
     projectedByPlayer.set(projection.contractState.playerId, list);
   }
