@@ -58,6 +58,7 @@ export const SANDBOX_ACTIVATED_MUTATION_TYPES: ReadonlySet<string> = new Set([
   'executeTrade',
   'waivePlayer',
   'signFreeAgent',
+  'extendPlayer',
 ]);
 
 import {

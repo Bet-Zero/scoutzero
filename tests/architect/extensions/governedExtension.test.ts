@@ -611,6 +611,8 @@ describe('workflow-specific failure matrix', () => {
     expect(availability.allowedRoutes).toEqual(['veteran']);
     const result = decideGovernedExtension(request('veteran', { baseline }));
     expect(result.success, JSON.stringify(result)).toBe(true);
+    // The new contract is a Veteran Extension, not a Rookie Scale Extension.
+    if (result.success) expect(result.contractState.terms.isRookieScale).toBe(false);
   });
 
   it('without a published league average, allows 140% of the final salary only', () => {

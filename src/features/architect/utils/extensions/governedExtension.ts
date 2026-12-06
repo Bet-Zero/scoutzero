@@ -1142,6 +1142,10 @@ export function decideGovernedExtension(
     terms: {
       ...projection.contractState.terms,
       isExtension: true,
+      // Only an extension of a Rookie Scale Contract is a Rookie Scale
+      // Extension (CBA VII §7(b)); any other is a Veteran Extension (§7(a)),
+      // even when the contract it extends was itself a rookie-scale extension.
+      isRookieScale: proposal.route === 'rookie-scale',
       endSeason: extensionRows.at(-1)?.season ?? projection.contractState.terms.endSeason,
       contractLength: salaries.length,
       totalValue,
