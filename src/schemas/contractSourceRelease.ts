@@ -64,6 +64,30 @@ export const ContractSourceObservationZ = z.strictObject({
   artifactContent: NonEmptyStringZ,
 });
 
+/**
+ * A retained source copy that is not a contract page: the NBA's records for
+ * one player (transactions, honors, teams by season) or the league's season
+ * figures. Contract records are built with them (extension evidence).
+ */
+export const ContractSupplementObservationZ = z.strictObject({
+  observationId: NonEmptyStringZ,
+  kind: z.enum(['player-history', 'league-season']),
+  artifactPath: NonEmptyStringZ,
+  artifactSha256: Sha256Z,
+  sourceProvider: NonEmptyStringZ,
+  sourceUrl: NonEmptyStringZ,
+  observedAt: ZonedDateTimeZ,
+  /** The last date the facts describe; never after the release's effectiveAt. */
+  factsThrough: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  playerId: NonEmptyStringZ.nullable(),
+  artifactContent: NonEmptyStringZ,
+});
+
+export const ContractSourceSupplementsZ = z.strictObject({
+  league: ContractSupplementObservationZ,
+  playerHistories: z.array(ContractSupplementObservationZ),
+});
+
 export const ContractSourceBaselineRecordZ = z.strictObject({
   contractId: NonEmptyStringZ,
   contractVersion: z.literal(1),
@@ -125,6 +149,8 @@ export const ContractSourceReleaseZ = z.strictObject({
     evidenceCatalog: EvidenceCatalogZ,
   }),
   observations: z.array(ContractSourceObservationZ),
+  /** Absent in releases built before extension evidence (their digests are unchanged). */
+  supplements: ContractSourceSupplementsZ.optional(),
   records: z.array(ContractSourceBaselineRecordZ),
   coverage: ContractSourceCoverageZ,
 });
@@ -158,6 +184,9 @@ export const ContractBaselineTeamDocumentZ = z.strictObject({
 
 export type ContractSourceReleasePin = z.infer<
   typeof ContractSourceReleasePinZ
+>;
+export type ContractSupplementObservation = z.infer<
+  typeof ContractSupplementObservationZ
 >;
 export type ContractSourceObservation = z.infer<
   typeof ContractSourceObservationZ

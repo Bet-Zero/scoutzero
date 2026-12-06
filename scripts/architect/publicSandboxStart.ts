@@ -103,6 +103,16 @@ function clean(
   const out: JsonObject = {};
   for (const [key, entry] of Object.entries(value)) {
     if (DROPPED_KEYS.has(key)) continue;
+    // The league document behind extension evidence: kept, with a neutral
+    // provider and address (its retained copy and digest stay).
+    if (key === 'source' && isObject(entry) && 'retainedArtifactPath' in entry) {
+      out[key] = {
+        ...(clean(entry, releaseIds, digests) as JsonObject),
+        provider: 'league-office',
+        sourceUrl: 'league-release',
+      };
+      continue;
+    }
     // A team or player source block (provider + page): raw scrape metadata.
     if (key === 'source' && isObject(entry) && 'provider' in entry) continue;
     out[key] = clean(entry, releaseIds, digests);
@@ -153,8 +163,16 @@ function cleanRelease(
     releaseIds,
     null
   ) as JsonObject & { records: CleanRecord[] };
+  // Extension evidence names the release it came from, as the record does.
+  const evidenceIdentity = (record: CleanRecord) => {
+    const terms = record.resultingState.terms;
+    const evidence = isObject(terms) ? terms.extensionEvidence : null;
+    return isObject(evidence) && isObject(evidence.sourceIdentity) ? evidence.sourceIdentity : null;
+  };
   for (const record of base.records) {
     record.resultingState.source.releaseDigest = '';
+    const identity = evidenceIdentity(record);
+    if (identity) identity.releaseDigest = '';
     delete record.resultingState.stateDigest;
   }
   const digest = sha256(canonicalStringify(base));
@@ -162,6 +180,8 @@ function cleanRelease(
   for (const record of base.records) {
     const state = record.resultingState;
     state.source.releaseDigest = digest;
+    const identity = evidenceIdentity(record);
+    if (identity) identity.releaseDigest = digest;
     state.stateDigest = deterministicStateDigest(state);
   }
   return base as unknown as TrustedContractRelease;

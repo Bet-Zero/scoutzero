@@ -17,6 +17,7 @@ import { applicationDefault, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { moveCurrentStartingSnapshot } from '../../functions/src/architect/startingSnapshots';
 import { publishNextStartingSnapshot } from './startingSnapshotPublisher';
+import { LEAGUE_SEASON_PATH } from './contractExtensionEvidence';
 
 const args = process.argv.slice(2);
 const option = (name: string) =>
@@ -70,6 +71,8 @@ const result = await publishNextStartingSnapshot({
     yearsOfService: json(`scripts/architect/data/nba-years-of-service-${dataDate}.json`),
     freeAgents: json(`scripts/architect/data/sandbox-free-agents-${dataDate}.json`),
     june5Release: json('server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'),
+    contractHistory: json(`scripts/architect/data/nba-contract-history-${dataDate}.json`),
+    leagueSeason: json(LEAGUE_SEASON_PATH),
   },
   bootstrap: bootstrapFinancial
     ? { financialSha256: bootstrapFinancial, draftSha256: bootstrapDraft! }

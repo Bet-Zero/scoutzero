@@ -41,7 +41,8 @@ to the collected starting data reach `main`, daily, or by hand. It:
 1. Reads the current snapshot's packages from Firestore.
 2. Applies the repository's collected data: every team's Mid-Level in the slot
    its amount names, and every rostered player's years of service
-   (`worldPackageCorrections.ts`); then the free-agent pool.
+   (`worldPackageCorrections.ts`); extension evidence on every rostered
+   contract (`contractExtensionEvidence.ts`, below); then the free-agent pool.
 3. Runs every check: World creation's package parsers and coverage, the full
    contract source check (every contract rebuilt from its retained snapshot),
    the source-trace scrub, private/public World parity, and the free-agent
@@ -60,10 +61,13 @@ Locally, against the demo emulator (`FIRESTORE_EMULATOR_HOST=127.0.0.1:8082`):
 npx tsx scripts/architect/publishStartingSnapshot.cli.ts --target=emulator \
   [--dry-run] [--bootstrap-financial=<sha256> --bootstrap-draft=<sha256>]
 npx tsx scripts/architect/proveStartingSnapshotRotation.ts
+npx tsx scripts/architect/proveExtensionEvidence.ts
 ```
 
 The second command proves that a second snapshot changes what new Worlds and
 fresh Sandboxes start from and leaves a World from the first unchanged. The
+third proves a new World's contracts carry extension evidence and that the
+extension rules allow and refuse on it. The
 emulator must be the pinned version (`npm run cloud:setup`), which accepts a
 World's 8 MB first write.
 
@@ -154,5 +158,47 @@ and an extension should be one the NBA names as an extension. Mismatches are
 listed in `contracts[].check` for review.
 
 `--movement <file>` reads a saved copy of the feed instead of downloading it.
-Keep that copy private. This file holds the collected facts only; turning them
-into each contract's `extensionEvidence` is a separate, later step.
+Keep that copy private.
+
+### League season figures
+
+Extension limits also need the league's figures for the season: the Salary
+Cap, when the moratorium ends, and each season's first game day (Rookie
+Scale deadlines). Collect them next to the history file:
+
+```bash
+NODE_USE_ENV_PROXY=1 npx tsx scripts/architect/buildLeagueSeasonFacts.cli.ts \
+  docs/reference/cba/source-artifacts/post-canon/<season>-salary-cap.<sha256>.html \
+  https://pr.nba.com/<season>-salary-cap/ <published-date> <season> \
+  scripts/architect/data/league-season-<season>.json
+```
+
+The Salary Cap and moratorium end are read from the league's official
+release, saved in the repository with its SHA-256 in the name; the build
+stops if the release does not state them. First game days come from the
+NBA's game log. The league does not publish the Estimated Average Player
+Salary, so it is recorded as unknown: the rules then allow a first extended
+salary up to 140% of the player's own final salary, and say why when a
+proposal is above that. A later season's Salary Cap is not set until that
+season, so the current one is used (a lower bound).
+
+### From facts to extension evidence
+
+The publisher rebuilds the World package's contract release with each
+rostered player's NBA history (with years of service) and the league figures
+retained beside the contract pages. The same code that builds every contract
+record then adds its `extensionEvidence` and `extensionLeagueEvidence`, and
+the full source check rebuilds them, so the evidence is covered by the same
+check as the contract. The rebuilt release keeps its ID and gets the next
+version, naming the one it replaces; the same data again gives the same
+release.
+
+Signing times are not published: every signing date is taken at noon
+Eastern (owner decision, 2026-12-06). The extension rules compare the date
+the facts run through, not the date they were collected, with the World's
+date (owner decision, 2026-12-06). Contracts signed before July 1, 2015 have
+no complete transaction history in the feed, and the rules say so.
+
+A rookie-scale extension is a new contract (a Veteran Contract under the
+CBA), though sources label it rookie scale; its next extension is a Veteran
+Extension.

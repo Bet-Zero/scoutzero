@@ -1,0 +1,32 @@
+{
+  "signingSalaryCapYear": 2027,
+  "salaryCaps": {
+    "2027": 164961000
+  },
+  "estimatedAveragePlayerSalary": null,
+  "moratoriumEndsAt": "2026-07-06T12:00:00-04:00",
+  "regularSeasonFirstDay": "2026-10-20",
+  "firstGameDays": {
+    "2015-16": "2015-10-27",
+    "2016-17": "2016-10-25",
+    "2017-18": "2017-10-17",
+    "2018-19": "2018-10-16",
+    "2019-20": "2019-10-22",
+    "2020-21": "2020-12-22",
+    "2021-22": "2021-10-19",
+    "2022-23": "2022-10-18",
+    "2023-24": "2023-10-24",
+    "2024-25": "2024-10-22",
+    "2025-26": "2025-10-21",
+    "2026-27": "2026-10-20"
+  },
+  "document": {
+    "provider": "nba-communications",
+    "url": "https://pr.nba.com/2026-27-salary-cap/",
+    "path": "docs/reference/cba/source-artifacts/post-canon/2026-27-salary-cap.42b04ae00c7cba1461b1e8cd4efa05dceb6468153802ed6818a36de6b8342180.html",
+    "sha256": "sha256:42b04ae00c7cba1461b1e8cd4efa05dceb6468153802ed6818a36de6b8342180",
+    "bytes": 28341,
+    "retrievedAt": "2026-12-06T10:28:24Z",
+    "publishedAt": "2026-06-30"
+  }
+}

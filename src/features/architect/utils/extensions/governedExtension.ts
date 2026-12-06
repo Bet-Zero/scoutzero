@@ -297,12 +297,20 @@ function validateRetainedEvidence({
     );
     incompatible = true;
   }
-  const observedAt = temporalDate(
-    contract.observedAt,
-    'Extension-evidence observation',
-    reasons
-  );
-  if (observedAt && observedAt > worldAsOfDate) {
+  // Hindsight guard: the facts must describe no later than the plan date.
+  // When the evidence says which date its facts run through, that date is
+  // compared (facts collected later about an earlier date are not hindsight).
+  const factsThrough = contract.factsThrough
+    ? temporalDate(contract.factsThrough, 'Extension-evidence facts date', reasons)
+    : null;
+  const observedAt = contract.factsThrough
+    ? null
+    : contract.observedAt.precision === 'instant' && isZonedDateTime(contract.observedAt.value)
+      ? (contract.observedAt.value as string).slice(0, 10)
+      : temporalDate(contract.observedAt, 'Extension-evidence observation', reasons);
+  if (factsThrough && factsThrough > worldAsOfDate) {
+    reasons.push('Extension evidence describes facts after the Team Plan date.');
+  } else if (observedAt && observedAt > worldAsOfDate) {
     reasons.push('Extension evidence was observed after the Team Plan date.');
   }
   if (!contract.transactionHistoryComplete) {
@@ -310,6 +318,13 @@ function validateRetainedEvidence({
   }
   if (!isZonedDateTime(league.source.retrievedAt)) {
     reasons.push('The retained league artifact receipt needs an exact retrieval instant.');
+  } else if (league.source.publishedAt !== undefined) {
+    // The document's own publication date decides what was knowable then.
+    if (!isDateOnly(league.source.publishedAt)) {
+      reasons.push('The retained league artifact publication date must be an exact date.');
+    } else if (league.source.publishedAt > worldAsOfDate) {
+      reasons.push('The retained league artifact was published after the Team Plan date.');
+    }
   } else if (league.source.retrievedAt.slice(0, 10) > worldAsOfDate) {
     reasons.push('The retained league artifact was retrieved after the Team Plan date.');
   }
@@ -359,12 +374,25 @@ function validateRetainedEvidence({
   };
 }
 
+/**
+ * A Rookie Scale Contract proper. A rookie-scale extension is a new Contract
+ * (a Veteran Contract under the CBA), though sources still label it rookie
+ * scale, so its next extension is a Veteran Extension.
+ */
+export function isRookieScaleContract(terms: {
+  isRookieScale: boolean | null;
+  isExtension: boolean | null;
+}): boolean {
+  return terms.isRookieScale === true && terms.isExtension !== true;
+}
+
 function inferRoutes(evidence: ReadyEvidence): GovernedExtensionRoute[] {
   const routes: GovernedExtensionRoute[] = [];
-  if (evidence.state.terms.isRookieScale) routes.push('rookie-scale');
+  const rookieScale = isRookieScaleContract(evidence.state.terms);
+  if (rookieScale) routes.push('rookie-scale');
   else routes.push('veteran');
   if (
-    !evidence.state.terms.isRookieScale &&
+    !rookieScale &&
     (evidence.contract.yearsOfServiceAtFirstExtendedSeason === 7 ||
       evidence.contract.yearsOfServiceAtFirstExtendedSeason === 8) &&
     evidence.contract.projectedQvfaAtOriginalExpiry === true &&
@@ -655,7 +683,7 @@ function validateRookieRoute(
   applicableMaximum: number,
   reasons: string[]
 ): void {
-  if (!evidence.state.terms.isRookieScale) {
+  if (!isRookieScaleContract(evidence.state.terms)) {
     reasons.push('The saved Contract is not a Rookie Scale Contract.');
   }
   const exercisedTeamOptions = evidence.state.terms.salaries.filter(
@@ -710,7 +738,7 @@ function validateVeteranTiming(
   chain: readonly ContractEventRecord[],
   reasons: string[]
 ): number {
-  if (evidence.state.terms.isRookieScale) {
+  if (isRookieScaleContract(evidence.state.terms)) {
     reasons.push('A Rookie Scale Contract must use the Rookie Scale Extension route.');
   }
   const originalTerm = evidence.state.terms.contractLength;
@@ -829,11 +857,13 @@ function validateVeteranRoute(
   }
   const first = proposal.salariesByYear[0];
   const incentives = totalBonuses(first.bonuses);
+  const eaps = evidence.league.estimatedAveragePlayerSalary;
   const ordinaryCeiling = money(Math.min(
     applicableMaximum,
     Math.max(
       final.regularSalary * 1.4,
-      evidence.league.estimatedAveragePlayerSalary * 1.4 - incentives
+      // Unknown league average: only the player's own salary arm applies.
+      eaps === null ? 0 : eaps * 1.4 - incentives
     )
   ));
   const secondToLast = evidence.contract.originalCompensation.at(-2) ?? null;
@@ -854,7 +884,11 @@ function validateVeteranRoute(
     : 0;
   const controllingCeiling = Math.max(ordinaryCeiling, specialCeiling);
   if (exceeds(first.salaryExcludingIncentive, controllingCeiling)) {
-    reasons.push('First extended Salary excluding Incentive Compensation exceeds the controlling Veteran Extension ceiling.');
+    reasons.push(
+      eaps === null
+        ? "First extended Salary excluding Incentive Compensation exceeds 140% of the final original salary. The league's Estimated Average Player Salary is not published, so a higher raise allowed by that limit cannot be confirmed."
+        : 'First extended Salary excluding Incentive Compensation exceeds the controlling Veteran Extension ceiling.'
+    );
   }
   if (exceeds(compensationTotal(first), applicableMaximum)) {
     reasons.push('First extended Season compensation exceeds the applicable Maximum Annual Salary.');

@@ -5,6 +5,7 @@ import type {
   ContractSourceCoverage,
   ContractSourceObservation,
   ContractSourceRelease,
+  ContractSupplementObservation,
 } from '@/schemas/contractSourceRelease';
 import { ZonedDateTimeZ } from '@/schemas/contractSourceRelease';
 import type {
@@ -20,6 +21,11 @@ import {
   compareCodePoints,
   deterministicStateDigest,
 } from './deterministicDigest';
+import {
+  buildExtensionEvidence,
+  type LeagueSeasonFacts,
+  type PlayerHistoryFacts,
+} from './extensionEvidence';
 
 export const CONTRACT_SOURCE_TRANSFORMATION_ID =
   'bze-274-salaryswish-retained-contract-v1' as const;
@@ -122,6 +128,8 @@ export type ContractSourceReleaseBuildInput = Readonly<{
   effectiveAt: string;
   salaryCapYear: number;
   observations: readonly ContractSourceObservation[];
+  /** Retained NBA player histories and league figures: contracts get extension evidence. */
+  supplements?: ContractSourceRelease['supplements'];
   /** Describes the retained private corpus; does not alter evidence semantics. */
   sourceDescription?: Pick<
     ContractSourceRelease['source'],
@@ -158,6 +166,19 @@ export function contractSourceReleaseDigestMaterial(
       ...input.sourceDescription,
     },
     observations: [...input.observations].sort((a, b) =>
+      compareCodePoints(a.observationId, b.observationId)
+    ),
+    // Only releases with supplements carry the key, so earlier digests hold.
+    ...(input.supplements ? { supplements: sortedSupplements(input.supplements) } : {}),
+  };
+}
+
+function sortedSupplements(
+  supplements: NonNullable<ContractSourceRelease['supplements']>
+): NonNullable<ContractSourceRelease['supplements']> {
+  return {
+    league: supplements.league,
+    playerHistories: [...supplements.playerHistories].sort((a, b) =>
       compareCodePoints(a.observationId, b.observationId)
     ),
   };
@@ -585,6 +606,37 @@ function releaseState(
   const contractId = stableContractIdentity(playerId, contract);
   const terms = normalizeTerms(contract);
   const reasons = contractProblems(contract, terms);
+  const history = release.supplements?.playerHistories.find(
+    (entry) => entry.playerId === playerId
+  );
+  if (release.supplements && history) {
+    const bio = isRecord(raw.bio) ? raw.bio : {};
+    const draftYear = Number(String(bio.draftYear ?? '').slice(0, 4));
+    const evidence = buildExtensionEvidence({
+      terms,
+      teamId,
+      bio: {
+        draftedBy: stringValue(bio.draftedBy),
+        draftYear: Number.isInteger(draftYear) && draftYear > 1900 ? draftYear : null,
+      },
+      sourceIdentity: {
+        releaseId: release.releaseId,
+        releaseVersion: release.releaseVersion,
+        releaseDigest: release.releaseDigest,
+        sourceProvider: observation.sourceProvider,
+        sourceRecordVersion: observation.sourceRecordVersion,
+        sourceObservationId: observation.observationId,
+        sourceArtifactSha256: observation.artifactSha256,
+        sourceContractPath: contractPath,
+      },
+      history: supplementFacts<PlayerHistoryFacts>(history),
+      historyObservedAt: history.observedAt,
+      factsThrough: history.factsThrough,
+      league: supplementFacts<LeagueSeasonFacts>(release.supplements.league),
+    });
+    terms.extensionEvidence = evidence.contract;
+    terms.extensionLeagueEvidence = evidence.league;
+  }
   const stateWithoutDigest: Omit<GovernedContractState, 'stateDigest'> = {
     stateVersion: 1,
     contractId,
@@ -613,6 +665,12 @@ function releaseState(
     ...stateWithoutDigest,
     stateDigest: deterministicStateDigest(stateWithoutDigest),
   };
+}
+
+function supplementFacts<T>(observation: ContractSupplementObservation): T {
+  const parsed: unknown = JSON.parse(observation.artifactContent);
+  if (!isRecord(parsed)) throw new Error(`${observation.observationId} does not contain an object.`);
+  return parsed as T;
 }
 
 function selectedObservations(
@@ -797,6 +855,7 @@ export function buildContractSourceRelease(
     observations: [...input.observations].sort((a, b) =>
       compareCodePoints(a.observationId, b.observationId)
     ),
+    ...(input.supplements ? { supplements: sortedSupplements(input.supplements) } : {}),
     records,
     coverage: coverageFor(input.observations, records),
   };
