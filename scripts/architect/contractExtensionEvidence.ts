@@ -147,12 +147,14 @@ export async function withExtensionEvidence(
   const withEvidence = (release: ContractSourceRelease) =>
     release.records.filter((record) => record.resultingState.terms.extensionEvidence).length;
 
-  // The same data again: the release is unchanged.
+  // Unchanged only when the same data, built by today's rules, reproduces
+  // the release exactly. The digest covers the data, not the rules, so
+  // records are compared too: changed rules produce the next version.
   const same = await build(base, supplements, {
     releaseVersion: base.releaseVersion,
     supersedes: base.supersedes,
   });
-  if (same.releaseDigest === base.releaseDigest)
+  if (canonicalStringify(JSON.parse(JSON.stringify(same))) === canonicalStringify(base as never))
     return { financial, releaseChanged: false, contractsWithEvidence: withEvidence(base) };
 
   const next = await build(base, supplements, {
