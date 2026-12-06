@@ -204,10 +204,21 @@ the facts run through, not the date they were collected, with the World's
 date (owner decision, 2026-12-06). Contracts signed before July 1, 2015 have
 no complete transaction history in the feed, and the rules say so.
 
-Not derived yet, because the pinned rulebook names these rules without
-their detail: the Designated routes' trade-history window, the MVP, Defensive
-Player of the Year and All-NBA lookbacks, and which extension may follow a
-rookie-scale extension. The NBA facts for them are collected (in each
-player's history); the rules report them as not established, so Designated
-Veteran and Higher Max extensions, and extensions of rookie-scale
-extensions, are refused with that reason until the rule text is pinned.
+The rules follow the 2023 CBA text (owner-supplied copy, SHA-256
+bf178ca0…7ab32):
+
+- Qualifying Veteran (I §1(yy)): some or all of each of the three preceding
+  Seasons with the team; trades keep the clock, a waiver claim or a signing
+  with a new team starts it in that Season.
+- Designated service route (II §7(a)(ii), §7(c)(ii)): the team he first
+  signed a contract with, or changed teams only by trade within his first
+  four Salary Cap Years under contract.
+- Higher Max Criteria (II §7(a)(i)): All-NBA or Defensive Player of the Year
+  in the last Season or two of the last three, or MVP in one of the last
+  three. A winner met the games requirement (XXIX §6(a)).
+- A rookie-scale extension is extended later under the Veteran rules, with
+  its own length and signing date (VII §7(a)(1)(B), §7(b)).
+- A Designated Veteran Extension is offseason-only, no sooner than the third
+  anniversary, with one or two Seasons left and seven or eight Years of
+  Service when signed (VII §7(a)(1), II §7(c)(ii)). The retained facts cover
+  extensions signed in the release's Salary Cap Year.

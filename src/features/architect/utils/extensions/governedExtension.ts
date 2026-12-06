@@ -29,6 +29,7 @@ import {
   type LifecycleEventLedger,
   type LifecycleProjectionManifest,
 } from '@/features/architect/utils/contractHistory';
+import { salaryCapYearOfDate } from '@/features/architect/utils/governedSeason/regularSeasonCalendar';
 import { deterministicStateDigest } from '@/features/architect/utils/contractSource/deterministicDigest';
 import {
   isDateOnly,
@@ -375,8 +376,11 @@ function validateRetainedEvidence({
 }
 
 /**
- * A Rookie Scale Contract proper, as opposed to a rookie-scale extension
- * (sources label both rookie scale).
+ * A Rookie Scale Contract proper. CBA I §1(jjj): the initial contract of a
+ * First Round Pick; VII §7(b) allows extending it only up to its fourth
+ * Season. Once extended, any later extension follows VII §7(a), the Veteran
+ * rules, with the Contract's length and anniversary taken from the most
+ * recent Extension (VII §7(a)(1)(B)). Sources label both rookie scale.
  */
 export function isRookieScaleContract(terms: {
   isRookieScale: boolean | null;
@@ -385,31 +389,27 @@ export function isRookieScaleContract(terms: {
   return terms.isRookieScale === true && terms.isExtension !== true;
 }
 
-/**
- * Which extension may follow a rookie-scale extension is not in the pinned
- * rulebook, so no route is offered for one until that rule text is pinned.
- */
-function isRookieScaleExtension(terms: {
-  isRookieScale: boolean | null;
-  isExtension: boolean | null;
-}): boolean {
-  return terms.isRookieScale === true && terms.isExtension === true;
+/** Years of Service completed when an extension is signed in this Salary Cap Year. */
+function yearsOfServiceAtSigning(evidence: ReadyEvidence, signingSalaryCapYear: number): number | null {
+  const atFirstExtended = evidence.contract.yearsOfServiceAtFirstExtendedSeason;
+  return atFirstExtended === null
+    ? null
+    : atFirstExtended - (evidence.league.firstExtendedSalaryCapYear - signingSalaryCapYear);
 }
-const ROOKIE_SCALE_EXTENSION_REASON =
-  'This Contract is a rookie-scale extension. The rule for which extension may follow one is not in the pinned rulebook yet, so it cannot be extended here.';
 
-function inferRoutes(evidence: ReadyEvidence): GovernedExtensionRoute[] {
+function inferRoutes(evidence: ReadyEvidence, worldAsOfDate: string): GovernedExtensionRoute[] {
   const routes: GovernedExtensionRoute[] = [];
-  if (isRookieScaleExtension(evidence.state.terms)) return routes;
   const rookieScale = isRookieScaleContract(evidence.state.terms);
   if (rookieScale) routes.push('rookie-scale');
   else routes.push('veteran');
+  const yos = yearsOfServiceAtSigning(evidence, salaryCapYearOfDate(worldAsOfDate));
   if (
     !rookieScale &&
-    (evidence.contract.yearsOfServiceAtFirstExtendedSeason === 7 ||
-      evidence.contract.yearsOfServiceAtFirstExtendedSeason === 8) &&
+    (yos === 7 || yos === 8) &&
     evidence.contract.projectedQvfaAtOriginalExpiry === true &&
-    evidence.contract.designatedTeamRoute !== 'ineligible'
+    (evidence.contract.designatedTeamRoute === 'original-team' ||
+      evidence.contract.designatedTeamRoute === 'permitted-trade-history') &&
+    evidence.contract.awardEvidence.qualificationWindowSatisfied === true
   ) {
     routes.push('designated-veteran');
   }
@@ -428,11 +428,10 @@ export function inspectGovernedExtension({
   const checked = validateRetainedEvidence({ authority, worldAsOfDate });
   const { state } = latestState(authority);
   const reasons = [...checked.reasons];
-  if (state && isRookieScaleExtension(state.terms)) reasons.push(ROOKIE_SCALE_EXTENSION_REASON);
   if (state && (state.playerId !== playerId || state.contractId !== contractId)) {
     reasons.push('The requested player or Contract does not match saved contract history.');
   }
-  const allowedRoutes = checked.evidence ? inferRoutes(checked.evidence) : [];
+  const allowedRoutes = checked.evidence ? inferRoutes(checked.evidence, worldAsOfDate) : [];
   return Object.freeze({
     status:
       reasons.length === 0
@@ -922,9 +921,31 @@ function validateDesignatedVeteranRoute(
   reasons: string[]
 ): void {
   const remaining = validateVeteranTiming(evidence, proposal, chain, reasons);
-  const yos = evidence.contract.yearsOfServiceAtFirstExtendedSeason;
+  const signedOn = proposal.signedAt.slice(0, 10);
+  const signingCapYear = salaryCapYearOfDate(signedOn);
+  // The service, honor and calendar facts describe one signing Salary Cap Year.
+  if (signingCapYear !== evidence.league.signingSalaryCapYear) {
+    reasons.push(
+      `The retained Designated Veteran facts cover extensions signed in ${toSeasonCode(evidence.league.signingSalaryCapYear)} only.`
+    );
+  }
+  // CBA VII §7(a)(1): offseason only, no sooner than the third anniversary.
+  const firstDay = temporalDate(evidence.league.regularSeasonFirstDay, 'Regular Season first day', reasons);
+  if (firstDay && signedOn >= firstDay) {
+    reasons.push('A Designated Veteran Extension may be signed only in the offseason.');
+  }
+  const originalSignedAt = temporalInstant(evidence.contract.originalSignedAt, 'Original Contract signature', reasons);
+  if (originalSignedAt && (parseZonedDateTime(proposal.signedAt) ?? 0) < addYears(originalSignedAt, 3)) {
+    reasons.push('A Designated Veteran Extension cannot be signed before the third anniversary of the Contract.');
+  }
+  // CBA II §7(c)(ii): one or two Seasons remaining; seven or eight Years of
+  // Service when the Extension is executed.
+  if (remaining < 1 || remaining > 2) {
+    reasons.push('A Designated Veteran Extension requires one or two Seasons remaining on the Contract.');
+  }
+  const yos = yearsOfServiceAtSigning(evidence, signingCapYear);
   if (yos !== 7 && yos !== 8) {
-    reasons.push('A Designated Veteran Extension requires seven or eight Years of Service.');
+    reasons.push('A Designated Veteran Extension requires seven or eight Years of Service when signed.');
   }
   if (
     evidence.contract.designatedTeamRoute !== 'original-team' &&

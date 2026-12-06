@@ -592,7 +592,7 @@ describe('workflow-specific failure matrix', () => {
       expect(result.reasons.join(' ')).toMatch(/2027-28 Salary Cap is not published yet/);
   });
 
-  it('offers no route for a rookie-scale extension until its rule is pinned', () => {
+  it('extends a rookie-scale extension on the Veteran route (CBA VII §7(a)-(b))', () => {
     const baseline = baselineFor('veteran');
     const state = (baseline.events[0] as any).resultingState;
     state.terms.isRookieScale = true;
@@ -605,9 +605,10 @@ describe('workflow-specific failure matrix', () => {
       playerId: PLAYER_ID,
       contractId: CONTRACT_ID,
     });
-    expect(availability.status).toBe('needs-input');
-    expect(availability.allowedRoutes).toEqual([]);
-    expect(availability.reasons.join(' ')).toMatch(/rookie-scale extension/);
+    expect(availability.status).toBe('ready');
+    expect(availability.allowedRoutes).toEqual(['veteran']);
+    const result = decideGovernedExtension(request('veteran', { baseline }));
+    expect(result.success, JSON.stringify(result)).toBe(true);
   });
 
   it('without a published league average, allows 140% of the final salary only', () => {
@@ -779,7 +780,7 @@ describe('workflow-specific failure matrix', () => {
     }
   });
 
-  it('counts the active original Season for an in-season Designated Veteran term', () => {
+  it('refuses an in-season Designated Veteran Extension: offseason only (CBA VII §7(a)(1))', () => {
     const inSeason = proposal('designated-veteran');
     inSeason.signedAt = '2027-01-14T18:00:00-05:00';
 
@@ -789,7 +790,39 @@ describe('workflow-specific failure matrix', () => {
       recordedAt: '2027-01-14T18:01:00-05:00',
     });
 
-    expect(result.success, JSON.stringify(result)).toBe(true);
+    expect(result.success).toBe(false);
+    if (!result.success)
+      expect(result.reasons.join(' ')).toMatch(/may be signed only in the offseason/);
+  });
+
+  it('checks the Designated Veteran anniversary, Seasons remaining and Years of Service at signing', () => {
+    const tooEarly = decideGovernedExtension(
+      request('designated-veteran', {
+        baseline: baselineFor('designated-veteran', {
+          contractEvidence: { originalSignedAt: instant('2024-07-01T12:00:00-04:00') },
+        }),
+      })
+    );
+    expect(tooEarly.success).toBe(false);
+    if (!tooEarly.success) expect(tooEarly.reasons.join(' ')).toMatch(/third anniversary/);
+    // 9 YOS at the first extended Season is 8 when signed: allowed band.
+    const nine = decideGovernedExtension(
+      request('designated-veteran', {
+        baseline: baselineFor('designated-veteran', {
+          contractEvidence: { yearsOfServiceAtFirstExtendedSeason: 9 },
+        }),
+      })
+    );
+    expect(nine.success, JSON.stringify(nine)).toBe(true);
+    const ten = decideGovernedExtension(
+      request('designated-veteran', {
+        baseline: baselineFor('designated-veteran', {
+          contractEvidence: { yearsOfServiceAtFirstExtendedSeason: 10 },
+        }),
+      })
+    );
+    expect(ten.success).toBe(false);
+    if (!ten.success) expect(ten.reasons.join(' ')).toMatch(/seven or eight Years of Service when signed/);
   });
 
   it('accepts the 20% total-incentive boundary and rejects one cent more', () => {
