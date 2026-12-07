@@ -130,8 +130,14 @@ describe('option decisions in the Sandbox', { timeout: 300_000 }, () => {
     expect(randleRow).toBeTruthy();
     expect((randleRow!.contract.salariesByYear as Row[]).map((row) => row.season)).toEqual(['2025-26', '2026-27']);
     expect(randleRow!.contract.freeAgency).toMatchObject({ type: 'UFA', year: 2028 });
-    // No cap hold is created now; holds come with free agency at the end.
-    expect(JSON.stringify((await getTeam(store.scopeId, 'BKN')).capHolds)).toBe(holdsBefore);
+    // No cap hold is created now; his hold comes with free agency at the end.
+    // The hold projected for his original end (2028-29) is removed; every
+    // other hold is unchanged.
+    const holdsAfter = (await getTeam(store.scopeId, 'BKN')).capHolds as Row[];
+    expect(holdsAfter.filter((h) => h.playerId === 'julius_randle')).toEqual([]);
+    expect(JSON.stringify(holdsAfter)).toBe(
+      JSON.stringify((JSON.parse(holdsBefore) as Row[]).filter((h) => h.playerId !== 'julius_randle'))
+    );
     // The declined option is no longer offered.
     expect(await entry('BKN', 'julius_randle', 2028)).toBeUndefined();
     const optionRow = async (team: string, playerId: string) =>
