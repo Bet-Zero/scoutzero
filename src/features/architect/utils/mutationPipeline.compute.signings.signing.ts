@@ -26,6 +26,11 @@ import {
 } from '@/features/architect/utils/signings';
 import type { GovernedSigningAuthority } from '@/features/architect/utils/signings';
 import {
+  BIRD_RIGHTS_MECHANISM,
+  isBirdRightsLabel,
+  resolveGovernedBirdResign,
+} from '@/features/architect/utils/signings/governedBirdResign';
+import {
   getMutationPlayerId,
   getMutationRosterEntryId,
   getTeamSourceRecord,
@@ -63,6 +68,7 @@ export function resolveSigningMechanismForPipeline(
       .toLowerCase()
       .replace(/[^a-z]/g, '');
     if (!normalized) return 'UNKNOWN';
+    if (isBirdRightsLabel(normalized)) return BIRD_RIGHTS_MECHANISM;
     if (['none', 'capspace', 'capspacerights', 'rights'].includes(normalized)) {
       return 'CAP_SPACE_OR_RIGHTS';
     }
@@ -682,7 +688,7 @@ export function computeSigningResult({
         'Signing needs complete governed authority inputs.',
     };
   }
-  const signingAuthority =
+  let signingAuthority =
     governedSigning?.status === 'complete' ? governedSigning.authority : null;
 
   const updatedTeam = { ...team };
@@ -700,6 +706,44 @@ export function computeSigningResult({
       error: 'Player ID is required for signing.',
     };
   }
+
+  // A Bird re-sign: rights, ceiling and length come from the team's rights
+  // history (CBA2-C14.10 to C14.22); no cap room or exception is used.
+  let birdResign = null as Extract<
+    ReturnType<typeof resolveGovernedBirdResign>,
+    { status: 'complete' }
+  >['resign'] | null;
+  if (signingMechanism === BIRD_RIGHTS_MECHANISM) {
+    if (!signingAuthority || !worldId || typeof asOfDate !== 'string') {
+      return {
+        success: false,
+        error: 'A Bird re-sign needs a saved World or Sandbox with its rights history.',
+      };
+    }
+    const resolved = resolveGovernedBirdResign({
+      ledger: team.rightsLedger,
+      worldId,
+      teamId: String(teamCode || ''),
+      playerId,
+      asOfDate,
+      salaryCapYear: signingAuthority.salaryCapYear,
+      contract,
+      // The Over-38 rule needs it.
+      birthdate: player.bio?.birthdate ?? player.bio?.dob,
+    });
+    if (resolved.status !== 'complete') {
+      return { success: false, error: resolved.reasons[0] };
+    }
+    birdResign = resolved.resign;
+    signingAuthority = Object.freeze({
+      ...signingAuthority,
+      canonLeafIds: Object.freeze([
+        ...signingAuthority.canonLeafIds,
+        ...birdResign.canonLeafIds,
+      ]),
+    });
+  }
+
   const rosterEntries = Array.isArray(updatedTeam.roster)
     ? updatedTeam.roster
     : [];
@@ -718,6 +762,9 @@ export function computeSigningResult({
   // Normalize contract for world persistence (canonical field names/types)
   const normalizedContract = normalizeContractForWorld({
     ...contract,
+    ...(birdResign
+      ? { signedUsing: birdResign.signedUsing, exceptionType: birdResign.signedUsing }
+      : {}),
     signingTeam: teamCode,
     signingDate:
       signingAuthority?.worldDate || new Date(timestamp).toISOString(),
@@ -931,7 +978,10 @@ export function computeSigningResult({
       playerId,
       playerName: player.displayName || player.name,
       contract: normalizedContract,
-      rightsUsed: consumedExceptionKey || undefined,
+      rightsUsed: consumedExceptionKey || birdResign?.birdType || undefined,
+      birdRightsType: birdResign?.birdType,
+      rightsLedgerId: birdResign?.rightsLedgerId,
+      rightsLedgerVersion: birdResign?.rightsLedgerVersion,
       timestamp,
       signedUsing,
       contractId: signingHistory?.contractId,

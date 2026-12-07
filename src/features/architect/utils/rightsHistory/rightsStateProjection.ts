@@ -70,6 +70,12 @@ export interface DatedRightsProjectionRequest {
   playerId?: string | null;
   asOfDate?: string | null;
   salaryCapYear?: number | null;
+  /**
+   * A re-signing needs the Bird type, not the cap hold. When true, a Full Bird
+   * hold that cannot be computed only because the Estimated Average Player
+   * Salary is not recorded leaves freeAgentAmount null instead of failing.
+   */
+  allowUnknownFreeAgentAmount?: boolean;
 }
 
 const REQUIRED_AMOUNT_KINDS: readonly FreeAgentAmountKind[] = Object.freeze([
@@ -251,7 +257,8 @@ function calculateFreeAgentAmount(
   event: RightsEstablishedEvent,
   birdType: BirdRightsType,
   salaryCapYear: number,
-  reasons: string[]
+  reasons: string[],
+  tolerateUnknownEaps = false
 ): number | null {
   if (
     event.priorContract.finalSalaryCapYear !== salaryCapYear - 1 ||
@@ -298,6 +305,7 @@ function calculateFreeAgentAmount(
   const eaps = amounts.get('estimated-average-player-salary');
   if (eaps) return amountFor(base < eaps.amount ? below : atOrAbove);
   if (amountFor(below) === amountFor(atOrAbove)) return amountFor(below);
+  if (tolerateUnknownEaps) return null;
   reasons.push(
     `The Full Bird Free Agent Amount depends on the Estimated Average Player Salary for Salary Cap Year ${salaryCapYear}, which is not recorded.`
   );
@@ -446,9 +454,19 @@ export function projectRightsStateAsOf(
   }
   const birdType = resolveBirdType(root, salaryCapYear, reasons);
   const amount = birdType
-    ? calculateFreeAgentAmount(root, birdType, salaryCapYear, reasons)
+    ? calculateFreeAgentAmount(
+        root,
+        birdType,
+        salaryCapYear,
+        reasons,
+        request.allowUnknownFreeAgentAmount === true
+      )
     : null;
-  if (!birdType || amount === null || reasons.length > 0) {
+  if (
+    !birdType ||
+    reasons.length > 0 ||
+    (amount === null && request.allowUnknownFreeAgentAmount !== true)
+  ) {
     return unavailable(request, reasons, 'needs-input', ledger);
   }
 

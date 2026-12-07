@@ -64,6 +64,7 @@ import {
   validateCanonicalSigningExceptionAvailability,
 } from './signing.terms';
 import { validateContractRows } from './signing.contractValidators';
+import { isBirdRightsLabel } from '@/features/architect/utils/signings/governedBirdResign';
 
 export function validateSigning({
   team,
@@ -343,9 +344,16 @@ export function validateSigning({
       })
     : null;
   const rightsType = normalizedTerms?.rightsType;
+  // A governed Bird re-sign is checked against the team's rights history in
+  // the signing step (governedBirdResign.ts); the player-record Bird fields,
+  // cap-room test and salary-engine limits below do not apply to it.
+  const governedBirdRoute = isBirdRightsLabel(
+    contract?.exceptionType || signedUsing
+  );
 
   // Only check eligibility for Bird rights re-signings (FULL_BIRD, EARLY_BIRD, NON_BIRD)
   if (
+    !governedBirdRoute &&
     rightsType &&
     ['FULL_BIRD', 'EARLY_BIRD', 'NON_BIRD'].includes(rightsType)
   ) {
@@ -439,7 +447,10 @@ export function validateSigning({
     const capSpaceCheckRightsType = normalizedCapSpaceTerms?.rightsType;
 
     // Only enforce for cap-space signings (no exception, no Bird rights)
-    if (isCapSpaceSigning(capSpaceCheckMechanism, capSpaceCheckRightsType)) {
+    if (
+      !governedBirdRoute &&
+      isCapSpaceSigning(capSpaceCheckMechanism, capSpaceCheckRightsType)
+    ) {
       // Get the current named salary books (Team Salary includes cap holds).
       const teamTotals = canonicalSalaryTotals;
       const currentCapAllocations = teamTotals.teamSalary ?? Number.NaN;
@@ -601,17 +612,20 @@ export function validateSigning({
     ? getSigningTermsForPlayer({ team, player, contract, year, signedUsing })
     : null;
   const engineSigningTerms =
-    signingTerms?.source === 'salary_engine' ? signingTerms : null;
+    !governedBirdRoute && signingTerms?.source === 'salary_engine'
+      ? signingTerms
+      : null;
   const normalizedPrimarySigningTerms = signingTerms
     ? normalizeSigningTerms(signingTerms, {
         fallbackMechanism: signingMechanism,
       })
     : null;
   const isBirdRightsResigning =
-    !!normalizedPrimarySigningTerms?.rightsType &&
-    ['FULL_BIRD', 'EARLY_BIRD', 'NON_BIRD'].includes(
-      normalizedPrimarySigningTerms.rightsType
-    );
+    governedBirdRoute ||
+    (!!normalizedPrimarySigningTerms?.rightsType &&
+      ['FULL_BIRD', 'EARLY_BIRD', 'NON_BIRD'].includes(
+        normalizedPrimarySigningTerms.rightsType
+      ));
   const hasEngineMaxYears = engineSigningTerms?.maxYears != null;
 
   if (!isTwoWay) {

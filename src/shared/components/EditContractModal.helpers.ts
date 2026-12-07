@@ -391,5 +391,14 @@ export const SIGNING_EXCEPTION_OPTIONS: readonly SigningExceptionOption[] = [
   { value: 'Minimum', label: 'Minimum' },
 ] as const;
 
+/**
+ * Re-signing your own free agent. The Bird type and its limits come from the
+ * team's rights history when the signing is saved (governedBirdResign.ts).
+ */
+export const BIRD_RIGHTS_SIGNING_OPTION: SigningExceptionOption = {
+  value: 'Bird Rights',
+  label: 'Bird Rights',
+};
+
 export const isContractActionKey = (value: string): value is ContractActionKey =>
   CONTRACT_ACTION_KEYS.includes(value as ContractActionKey);

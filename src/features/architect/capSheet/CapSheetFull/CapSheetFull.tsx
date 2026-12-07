@@ -935,6 +935,9 @@ export const CapSheetFull = ({
       entry.player ??
       // eslint-disable-next-line no-restricted-syntax -- LEDGER:CAST-173
       ({
+        // The re-sign and renounce actions find the player by id.
+        id: hold.playerId,
+        player_id: hold.playerId,
         playerId: hold.playerId,
         displayName: hold.playerName,
       } as unknown as CapSheetFullPlayerLike);

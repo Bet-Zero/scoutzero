@@ -20,6 +20,7 @@ import {
 } from '@/features/architect/utils/exceptions/exceptionOwnership';
 import {
   SIGNING_EXCEPTION_OPTIONS,
+  BIRD_RIGHTS_SIGNING_OPTION,
   isContractActionKey,
 } from './EditContractModal.helpers';
 import type {
@@ -192,7 +193,7 @@ export const useEditContractModalForm = ({
   ]);
 
   const availableSigningExceptions = useMemo<SigningExceptionOption[]>(() => {
-    return SIGNING_EXCEPTION_OPTIONS.filter((option) => {
+    const options = SIGNING_EXCEPTION_OPTIONS.filter((option) => {
       if (option.value === 'None' || option.value === 'Minimum') return true;
       if (!teamCapSheet) return false;
       const exceptionKey = getCanonicalExceptionKeyForSigningMechanism(
@@ -218,7 +219,10 @@ export const useEditContractModalForm = ({
         asOfDate,
       }).blocked;
     });
-  }, [ACTION_YEAR, asOfDate, teamCapSheet]);
+    return selectedAction === 'resign'
+      ? [BIRD_RIGHTS_SIGNING_OPTION, ...options]
+      : options;
+  }, [ACTION_YEAR, asOfDate, selectedAction, teamCapSheet]);
 
   const contractDataForValidation = useMemo<HookContractDataLike>(
     () => ({
@@ -516,6 +520,13 @@ export const useEditContractModalForm = ({
     player,
     playerRulesProfile,
   ]);
+
+  // Re-signing your own free agent defaults to his Bird rights.
+  useEffect(() => {
+    if (selectedAction === 'resign') {
+      setSelectedException(BIRD_RIGHTS_SIGNING_OPTION.value);
+    }
+  }, [player, selectedAction]);
 
   useEffect(() => {
     if (selectedAction !== 'extend') return;
