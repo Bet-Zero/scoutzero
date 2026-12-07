@@ -344,12 +344,12 @@ export function validateSigning({
       })
     : null;
   const rightsType = normalizedTerms?.rightsType;
-  // A governed Bird re-sign is checked against the team's rights history in
-  // the signing step (governedBirdResign.ts); the player-record Bird fields,
+  // A governed Bird re-sign (a team with a rights history) is checked against
+  // that history in the signing step (governedBirdResign.ts); the player-record Bird fields,
   // cap-room test and salary-engine limits below do not apply to it.
-  const governedBirdRoute = isBirdRightsLabel(
-    contract?.exceptionType || signedUsing
-  );
+  const governedBirdRoute =
+    team.rightsLedger != null &&
+    isBirdRightsLabel(contract?.exceptionType || signedUsing);
 
   // Only check eligibility for Bird rights re-signings (FULL_BIRD, EARLY_BIRD, NON_BIRD)
   if (

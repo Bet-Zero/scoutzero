@@ -17,18 +17,9 @@ import type { ArchitectMutationContract } from '@/features/architect/utils/mutat
 /** The one pipeline route for a Bird re-sign; the type comes from the ledger. */
 export const BIRD_RIGHTS_MECHANISM = 'BIRD_RIGHTS';
 
-const BIRD_LABELS = new Set([
-  'birdrights',
-  'bird',
-  'birdexception',
-  'fullbird',
-  'fullbirdrights',
-  'earlybird',
-  'earlybirdrights',
-  'nonbird',
-  'nonbirdrights',
-  'veteranfreeagentexception',
-]);
+// Only the re-sign form's own label. "Full Bird", "Bird" and the like are
+// existing sign-and-trade and history labels and keep their old routes.
+const BIRD_LABELS = new Set(['birdrights']);
 
 export function isBirdRightsLabel(value: unknown): boolean {
   return BIRD_LABELS.has(String(value ?? '').toLowerCase().replace(/[^a-z]/g, ''));

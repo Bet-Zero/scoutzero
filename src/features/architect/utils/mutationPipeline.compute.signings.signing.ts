@@ -713,7 +713,9 @@ export function computeSigningResult({
     ReturnType<typeof resolveGovernedBirdResign>,
     { status: 'complete' }
   >['resign'] | null;
-  if (signingMechanism === BIRD_RIGHTS_MECHANISM) {
+  // Only saved Worlds and Sandboxes (governed) have a rights history; older
+  // pure-compute callers keep their previous behavior for this label.
+  if (governedMode && signingMechanism === BIRD_RIGHTS_MECHANISM) {
     if (!signingAuthority || !worldId || typeof asOfDate !== 'string') {
       return {
         success: false,

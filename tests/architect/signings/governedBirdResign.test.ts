@@ -121,8 +121,9 @@ describe('Bird re-sign limits', () => {
   });
 
   it('reads labels and birthdates', () => {
-    expect(['Bird Rights', 'Full Bird', 'early bird', 'Non-Bird'].every(isBirdRightsLabel)).toBe(true);
-    expect(['None', 'Rights', 'Full MLE'].some(isBirdRightsLabel)).toBe(false);
+    expect(['Bird Rights', 'bird rights'].every(isBirdRightsLabel)).toBe(true);
+    // Sign-and-trade and saved-contract labels keep their own routes.
+    expect(['None', 'Rights', 'Full MLE', 'Full Bird', 'FULL_BIRD', 'Bird', 'Early Bird'].some(isBirdRightsLabel)).toBe(false);
     expect(parseBirthdate('Aug 28, 1986')).toBe('1986-08-28');
     expect(parseBirthdate('1986-08-28')).toBe('1986-08-28');
     expect(parseBirthdate('28/08/1986')).toBeNull();
