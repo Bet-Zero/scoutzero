@@ -59,6 +59,7 @@ const published = await publishNextStartingSnapshot({
     contractHistory: json('scripts/architect/data/nba-contract-history-2026-11-14.json'),
     leagueSeason: json(LEAGUE_SEASON_PATH),
     optionDecisions: json(`scripts/architect/data/option-decisions-2026-11-14.json`),
+    holdRights: json(`scripts/architect/data/nba-hold-rights-2026-11-14.json`),
   },
   publishedBy: 'extension proof (emulator)',
   now: () => new Date().toISOString(),

@@ -274,3 +274,33 @@ Cap space is unchanged: the package's cap space is the cap minus player
 salaries and never included holds.
 Later-season holds are not touched. At the first run this removed 92 holds
 (about $281M across the league) and kept 16.
+
+## Rights for this season's cap holds
+
+Each current-season cap hold gets a rights record in the starting data, so its
+Bird rights and amount follow the CBA instead of showing "Needs input"
+(`scripts/architect/startingRights.ts`, applied by the publisher). Facts:
+
+- teams in each of the last three seasons and transactions over them, from
+  the NBA's records (`buildNbaHoldRights.cli.ts` ->
+  `scripts/architect/data/nba-hold-rights-<date>.json`). Rights follow a team
+  through trades and waiver claims; signing from another team starts over;
+- last contract and salary: the June 5 contract release;
+- minimum and maximum salaries: the official 2026-27 minimum scale and the
+  published cap.
+
+Owner decisions (2026-12-07): a signing bonus or earned bonus the salary
+source does not list is taken as $0 and shown as an assumption (an amber `*`
+and a hover note on the hold). The Estimated Average Player Salary is not
+published; a Full Bird hold whose amount depends on it stays "Needs input"
+(a figure of $15,163,000 appears on third-party sites but not in the NBA's
+release, so it is not used).
+
+Not built (hold stays "Needs input"): restricted free agents (their amount
+needs Qualifying Offer rules, CBA2-C01.7), players whose last contract was
+Two-Way, players whose last contract does not end with last season, and
+players with unknown years of service. At the first run: 7 of 16 holds
+governed; 3 wait on the average salary; 6 not built.
+
+Rights records name their World: the starting data carries a placeholder
+that World and Sandbox creation replace (`withWorldRightsLedger`).

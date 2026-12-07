@@ -14,6 +14,8 @@ on:
       - scripts/architect/data/nba-contract-history-*.json
       - scripts/architect/data/league-season-*.json
       - scripts/architect/data/option-decisions-*.json
+      - scripts/architect/data/nba-hold-rights-*.json
+      - scripts/architect/startingRights.ts
       - scripts/architect/contractExtensionEvidence.ts
       - src/features/architect/utils/contractSource/**
       - scripts/architect/worldPackageCorrections.ts

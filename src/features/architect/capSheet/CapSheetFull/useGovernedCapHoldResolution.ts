@@ -33,7 +33,33 @@ export type ResolvedCapHoldEntry = {
   rights: FreeAgentRights;
   player: PlayerRulesProfileInput | null;
   isOnRoster: boolean;
+  /** Assumed inputs behind the governed amount (e.g. a bonus taken as $0). */
+  assumptions: readonly string[];
 };
+
+/**
+ * The assumed inputs (source authority "projected") of the player's current
+ * rights record for a Salary Cap Year, in the order they were recorded.
+ */
+export const rightsAssumptions = (
+  ledger: RightsEventLedgerPayload | null | undefined,
+  playerId: string,
+  salaryCapYear: number
+): string[] =>
+  (ledger?.events ?? []).flatMap((event) =>
+    event.eventKind === 'rights-established' &&
+    event.recordStatus === 'current' &&
+    event.playerId === playerId &&
+    event.salaryCapYear === salaryCapYear
+      ? event.amountRecords
+          .filter(
+            (record) =>
+              record.recordStatus === 'current' &&
+              record.source.authority === 'projected'
+          )
+          .map((record) => record.source.field)
+      : []
+  );
 
 export type GovernedRightsContext = {
   worldId: string;
@@ -209,7 +235,15 @@ export function useGovernedCapHoldResolution({
               : {}),
           }
         );
-        return { hold, rights, player, isOnRoster };
+        const assumptions =
+          rights.authority === 'governed-history'
+            ? rightsAssumptions(
+                rightsLedger,
+                String(hold.playerId ?? ''),
+                holdSalaryCapYear
+              )
+            : [];
+        return { hold, rights, player, isOnRoster, assumptions };
       }),
     [
       currentYear,
