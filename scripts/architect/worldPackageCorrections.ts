@@ -8,7 +8,7 @@
  *   - no current-Season cap hold for a player with no contract last Season
  *     (owner decision, 2026-12-07: many are long-retired players whose holds
  *     the salary source still lists; a hold's amount needs last Season's
- *     contract). Team totals drop by the removed amounts.
+ *     contract). Each team's total salary drops by the removed amounts.
  *
  * Only those things change. Every other byte of the package is kept.
  */
@@ -97,8 +97,9 @@ export function playersWithLastSeasonContract(
 
 /**
  * Removes current-Season cap holds (live and baseline) for players with no
- * contract last Season, and lowers each team's total salary (and raises its
- * cap space) by the removed amounts.
+ * contract last Season, and lowers each team's total salary by the removed
+ * amounts. Cap space is not touched: in the package it is the cap minus
+ * player salaries (capHit) and never included holds.
  */
 export function withoutStaleCapHolds(
   financial: JsonObject,
@@ -113,7 +114,6 @@ export function withoutStaleCapHolds(
     if (!totals || typeof totals !== 'object' || removed === 0) return totals;
     const next = { ...(totals as JsonObject) };
     if (typeof next.totalSalary === 'number') next.totalSalary -= removed;
-    if (typeof next.capSpace === 'number') next.capSpace += removed;
     return next;
   };
   const nextTeams: Record<string, JsonObject> = {};

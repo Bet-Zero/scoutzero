@@ -270,5 +270,7 @@ current-season hold whose player has no contract season in the season before
 (checked against the June 5 contract release), from both the live and the
 baseline hold lists, and lowers that team's total salary by the removed
 amounts (`withoutStaleCapHolds` in `scripts/architect/worldPackageCorrections.ts`).
+Cap space is unchanged: the package's cap space is the cap minus player
+salaries and never included holds.
 Later-season holds are not touched. At the first run this removed 92 holds
 (about $281M across the league) and kept 16.

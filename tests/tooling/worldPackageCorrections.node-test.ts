@@ -73,7 +73,7 @@ test('both corrections: Mid-Level slot by amount (live and baseline) and years o
   assert.equal(yearsOfServiceChanges.length, 2);
 });
 
-test('current-Season cap holds without a contract last Season are dropped, totals adjusted', () => {
+test('current-Season cap holds without a contract last Season are dropped; total salary (not cap space) adjusted', () => {
   const hold = (playerId: string, season: string, amount: number) => ({ playerId, season, amount });
   const financial = {
     seasonId: '2026-27',
@@ -97,9 +97,9 @@ test('current-Season cap holds without a contract last Season are dropped, total
   const atl = (next.teams as Record<string, any>).ATL;
   // A later Season's hold for the same player stays.
   assert.deepEqual(atl.capHolds.map((h: any) => `${h.playerId}:${h.season}`), ['recent:2026-27', 'retired:2027-28']);
-  assert.deepEqual(atl.totals, { totalSalary: 97, capSpace: -2 });
+  assert.deepEqual(atl.totals, { totalSalary: 97, capSpace: -5 });
   assert.deepEqual(atl.baseline.capHolds, []);
-  assert.deepEqual(atl.baseline.totals, { totalSalary: 97, capSpace: -2 });
+  assert.deepEqual(atl.baseline.totals, { totalSalary: 97, capSpace: -5 });
   assert.deepEqual(dropped, [{ team: 'ATL', playerId: 'retired', amount: 3 }]);
   assert.throws(() => playersWithLastSeasonContract({ records: [] }, '2026-27'), /no 2025-26 contracts/);
 });
