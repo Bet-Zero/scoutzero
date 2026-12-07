@@ -106,6 +106,8 @@ export const TeamStatusStrip = ({
       : space < 0
         ? 'text-red-400'
         : 'text-green-400';
+  const taxMeasuredOn =
+    cap.taxSalary === null ? (cap.taxSalaryMeasuredOn ?? null) : null;
   const bookValue = (
     book: typeof cap.books.teamSalary
   ): string =>
@@ -167,9 +169,14 @@ export const TeamStatusStrip = ({
         testId="cockpit-status-tax-salary"
         label="Tax Salary"
         value={
-          cap.taxSalary === null && cap.taxSalaryMeasuredOn
-            ? `Measured ${taxSalaryMeasuredDateLabel(cap.taxSalaryMeasuredOn)}`
+          taxMeasuredOn
+            ? taxSalaryMeasuredDateLabel(taxMeasuredOn).replace(/,.*$/, '')
             : bookValue(cap.books.taxSalary)
+        }
+        title={
+          taxMeasuredOn
+            ? `Tax Salary is measured at the last Regular Season game, ${taxSalaryMeasuredDateLabel(taxMeasuredOn)}.`
+            : undefined
         }
         valueClassName={spaceColor(cap.taxSpace)}
         dense={dense}

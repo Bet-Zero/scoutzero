@@ -20,6 +20,8 @@ interface TeamStatusTileProps {
    * (it must not push the Full Cap Table into a scroll).
    */
   dense?: boolean;
+  /** Hover text explaining the value. */
+  title?: string;
 }
 
 export const TeamStatusTile = ({
@@ -29,8 +31,10 @@ export const TeamStatusTile = ({
   testId,
   badge,
   dense = false,
+  title,
 }: TeamStatusTileProps) => (
   <div
+    title={title}
     className={`flex ${dense ? 'h-[34px]' : 'h-[46px]'} min-w-0 flex-col items-center justify-center gap-0.5 rounded-md border border-white/10 bg-[#1c1c1c] px-1.5 text-center`}
     data-testid={testId}
   >
