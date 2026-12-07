@@ -112,10 +112,35 @@ describe('Full Cap Table governed rights consumer', () => {
       })
     );
 
+    // Off the roster list, but the rights history says this team holds the
+    // player's rights (a Sandbox start): still this team's decision.
     cleanup();
     render(
       <CapSheetFull
         teamCapSheet={{ ...team, players: [] } as never}
+        currentYear={2027}
+        playersMap={{ [RIGHTS_FIXTURE_PLAYER_ID]: PLAYER }}
+        governedRightsContext={governedContext}
+      />
+    );
+    expect(
+      screen.getByTestId('cap-sheet-full-fa-decision-row')
+    ).toBeInTheDocument();
+
+    // Off the roster list and no rights history for this player: not a
+    // decision row.
+    cleanup();
+    render(
+      <CapSheetFull
+        teamCapSheet={{
+          ...team,
+          players: [],
+          rightsLedger: makeRightsLedger(
+            makeRightsEstablishedEvent({
+              eventOverrides: { playerId: 'someone-else' },
+            } as never)
+          ),
+        } as never}
         currentYear={2027}
         playersMap={{ [RIGHTS_FIXTURE_PLAYER_ID]: PLAYER }}
         governedRightsContext={governedContext}
