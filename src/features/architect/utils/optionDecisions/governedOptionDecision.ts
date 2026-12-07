@@ -110,12 +110,18 @@ export type GovernedOptionDecisionResult =
       readonly optionType: GovernedOptionType;
       readonly choice: GovernedOptionDecisionChoice;
       readonly endsContract: boolean;
+      /**
+       * The contract-ending decision was recorded before the contract ends:
+       * the player stays under contract through its last Season and becomes a
+       * Free Agent at the next Season's start, like any expiring contract.
+       */
+      readonly endsLater: boolean;
       readonly ledger: ContractEventLedgerPayload;
       readonly event: ContractEventRecord;
       readonly contractState: GovernedContractState;
       readonly manifest: LifecycleProjectionManifest;
       readonly freeAgentAmount: number | null;
-      readonly freeAgentStatus: 'UFA' | null;
+      readonly freeAgentStatus: 'UFA' | 'RFA' | null;
       readonly birdType: string | null;
       readonly priorTeamOfferCeiling: number | null;
       readonly expectedContractLedger: {
@@ -945,25 +951,43 @@ export function decideGovernedOption(
     (row.option === 'ETO' && request.choice === 'exercise') ||
     (row.option !== 'ETO' && request.choice === 'decline');
   if (!contractEndsAt) return unavailable('needs-input', reasons);
-  const effectiveAt = endsContract
-    ? contractEndsAt
-    : request.notice.deliveredAt;
-  if (
-    effectiveAt &&
+  // A contract-ending decision made before the contract ends is recorded now
+  // (the notice is the decision). The contract's term ends after its last
+  // Season; the player stays under contract until then and becomes a Free
+  // Agent at the next Season's start, as with any expiring contract. Once the
+  // plan is past the end, the decision also applies the free agency result.
+  // A declined Rookie Scale Team Option still waits for the end: its cap
+  // hold carries the Prior Team offer ceiling (CBA2-C16.7), which the
+  // Season change does not yet set.
+  const beforeEnd =
     parseZonedDateTime(`${request.worldAsOfDate}T23:59:59-04:00`)! <
-      (parseZonedDateTime(effectiveAt) ?? Number.POSITIVE_INFINITY)
-  ) {
+    (parseZonedDateTime(contractEndsAt) ?? Number.POSITIVE_INFINITY);
+  const declinedRookieScaleOption =
+    row.option === 'TO' && isRookieScaleContractTerms(state.terms);
+  const endsLater = endsContract && beforeEnd && !declinedRookieScaleOption;
+  const effectiveAt =
+    endsContract && !endsLater ? contractEndsAt : request.notice.deliveredAt;
+  if (endsContract && beforeEnd && declinedRookieScaleOption) {
     reasons.push(
-      `The decision takes effect at ${effectiveAt}; advance the Team Plan to that governed boundary before applying its roster and books result.`
+      `The decision takes effect at ${contractEndsAt}; advance the Team Plan to that governed boundary before applying its roster and books result.`
     );
   }
+  // Declining makes the player a Restricted Free Agent only for an ordinary
+  // option with RFA evidence (a declined Rookie Scale option makes him
+  // unrestricted, CBA2-C16.6).
+  const laterFreeAgencyStatus: 'UFA' | 'RFA' =
+    rfaEvidence &&
+    ['known', 'derived'].includes(rfaEvidence.status) &&
+    rfaEvidence.declineFreeAgencyStatus === 'RFA'
+      ? 'RFA'
+      : 'UFA';
   let freeAgentAmount: number | null = null;
   let birdType: string | null = null;
   let expectedRightsLedger: {
     ledgerId: string;
     ledgerVersion: number;
   } | null = null;
-  if (endsContract) {
+  if (endsContract && !endsLater) {
     const rights = projectRightsStateAsOf({
       ledger: request.rightsLedger,
       worldId: request.worldId,
@@ -1052,7 +1076,7 @@ export function decideGovernedOption(
       guaranteedYears: resultingSalaries.filter(
         (salary) => salary.guaranteed === true
       ).length,
-      birdRights: endsContract
+      birdRights: endsContract && !endsLater
         ? {
             ...projection.contractState.terms.birdRights,
             status: birdType,
@@ -1061,7 +1085,7 @@ export function decideGovernedOption(
       freeAgency: endsContract
         ? {
             ...projection.contractState.terms.freeAgency,
-            type: 'UFA',
+            type: endsLater ? laterFreeAgencyStatus : 'UFA',
             year: request.targetYear,
             capHold: freeAgentAmount,
             qualifyingOffer: null,
@@ -1143,9 +1167,10 @@ export function decideGovernedOption(
     worldId: request.worldId,
     contractId: request.contractId,
     asOfDate: effectiveAt as string,
-    salaryCapYear: endsContract
-      ? request.targetYear
-      : request.baselineSalaryCapYear,
+    salaryCapYear:
+      endsContract && !endsLater
+        ? request.targetYear
+        : request.baselineSalaryCapYear,
   });
   if (
     replay.state !== 'projected' ||
@@ -1168,12 +1193,17 @@ export function decideGovernedOption(
     optionType: row.option,
     choice: request.choice,
     endsContract,
+    endsLater,
     ledger: toContractEventLedgerPayload(nextLedger),
     event,
     contractState: resultingState,
     manifest: replay.manifest,
     freeAgentAmount,
-    freeAgentStatus: endsContract ? ('UFA' as const) : null,
+    freeAgentStatus: endsContract
+      ? endsLater
+        ? laterFreeAgencyStatus
+        : ('UFA' as const)
+      : null,
     birdType,
     priorTeamOfferCeiling,
     expectedContractLedger: Object.freeze({

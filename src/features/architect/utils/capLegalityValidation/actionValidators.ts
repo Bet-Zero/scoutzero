@@ -463,6 +463,8 @@ type GovernedOptionValidationEvent = {
     | 'eto-exercise'
     | 'eto-decline';
   freeAgentAmount: number | null;
+  /** Recorded before the contract ends: free agency follows at its end. */
+  endsLater: boolean;
 };
 
 function findGovernedOptionValidationEvent(
@@ -511,6 +513,10 @@ function findGovernedOptionValidationEvent(
             ? capHold
             : null,
         version: Number(event.resultingContractVersion || 0),
+        endsLater:
+          (eventKind === 'option-decline' || eventKind === 'eto-exercise') &&
+          typeof event.effectiveAt === 'string' &&
+          event.effectiveAt === event.executedAt,
       });
     }
   }
@@ -526,6 +532,7 @@ function findGovernedOptionValidationEvent(
         eventId: latest.eventId,
         eventKind: latest.eventKind,
         freeAgentAmount: latest.freeAgentAmount,
+        endsLater: latest.endsLater,
       }
     : null;
 }
@@ -710,8 +717,54 @@ export function validateOptionDecision({
     }
   }
 
-  // 3. If the decision ends the Contract, validate cap hold and free agency.
-  if (endsContract && isActionableOption && baselineTeam && baselinePlayer) {
+  // 3a. A contract-ending decision recorded before the contract ends: the
+  // player stays under contract through its last Season, the decided Season
+  // is gone, and the cap hold comes with free agency at the end.
+  const endsLater = Boolean(endsContract && governedEvent?.endsLater);
+  if (endsLater && updatedTeam) {
+    if (
+      didCreateCapHold(
+        baselineTeam as Parameters<typeof didCreateCapHold>[0],
+        updatedTeam as Parameters<typeof didCreateCapHold>[1],
+        playerId
+      )
+    ) {
+      violations.push({
+        rule: 'cap_hold_transition_invalid',
+        message:
+          'The contract runs until its last Season ends; no cap hold is created before then.',
+        severity: 'error',
+      });
+    }
+    if (isPlayerOnRoster(updatedTeam, playerId) === false) {
+      violations.push({
+        rule: 'option_decline_player_removed_early',
+        message:
+          'The player stays on the roster until the contract ends.',
+        severity: 'error',
+      });
+    }
+    if (
+      resolvedUpdatedPlayer?.contract &&
+      getContractRowForYear(resolvedUpdatedPlayer.contract, resolvedTargetYear)
+    ) {
+      violations.push({
+        rule: 'option_decline_contract_row_still_present_for_declined_season',
+        message:
+          'Declined option but contract still includes the declined season.',
+        severity: 'error',
+      });
+    }
+  }
+
+  // 3. If the decision ends the Contract now, validate cap hold and free agency.
+  if (
+    endsContract &&
+    !endsLater &&
+    isActionableOption &&
+    baselineTeam &&
+    baselinePlayer
+  ) {
     // Check if cap hold should be expected
     const expectation = shouldExpectCapHoldOnDecline(
       baselinePlayer as Parameters<typeof shouldExpectCapHoldOnDecline>[0],
