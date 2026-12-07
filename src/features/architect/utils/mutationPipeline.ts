@@ -60,6 +60,7 @@ export const SANDBOX_ACTIVATED_MUTATION_TYPES: ReadonlySet<string> = new Set([
   'signFreeAgent',
   'extendPlayer',
   'optionDecision',
+  'renounceRights',
 ]);
 
 import {

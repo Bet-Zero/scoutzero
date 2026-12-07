@@ -95,6 +95,21 @@ export const isGovernedPriorTeamOptionHold = (
   typeof hold.priorTeamOfferCeiling === 'number' &&
   Number.isFinite(hold.priorTeamOfferCeiling);
 
+const hasPartialOptionMarkers = (hold: CapHoldLike): boolean =>
+  (hold.governedContractEventId != null ||
+    hold.priorTeamOfferCeiling !== undefined) &&
+  !isGovernedPriorTeamOptionHold(hold);
+
+const ledgerNamesPlayer = (
+  ledger: RightsEventLedgerPayload | null | undefined,
+  teamId: string,
+  playerId: string
+): boolean =>
+  playerId.length > 0 &&
+  (ledger?.events ?? []).some(
+    (event) => event.playerId === playerId && event.teamId === teamId
+  );
+
 const toStartYear = (value: unknown): number | null => {
   const endYear = toEndYear(value);
   return endYear === null ? null : endYear - 1;
@@ -200,9 +215,27 @@ export function useGovernedCapHoldResolution({
         const player = resolveCapHoldPlayer(hold, playersMap);
         const holdKeys = getHoldLookupKeys(hold);
         const playerKeys = getPlayerLookupKeys(player);
+        const holdPlayerId = String(
+          hold.playerId ??
+            player?.playerId ??
+            player?.player_id ??
+            player?.id ??
+            ''
+        );
         const isOnRoster =
           Array.from(holdKeys).some((key) => rosterLookupKeys.has(key)) ||
-          Array.from(playerKeys).some((key) => rosterLookupKeys.has(key));
+          Array.from(playerKeys).some((key) => rosterLookupKeys.has(key)) ||
+          // A Sandbox start lists last season's free agents only through
+          // their holds: the rights history says this team holds the rights.
+          // A hold carrying only part of the option-decline markers is left
+          // out (the save boundary authenticates both).
+          (governedRightsContext != null &&
+            !hasPartialOptionMarkers(hold) &&
+            ledgerNamesPlayer(
+              rightsLedger,
+              governedRightsContext.teamId,
+              holdPlayerId
+            ));
         const holdSalaryCapYear = toEndYear(hold.season) ?? currentYear;
         const rights = resolveFreeAgentRights(
           player as unknown as Parameters<typeof resolveFreeAgentRights>[0], // eslint-disable-line no-restricted-syntax -- LEDGER:CAST-172
@@ -217,13 +250,7 @@ export function useGovernedCapHoldResolution({
                     ledger: rightsLedger,
                     worldId: governedRightsContext.worldId,
                     teamId: governedRightsContext.teamId,
-                    playerId: String(
-                      hold.playerId ??
-                        player?.playerId ??
-                        player?.player_id ??
-                        player?.id ??
-                        ''
-                    ),
+                    playerId: holdPlayerId,
                     asOfDate: resolveProjectionDate(
                       governedRightsContext.asOfDate,
                       holdSalaryCapYear

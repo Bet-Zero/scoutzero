@@ -1,6 +1,6 @@
 /**
- * The repository's bundled Sandbox start predates extension evidence and
- * option terms. This gives each record what the publisher adds, built by the
+ * The repository's bundled Sandbox start predates extension evidence, option
+ * terms and the cap-hold corrections. This gives each record what the publisher adds, built by the
  * same code from the same collected files (scripts/architect/data/).
  */
 import { readFileSync } from 'node:fs';
@@ -18,6 +18,11 @@ import {
   sha256Digest,
 } from '@/features/architect/utils/contractSource/deterministicDigest';
 import { parseSandboxStart, type SandboxStart } from '@/features/architect/workspace/sandboxStart';
+import {
+  playersWithLastSeasonContract,
+  withoutStaleCapHolds,
+} from '../../../scripts/architect/worldPackageCorrections';
+import { withStartingRights } from '../../../scripts/architect/startingRights';
 
 const ROOT = join(__dirname, '../../..');
 const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
@@ -67,6 +72,19 @@ export async function loadSandboxStartWithEvidence(): Promise<SandboxStart> {
     delete state.stateDigest;
     state.stateDigest = deterministicStateDigest(state);
   }
+  // The publisher's cap-hold steps: drop stale current-Season holds, then
+  // give the rest their rights history (startingRights.ts).
+  const june5 = json('server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json');
+  const { financial: withoutStale } = withoutStaleCapHolds(
+    value.financial,
+    playersWithLastSeasonContract(june5, value.financial.seasonId)
+  );
+  value.financial = withStartingRights(withoutStale, {
+    holdRights: json('scripts/architect/data/nba-hold-rights-2026-11-14.json'),
+    june5Release: june5,
+    yearsOfService: yos as Map<string, number | null>,
+    salaryCap: league.salaryCaps[String(league.signingSalaryCapYear)],
+  });
   const text = JSON.stringify(value);
   return parseSandboxStart(text, {
     startId: value.startId,
