@@ -138,6 +138,21 @@ export function applyGovernedOptionResult<
   } else {
     teamPlayers[playerIndex] = updatedPlayer;
     nextTeam.players = teamPlayers;
+    if (result.endsContract && result.endsLater) {
+      // The contract now ends after its new last Season. A hold projected for
+      // the original end belongs to a Season he will no longer reach under
+      // contract; it would also stop the Season change from creating his
+      // hold for the new end (resolveOffseasonTransition skips a player who
+      // already has one).
+      const lastYear = toEndYear(terms.salaries.at(-1)?.season ?? null);
+      if (lastYear !== null) {
+        nextTeam.capHolds = (team.capHolds || []).filter(
+          (hold) =>
+            String(hold.playerId) !== playerId ||
+            (toEndYear(hold.season ?? null) ?? 0) <= lastYear + 1
+        );
+      }
+    }
   }
   return { team: nextTeam as TTeam, updatedPlayer };
 }

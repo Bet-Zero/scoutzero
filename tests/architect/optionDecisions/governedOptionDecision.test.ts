@@ -9,6 +9,7 @@ import type {
   GovernedOptionDecisionTerms,
   GovernedOptionRfaRelevanceEvidence,
 } from '@/schemas/governedContractState';
+import { resolveOffseasonTransition } from '@/features/architect/utils/offseason/resolveOffseasonTransition';
 import {
   applyGovernedOptionResult,
   decideGovernedOption,
@@ -846,13 +847,53 @@ describe('governed deadline, notice, shape, and source boundaries', () => {
       teamCode: TEAM_ID,
       contract: { salariesByYear: [] },
     };
+    // A hold projected for the original end (after the option Season) is
+    // removed; another player's hold stays.
+    const lastYear = Number(String(result.contractState.terms.salaries.at(-1)?.season).slice(0, 4)) + 1;
+    const season = (endYear: number) => `${endYear - 1}-${String(endYear % 100).padStart(2, '0')}`;
+    const otherHold = { playerId: 'someone_else', amount: 1, season: season(lastYear + 2), type: 'UFA' };
     const applied = applyGovernedOptionResult({
-      team: { teamCode: TEAM_ID, players: [player], roster: [PLAYER_ID], capHolds: [], rightsLedger: rightsFor() },
+      team: {
+        teamCode: TEAM_ID,
+        players: [player],
+        roster: [PLAYER_ID],
+        capHolds: [{ playerId: PLAYER_ID, amount: 9, season: season(lastYear + 2), type: 'UFA' }, otherHold],
+        rightsLedger: rightsFor(),
+      },
       playerId: PLAYER_ID,
       result,
     });
     expect(applied.team.roster).toEqual([PLAYER_ID]);
-    expect(applied.team.capHolds).toEqual([]);
+    expect(applied.team.capHolds).toEqual([otherHold]);
+    // At the Season change after his new last Season he expires and gets a
+    // hold for the new end (the stale one no longer blocks it).
+    // Thirteen teammates under contract keep the roster legal.
+    const teammates = Array.from({ length: 13 }, (_, i) => ({
+      playerId: `teammate_${i}`,
+      id: `teammate_${i}`,
+      name: `Teammate ${i}`,
+      contract: {
+        salariesByYear: [lastYear, lastYear + 1].map((endYear) => ({
+          season: season(endYear),
+          salary: 1_000_000,
+          capHit: 1_000_000,
+        })),
+      },
+    }));
+    const transition = resolveOffseasonTransition({
+      teamCapSheet: {
+        ...applied.team,
+        players: [...(applied.team.players ?? []), ...teammates],
+        roster: [...(applied.team.roster ?? []), ...teammates.map((t) => t.id)],
+      } as never,
+      fromYear: lastYear,
+      toYear: lastYear + 1,
+    });
+    expect(transition.success, JSON.stringify(transition)).toBe(true);
+    if (transition.success) {
+      const holds = (transition.nextTeamCapSheet?.capHolds ?? []) as { playerId: string; season: string }[];
+      expect(holds.filter((h) => h.playerId === PLAYER_ID).map((h) => h.season)).toEqual([season(lastYear + 1)]);
+    }
     expect(applied.updatedPlayer.contract?.salariesByYear?.map((row) => row.option)).not.toContain('TO');
     // An exercised ETO likewise ends the contract later.
     const eto = decideGovernedOption(request('ETO', 'exercise', EARLY_NOTICE));
