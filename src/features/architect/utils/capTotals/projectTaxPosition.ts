@@ -2,6 +2,35 @@ import type { SalaryBooksSnapshot } from '@/schemas/salaryBooks';
 import { resolveGovernedSeasonEnvelope } from '@/features/architect/utils/governedSeason/governedSeasonEnvelope';
 
 /**
+ * The day Tax Salary is measured (the last Regular Season game, CBA2-C08.1),
+ * while that day is still ahead and the book is not yet complete. Null once
+ * it has passed, when the book is complete, or when the date is not recorded.
+ */
+export function taxSalaryMeasuredOn(books: SalaryBooksSnapshot): string | null {
+  if (!books.context || books.ledgers.taxSalary.status === 'complete') return null;
+  const { asOfDate, salaryCapYear, teamId } = books.context;
+  const { calendar } = resolveGovernedSeasonEnvelope({
+    asOfDate,
+    salaryCapYear,
+    team: { teamId },
+    requiredAuthority: 'official',
+  });
+  const close = calendar.regularSeasonClosing?.value;
+  return close && asOfDate.slice(0, 10) < close ? close : null;
+}
+
+/** "Apr 11, 2027" for a YYYY-MM-DD date. */
+export function taxSalaryMeasuredDateLabel(date: string): string {
+  const day = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return day;
+}
+
+/**
  * CBA2-C08.1 starts the final book at the last regular-season game's tipoff.
  * Before that date, compare today's complete Team Salary to the official Tax
  * Level under a fixed-payroll assumption, before any Tax Salary adjustments.

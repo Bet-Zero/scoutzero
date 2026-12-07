@@ -20,6 +20,7 @@ import {
   isTwoWayContract,
 } from '@/features/architect/utils/contractUtils';
 import { toSeasonKey } from '@/features/architect/utils/seasonFormat';
+import { taxSalaryMeasuredOn } from '@/features/architect/utils/capTotals/projectTaxPosition';
 import {
   deriveArchitectModePresentation,
   type ArchitectModePresentation,
@@ -105,6 +106,12 @@ export type ArchitectWorkspaceCapSummary =
         apronTeamSalary: ArchitectWorkspaceSalaryBookSummary;
         taxSalary: ArchitectWorkspaceSalaryBookSummary;
       };
+      /**
+       * The day Tax Salary is measured (the last Regular Season game), while
+       * it is still ahead. Before then the book has no value by rule, so it
+       * is shown as "measured <date>", not as missing input.
+       */
+      taxSalaryMeasuredOn?: string | null;
       salaryCap: number;
       capSpace: number | null;
       luxuryTax: number;
@@ -131,6 +138,14 @@ export type ArchitectWorkspaceSalaryBookSummary =
       value: null;
       reason: string;
     };
+
+function measuredOn(books: SalaryBooksSnapshot): string | null {
+  try {
+    return taxSalaryMeasuredOn(books);
+  } catch {
+    return null;
+  }
+}
 
 function salaryBookSummary(
   ledger: SalaryBooksSnapshot['ledgers'][keyof SalaryBooksSnapshot['ledgers']]
@@ -497,6 +512,7 @@ function deriveCapSummary({
         ),
         taxSalary: salaryBookSummary(totals.salaryBooks.ledgers.taxSalary),
       },
+      taxSalaryMeasuredOn: measuredOn(totals.salaryBooks),
       salaryCap: totals.salaryCap,
       capSpace,
       luxuryTax: totals.luxuryTax,

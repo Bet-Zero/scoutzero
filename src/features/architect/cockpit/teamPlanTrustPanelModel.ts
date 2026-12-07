@@ -20,6 +20,7 @@ import type {
   ArchitectPostActionReceipt,
 } from '@/features/architect/GMDashboard/postActionHandoff/types';
 import type { HardCapCockpitStatus } from './TeamStatusStrip';
+import { taxSalaryMeasuredDateLabel } from '@/features/architect/utils/capTotals/projectTaxPosition';
 
 export type TrustPanelTone = 'safe' | 'info' | 'watch' | 'danger' | 'muted';
 
@@ -203,15 +204,16 @@ export function deriveCapPosturePanel(
     workspace,
     hardCapStatus
   );
+  // Before the last Regular Season game Tax Salary has no value by rule
+  // (CBA2-C08.1); that is not missing input.
+  const taxMissing = cap.taxSalary === null && !cap.taxSalaryMeasuredOn;
   const relevantBookMissing =
-    cap.teamSalary === null ||
-    cap.apronTeamSalary === null ||
-    cap.taxSalary === null;
+    cap.teamSalary === null || cap.apronTeamSalary === null || taxMissing;
   if (relevantBookMissing) {
     const missing = [
       cap.teamSalary === null ? 'Team Salary' : null,
       cap.apronTeamSalary === null ? 'Apron Team Salary' : null,
-      cap.taxSalary === null ? 'Tax Salary' : null,
+      taxMissing ? 'Tax Salary' : null,
     ].filter(Boolean);
     return {
       tone: 'muted',
@@ -265,9 +267,11 @@ export function deriveCapPosturePanel(
   return {
     tone,
     statusLabel,
-    detail: `${cap.seasonLabel}: ${formatTrustPanelMoney(
-      cap.capSpace!
-    )} cap space, ${formatTrustPanelMoney(cap.taxSpace!)} tax space.`,
+    detail: `${cap.seasonLabel}: ${formatTrustPanelMoney(cap.capSpace!)} cap space, ${
+      cap.taxSpace === null && cap.taxSalaryMeasuredOn
+        ? `Tax Salary measured ${taxSalaryMeasuredDateLabel(cap.taxSalaryMeasuredOn)}`
+        : `${formatTrustPanelMoney(cap.taxSpace!)} tax space`
+    }.`,
     headlineAmount,
     headlineCaption,
     rosterLabel: deriveRosterLabel(workspace.roster),
