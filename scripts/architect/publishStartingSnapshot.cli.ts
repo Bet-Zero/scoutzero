@@ -73,6 +73,7 @@ const result = await publishNextStartingSnapshot({
     june5Release: json('server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'),
     contractHistory: json(`scripts/architect/data/nba-contract-history-${dataDate}.json`),
     leagueSeason: json(LEAGUE_SEASON_PATH),
+    optionDecisions: json(`scripts/architect/data/option-decisions-${dataDate}.json`),
   },
   bootstrap: bootstrapFinancial
     ? { financialSha256: bootstrapFinancial, draftSha256: bootstrapDraft! }

@@ -194,6 +194,15 @@ function addBusinessDays(date: string, count: number): string {
   return cursor.toISOString().slice(0, 10);
 }
 
+/**
+ * A Rookie Scale Contract proper (CBA I §1(jjj), VIII §1). Sources also
+ * label a rookie-scale extension rookie scale; its options follow the
+ * ordinary rules (XII).
+ */
+function isRookieScaleContractTerms(terms: { isRookieScale: boolean | null; isExtension: boolean | null }): boolean {
+  return terms.isRookieScale === true && terms.isExtension !== true;
+}
+
 function rookieScaleDeadlineDate(targetYear: number): string {
   const october31 = `${targetYear - 2}-10-31`;
   const date = new Date(`${october31}T12:00:00Z`);
@@ -238,7 +247,9 @@ function authenticatedRfaRelevanceEvidence(
       'RFA-relevance evidence is contradictory and cannot govern this Option.'
     );
   } else if (
-    evidence.status !== 'known' ||
+    // Known from a source, or derived by the release builder from the
+    // player's retained Years of Service (CBA XI §4(b)).
+    !['known', 'derived'].includes(evidence.status) ||
     evidence.declineFreeAgencyStatus === null
   ) {
     reasons.push(
@@ -394,7 +405,7 @@ function validateOptionShape(
   if (salaries.length !== state.terms.contractLength) {
     reasons.push('Contract length and governed salary-row count conflict.');
   }
-  if (!state.terms.isRookieScale && optionIndex !== salaries.length - 1) {
+  if (!isRookieScaleContractTerms(state.terms) && optionIndex !== salaries.length - 1) {
     reasons.push(
       `${optionType} must govern exactly one final Contract Season on this path.`
     );
@@ -406,7 +417,7 @@ function validateOptionShape(
     },
     { TO: 0, PO: 0, ETO: 0 }
   );
-  if (!state.terms.isRookieScale && (counts.TO > 1 || counts.PO > 1)) {
+  if (!isRookieScaleContractTerms(state.terms) && (counts.TO > 1 || counts.PO > 1)) {
     reasons.push(
       'An ordinary Contract may carry at most one Team Option and one Player Option.'
     );
@@ -448,7 +459,7 @@ function validateOptionShape(
     );
   }
 
-  if (state.terms.isRookieScale) {
+  if (isRookieScaleContractTerms(state.terms)) {
     if (
       state.terms.contractLength !== 4 ||
       salaries.length !== 4 ||
@@ -627,7 +638,7 @@ function inspectGovernedOptionDecisionInternal({
           )
         : null;
     const rfaEvidence =
-      terms && !state.terms.isRookieScale && row?.option !== 'ETO'
+      terms && !isRookieScaleContractTerms(state.terms) && row?.option !== 'ETO'
         ? authenticatedRfaRelevanceEvidence(
             state,
             terms,
@@ -1147,7 +1158,7 @@ export function decideGovernedOption(
   const priorTeamOfferCeiling =
     endsContract &&
     row.option === 'TO' &&
-    projection.contractState.terms.isRookieScale
+    isRookieScaleContractTerms(projection.contractState.terms)
       ? row.salary
       : null;
   return Object.freeze({

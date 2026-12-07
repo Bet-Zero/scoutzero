@@ -163,16 +163,24 @@ function cleanRelease(
     releaseIds,
     null
   ) as JsonObject & { records: CleanRecord[] };
-  // Extension evidence names the release it came from, as the record does.
-  const evidenceIdentity = (record: CleanRecord) => {
-    const terms = record.resultingState.terms;
-    const evidence = isObject(terms) ? terms.extensionEvidence : null;
-    return isObject(evidence) && isObject(evidence.sourceIdentity) ? evidence.sourceIdentity : null;
+  // Evidence in a record (extension, option RFA relevance) names the
+  // release it came from, as the record does.
+  const evidenceIdentities = (record: CleanRecord): JsonObject[] => {
+    const found: JsonObject[] = [];
+    const walk = (value: Json) => {
+      if (Array.isArray(value)) value.forEach(walk);
+      else if (isObject(value))
+        for (const [key, entry] of Object.entries(value)) {
+          if (key === 'sourceIdentity' && isObject(entry) && 'releaseDigest' in entry) found.push(entry);
+          else walk(entry);
+        }
+    };
+    walk(record.resultingState.terms);
+    return found;
   };
   for (const record of base.records) {
     record.resultingState.source.releaseDigest = '';
-    const identity = evidenceIdentity(record);
-    if (identity) identity.releaseDigest = '';
+    for (const identity of evidenceIdentities(record)) identity.releaseDigest = '';
     delete record.resultingState.stateDigest;
   }
   const digest = sha256(canonicalStringify(base));
@@ -180,8 +188,7 @@ function cleanRelease(
   for (const record of base.records) {
     const state = record.resultingState;
     state.source.releaseDigest = digest;
-    const identity = evidenceIdentity(record);
-    if (identity) identity.releaseDigest = digest;
+    for (const identity of evidenceIdentities(record)) identity.releaseDigest = digest;
     state.stateDigest = deterministicStateDigest(state);
   }
   return base as unknown as TrustedContractRelease;

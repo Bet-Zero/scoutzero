@@ -26,6 +26,7 @@ import {
   type LeagueSeasonFacts,
   type PlayerHistoryFacts,
 } from './extensionEvidence';
+import { applyOptionFacts, applyRfaRelevance, type OptionDecisionFacts } from './optionTermsFromCba';
 
 export const CONTRACT_SOURCE_TRANSFORMATION_ID =
   'bze-274-salaryswish-retained-contract-v1' as const;
@@ -181,6 +182,7 @@ function sortedSupplements(
     playerHistories: [...supplements.playerHistories].sort((a, b) =>
       compareCodePoints(a.observationId, b.observationId)
     ),
+    ...(supplements.optionDecisions ? { optionDecisions: supplements.optionDecisions } : {}),
   };
 }
 
@@ -606,6 +608,17 @@ function releaseState(
   const contractId = stableContractIdentity(playerId, contract);
   const terms = normalizeTerms(contract);
   const reasons = contractProblems(contract, terms);
+  // Releases that retain the option-decisions supplement also get the CBA's
+  // option deadlines and terms (optionTermsFromCba.ts).
+  if (release.supplements?.optionDecisions) {
+    const bio = isRecord(raw.bio) ? raw.bio : {};
+    const round = Number(bio.draftRound);
+    applyOptionFacts(terms, {
+      playerId,
+      draftRound: Number.isInteger(round) ? round : null,
+      decisions: supplementFacts<OptionDecisionFacts>(release.supplements.optionDecisions),
+    });
+  }
   const history = release.supplements?.playerHistories.find(
     (entry) => entry.playerId === playerId
   );
@@ -636,6 +649,24 @@ function releaseState(
     });
     terms.extensionEvidence = evidence.contract;
     terms.extensionLeagueEvidence = evidence.league;
+  }
+  if (release.supplements?.optionDecisions && history) {
+    const facts = supplementFacts<PlayerHistoryFacts>(history);
+    applyRfaRelevance(terms, {
+      yearsOfService: facts.yearsOfService,
+      salaryCapYear: release.salaryCapYear,
+      factsThrough: history.factsThrough,
+      sourceIdentity: {
+        releaseId: release.releaseId,
+        releaseVersion: release.releaseVersion,
+        releaseDigest: release.releaseDigest,
+        sourceProvider: observation.sourceProvider,
+        sourceRecordVersion: observation.sourceRecordVersion,
+        sourceObservationId: observation.observationId,
+        sourceArtifactSha256: observation.artifactSha256,
+        sourceContractPath: contractPath,
+      },
+    });
   }
   const stateWithoutDigest: Omit<GovernedContractState, 'stateDigest'> = {
     stateVersion: 1,
