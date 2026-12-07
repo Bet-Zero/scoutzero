@@ -761,8 +761,10 @@ function validateNotice({
   if (delivered !== null && deadlineTime !== null && delivered > deadlineTime) {
     reasons.push('Notice was delivered after the exact contractual deadline.');
   }
+  // XII §4: the June 25 deadline covers "an Option in favor of a player who
+  // would become a Restricted Free Agent" — Player Options only.
   if (
-    optionType !== 'ETO' &&
+    optionType === 'PO' &&
     choice === 'exercise' &&
     declineFreeAgencyStatus === 'RFA' &&
     delivered !== null &&
@@ -900,7 +902,7 @@ export function decideGovernedOption(
     choice: request.choice,
     optionType: row.option,
     declineFreeAgencyStatus:
-      rfaEvidence?.status === 'known'
+      rfaEvidence && ['known', 'derived'].includes(rfaEvidence.status)
         ? rfaEvidence.declineFreeAgencyStatus
         : null,
     targetYear: request.targetYear,
