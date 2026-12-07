@@ -63,6 +63,37 @@ describe('dated rights projection', () => {
     expect(result.freeAgentAmount).toBe(17_250_000);
   });
 
+  describe('without a recorded Estimated Average Player Salary', () => {
+    const withoutEaps = (qualifiedSeasons: number, overrides = {}) => {
+      const event = makeRightsEstablishedEvent({ qualifiedSeasons, ...overrides });
+      return makeRightsLedger({
+        ...event,
+        amountRecords: event.amountRecords.filter(
+          (record) => record.kind !== 'estimated-average-player-salary'
+        ),
+      });
+    };
+
+    it('keeps a Full Bird amount that depends on it as needs input', () => {
+      const result = project(withoutEaps(3));
+      expect(result.status).toBe('needs-input');
+      expect(result.reasons.join(' ')).toContain('Estimated Average Player Salary');
+    });
+
+    it('does not need it for Early Bird or Non-Bird amounts', () => {
+      expect(project(withoutEaps(2))).toMatchObject({ status: 'available', freeAgentAmount: 14_950_000 });
+      expect(project(withoutEaps(1))).toMatchObject({ status: 'available', freeAgentAmount: 13_800_000 });
+    });
+
+    it('does not need it when both Full Bird branches reach the same bound', () => {
+      // 1.9x and 1.5x of $25,000,000 both exceed the $30,000,000 maximum.
+      const result = project(
+        withoutEaps(3, { amountOverrides: { 'prior-regular-salary': 25_000_000 } })
+      );
+      expect(result).toMatchObject({ status: 'available', freeAgentAmount: 30_000_000 });
+    });
+  });
+
   it('uses the special prior one-season minimum amount capped at the two-YOS minimum', () => {
     const event = makeRightsEstablishedEvent({
       amountOverrides: {

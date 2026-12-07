@@ -74,6 +74,7 @@ const result = await publishNextStartingSnapshot({
     contractHistory: json(`scripts/architect/data/nba-contract-history-${dataDate}.json`),
     leagueSeason: json(LEAGUE_SEASON_PATH),
     optionDecisions: json(`scripts/architect/data/option-decisions-${dataDate}.json`),
+    holdRights: json(`scripts/architect/data/nba-hold-rights-${dataDate}.json`),
   },
   bootstrap: bootstrapFinancial
     ? { financialSha256: bootstrapFinancial, draftSha256: bootstrapDraft! }

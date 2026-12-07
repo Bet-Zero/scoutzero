@@ -238,6 +238,50 @@ describe('Full Cap Table governed rights consumer', () => {
     expect(renounceCapHold).toHaveBeenCalledTimes(1);
   });
 
+  it('marks a governed hold amount that rests on assumed inputs', () => {
+    const event = makeRightsEstablishedEvent();
+    const ledger = makeRightsLedger({
+      ...event,
+      amountRecords: event.amountRecords.map((record) =>
+        record.kind === 'prior-signing-bonus-allocation'
+          ? {
+              ...record,
+              source: {
+                ...record.source,
+                authority: 'projected' as const,
+                field: 'assumed $0: no signing bonus listed by the salary source',
+              },
+            }
+          : record
+      ),
+    });
+    render(
+      <CapSheetFull
+        teamCapSheet={{ ...team, rightsLedger: ledger } as never}
+        currentYear={2027}
+        playersMap={{ [RIGHTS_FIXTURE_PLAYER_ID]: PLAYER }}
+        governedRightsContext={governedContext}
+      />
+    );
+    expect(screen.getByTestId('cap-sheet-full-hold-assumed')).toHaveTextContent('*');
+    expect(screen.getByTestId('cap-sheet-full-fa-resign-cell')).toHaveAttribute(
+      'title',
+      expect.stringContaining('Assumes: assumed $0: no signing bonus listed by the salary source.')
+    );
+  });
+
+  it('shows no assumption mark when every input is recorded', () => {
+    render(
+      <CapSheetFull
+        teamCapSheet={team as never}
+        currentYear={2027}
+        playersMap={{ [RIGHTS_FIXTURE_PLAYER_ID]: PLAYER }}
+        governedRightsContext={governedContext}
+      />
+    );
+    expect(screen.queryByTestId('cap-sheet-full-hold-assumed')).not.toBeInTheDocument();
+  });
+
   it('blocks the row and affected yearly total when governed evidence is missing', () => {
     render(
       <CapSheetFull

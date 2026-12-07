@@ -88,8 +88,25 @@ export function CapHoldDetailRow({
             key={year}
             className="flex items-center justify-center px-2 py-2 border-l border-white/[0.02] h-[24px] bg-cyan-900/10"
           >
-            <span className="text-xs font-mono text-cyan-200 tabular-nums">
+            <span
+              className="text-xs font-mono text-cyan-200 tabular-nums"
+              data-testid="cap-sheet-full-hold-amount"
+              title={
+                rightsAvailable && entry.assumptions.length > 0
+                  ? `Assumes: ${entry.assumptions.join('; ')}.`
+                  : undefined
+              }
+            >
               {rightsAvailable ? `$${amount.toLocaleString()}` : 'Needs input'}
+              {rightsAvailable && entry.assumptions.length > 0 ? (
+                <span
+                  className="ml-0.5 text-amber-300"
+                  data-testid="cap-sheet-full-hold-assumed"
+                  aria-label="includes assumptions"
+                >
+                  *
+                </span>
+              ) : null}
             </span>
           </div>
         ) : (

@@ -1,0 +1,716 @@
+{
+  "schemaVersion": 1,
+  "description": "Each current-Season cap hold player: NBA teams in each of the last three Seasons, regular seasons played, and transactions over the three Seasons (NBA stats playercareerstats and player-movement feed).",
+  "throughDate": "2026-11-14",
+  "throughSeason": "2025-26",
+  "checkedAt": "2026-12-07",
+  "movementFeedSha256": "sha256:fbc9956e9f91b50ae32ab865154378f4efe7e393599c835e12eafa569b6183b7",
+  "players": [
+    {
+      "playerId": "aj_lawson",
+      "displayName": "A.J. Lawson",
+      "holdTeam": "TOR",
+      "nbaId": 1630639,
+      "regularSeasonCount": 4,
+      "teamSeasons": {
+        "2023-24": [
+          "DAL"
+        ],
+        "2024-25": [
+          "TOR"
+        ],
+        "2025-26": [
+          "TOR"
+        ]
+      },
+      "transactions": [
+        {
+          "date": "2024-03-03",
+          "kind": "re-signed",
+          "team": "DAL",
+          "contract": "rest-of-season"
+        },
+        {
+          "date": "2024-10-08",
+          "kind": "waived",
+          "team": "DAL"
+        },
+        {
+          "date": "2024-10-10",
+          "kind": "signed",
+          "team": "DAL",
+          "contract": "two-way"
+        },
+        {
+          "date": "2024-10-18",
+          "kind": "waived",
+          "team": "DAL"
+        },
+        {
+          "date": "2024-12-11",
+          "kind": "signed",
+          "team": "TOR",
+          "contract": "two-way"
+        },
+        {
+          "date": "2025-04-12",
+          "kind": "re-signed",
+          "team": "TOR",
+          "contract": "rest-of-season"
+        },
+        {
+          "date": "2025-10-16",
+          "kind": "waived",
+          "team": "TOR"
+        },
+        {
+          "date": "2025-10-18",
+          "kind": "signed",
+          "team": "TOR",
+          "contract": "two-way"
+        },
+        {
+          "date": "2026-04-11",
+          "kind": "converted-to-standard",
+          "team": "TOR"
+        }
+      ]
+    },
+    {
+      "playerId": "amir_coffey",
+      "displayName": "Amir Coffey",
+      "holdTeam": "PHX",
+      "nbaId": 1629599,
+      "regularSeasonCount": 7,
+      "teamSeasons": {
+        "2023-24": [
+          "LAC"
+        ],
+        "2024-25": [
+          "LAC"
+        ],
+        "2025-26": [
+          "MIL",
+          "PHX"
+        ]
+      },
+      "transactions": [
+        {
+          "date": "2026-02-05",
+          "kind": "traded",
+          "team": "PHX",
+          "fromTeam": "MIL"
+        }
+      ]
+    },
+    {
+      "playerId": "bismack_biyombo",
+      "displayName": "Bismack Biyombo",
+      "holdTeam": "SAS",
+      "nbaId": 202687,
+      "regularSeasonCount": 15,
+      "teamSeasons": {
+        "2023-24": [
+          "MEM",
+          "OKC"
+        ],
+        "2024-25": [
+          "SAS"
+        ],
+        "2025-26": [
+          "SAS"
+        ]
+      },
+      "transactions": [
+        {
+          "date": "2023-11-01",
+          "kind": "signed",
+          "team": "MEM",
+          "contract": "rest-of-season"
+        },
+        {
+          "date": "2024-01-10",
+          "kind": "waived",
+          "team": "MEM"
+        },
+        {
+          "date": "2024-02-10",
+          "kind": "signed",
+          "team": "OKC",
+          "contract": "rest-of-season"
+        },
+        {
+          "date": "2025-02-09",
+          "kind": "signed",
+          "team": "SAS",
+          "contract": "10-day"
+        },
+        {
+          "date": "2025-02-21",
+          "kind": "signed",
+          "team": "SAS",
+          "contract": "10-day"
+        },
+        {
+          "date": "2025-03-03",
+          "kind": "signed",
+          "team": "SAS",
+          "contract": "rest-of-season"
+        }
+      ]
+    },
+    {
+      "playerId": "doug_mcdermott",
+      "displayName": "Doug McDermott",
+      "holdTeam": "SAC",
+      "nbaId": 203926,
+      "regularSeasonCount": 12,
+      "teamSeasons": {
+        "2023-24": [
+          "SAS",
+          "IND"
+        ],
+        "2024-25": [
+          "SAC"
+        ],
+        "2025-26": [
+          "SAC"
+        ]
+      },
+      "transactions": [
+        {
+          "date": "2024-02-08",
+          "kind": "traded",
+          "team": "IND",
+          "fromTeam": "SAS"
+        },
+        {
+          "date": "2024-10-16",
+          "kind": "signed",
+          "team": "SAC",
+          "contract": "standard"
+        },
+        {
+          "date": "2025-07-29",
+          "kind": "re-signed",
+          "team": "SAC",
+          "contract": "standard"
+        }
+      ]
+    },
+    {
+      "playerId": "gabe_vincent",
+      "displayName": "Gabe Vincent",
+      "holdTeam": "ATL",
+      "nbaId": 1629216,
+      "regularSeasonCount": 7,
+      "teamSeasons": {
+        "2023-24": [
+          "LAL"
+        ],
+        "2024-25": [
+          "LAL"
+        ],
+        "2025-26": [
+          "LAL",
+          "ATL"
+        ]
+      },
+      "transactions": [
+        {
+          "date": "2023-07-06",
+          "kind": "signed",
+          "team": "LAL",
+          "contract": "standard"
+        },
+        {
+          "date": "2026-02-05",
+          "kind": "traded",
+          "team": "ATL",
+          "fromTeam": "LAL"
+        }
+      ]
+    },
+    {
+      "playerId": "jeff_green",
+      "displayName": "Jeff Green",
+      "holdTeam": "HOU",
+      "nbaId": 201145,
+      "regularSeasonCount": 18,
+      "teamSeasons": {
+        "2023-24": [
+          "HOU"
+        ],
+        "2024-25": [
+          "HOU"
+        ],
+        "2025-26": [
+          "HOU"
+        ]
+      },
+      "transactions": [
+        {
+          "date": "2023-07-06",
+          "kind": "signed",
+          "team": "HOU",
+          "contract": "standard"
+        },
+        {
+          "date": "2025-07-09",
+          "kind": "re-signed",
+          "team": "HOU",
+          "contract": "standard"
+        }
+      ]
+    },
+    {
+      "playerId": "joe_ingles",
+      "displayName": "Joe Ingles",
+      "holdTeam": "MIN",
+      "nbaId": 204060,
+      "regularSeasonCount": 12,
+      "teamSeasons": {
+        "2023-24": [
+          "ORL"
+        ],
+        "2024-25": [
+          "MIN"
+        ],
+        "2025-26": [
+          "MIN"
+        ]
+      },
+      "transactions": [
+        {
+          "date": "2023-07-07",
+          "kind": "signed",
+          "team": "ORL",
+          "contract": "standard"
+        },
+        {
+          "date": "2024-07-06",
+          "kind": "signed",
+          "team": "MIN",
+          "contract": "standard"
+        },
+        {
+          "date": "2025-07-06",
+          "kind": "re-signed",
+          "team": "MIN",
+          "contract": "standard"
+        }
+      ]
+    },
+    {
+      "playerId": "keaton_wallace",
+      "displayName": "Keaton Wallace",
+      "holdTeam": "ATL",
+      "nbaId": 1630811,
+      "regularSeasonCount": 2,
+      "teamSeasons": {
+        "2023-24": [],
+        "2024-25": [
+          "ATL"
+        ],
+        "2025-26": [
+          "ATL"
+        ]
+      },
+      "transactions": [
+        {
+          "date": "2023-10-08",
+          "kind": "waived",
+          "team": "ATL"
+        },
+        {
+          "date": "2024-07-15",
+          "kind": "signed",
+          "team": "ATL",
+          "contract": "two-way"
+        },
+        {
+          "date": "2025-07-18",
+          "kind": "re-signed",
+          "team": "ATL",
+          "contract": "two-way"
+        },
+        {
+          "date": "2025-10-18",
+          "kind": "converted-to-standard",
+          "team": "ATL"
+        }
+      ]
+    },
+    {
+      "playerId": "kelly_olynyk",
+      "displayName": "Kelly Olynyk",
+      "holdTeam": "SAS",
+      "nbaId": 203482,
+      "regularSeasonCount": 13,
+      "teamSeasons": {
+        "2023-24": [
+          "UTA",
+          "TOR"
+        ],
+        "2024-25": [
+          "TOR",
+          "NOP"
+        ],
+        "2025-26": [
+          "SAS"
+        ]
+      },
+      "transactions": [
+        {
+          "date": "2024-02-08",
+          "kind": "traded",
+          "team": "TOR",
+          "fromTeam": "UTA"
+        },
+        {
+          "date": "2024-03-04",
+          "kind": "re-signed",
+          "team": "TOR",
+          "contract": "veteran-extension"
+        },
+        {
+          "date": "2025-02-06",
+          "kind": "traded",
+          "team": "NOP",
+          "fromTeam": "TOR"
+        },
+        {
+          "date": "2025-07-06",
+          "kind": "traded",
+          "team": "WAS",
+          "fromTeam": "NOP"
+        },
+        {
+          "date": "2025-07-09",
+          "kind": "traded",
+          "team": "SAS",
+          "fromTeam": "WAS"
+        }
+      ]
+    },
+    {
+      "playerId": "kevin_love",
+      "displayName": "Kevin Love",
+      "holdTeam": "UTA",
+      "nbaId": 201567,
+      "regularSeasonCount": 18,
+      "teamSeasons": {
+        "2023-24": [
+          "MIA"
+        ],
+        "2024-25": [
+          "MIA"
+        ],
+        "2025-26": [
+          "UTA"
+        ]
+      },
+      "transactions": [
+        {
+          "date": "2023-07-06",
+          "kind": "re-signed",
+          "team": "MIA",
+          "contract": "standard"
+        },
+        {
+          "date": "2024-07-06",
+          "kind": "re-signed",
+          "team": "MIA",
+          "contract": "standard"
+        },
+        {
+          "date": "2025-07-07",
+          "kind": "traded",
+          "team": "UTA",
+          "fromTeam": "MIA"
+        }
+      ]
+    },
+    {
+      "playerId": "killian_hayes",
+      "displayName": "Killian Hayes",
+      "holdTeam": "SAC",
+      "nbaId": 1630165,
+      "regularSeasonCount": 6,
+      "teamSeasons": {
+        "2023-24": [
+          "DET"
+        ],
+        "2024-25": [
+          "BKN"
+        ],
+        "2025-26": [
+          "SAC"
+        ]
+      },
+      "transactions": [
+        {
+          "date": "2024-02-08",
+          "kind": "waived",
+          "team": "DET"
+        },
+        {
+          "date": "2024-10-19",
+          "kind": "waived",
+          "team": "BKN"
+        },
+        {
+          "date": "2025-02-20",
+          "kind": "signed",
+          "team": "BKN",
+          "contract": "10-day"
+        },
+        {
+          "date": "2025-10-15",
+          "kind": "waived",
+          "team": "CLE"
+        },
+        {
+          "date": "2026-02-23",
+          "kind": "signed",
+          "team": "SAC",
+          "contract": "10-day"
+        },
+        {
+          "date": "2026-03-05",
+          "kind": "signed",
+          "team": "SAC",
+          "contract": "10-day"
+        },
+        {
+          "date": "2026-03-15",
+          "kind": "signed",
+          "team": "SAC",
+          "contract": "rest-of-season"
+        }
+      ]
+    },
+    {
+      "playerId": "kyle_lowry",
+      "displayName": "Kyle Lowry",
+      "holdTeam": "PHI",
+      "nbaId": 200768,
+      "regularSeasonCount": 20,
+      "teamSeasons": {
+        "2023-24": [
+          "MIA",
+          "PHI"
+        ],
+        "2024-25": [
+          "PHI"
+        ],
+        "2025-26": [
+          "PHI"
+        ]
+      },
+      "transactions": [
+        {
+          "date": "2024-01-23",
+          "kind": "traded",
+          "team": "CHA",
+          "fromTeam": "MIA"
+        },
+        {
+          "date": "2024-02-11",
+          "kind": "waived",
+          "team": "CHA"
+        },
+        {
+          "date": "2024-02-13",
+          "kind": "signed",
+          "team": "PHI",
+          "contract": "rest-of-season"
+        },
+        {
+          "date": "2024-07-12",
+          "kind": "signed",
+          "team": "PHI",
+          "contract": "standard"
+        },
+        {
+          "date": "2025-07-07",
+          "kind": "re-signed",
+          "team": "PHI",
+          "contract": "standard"
+        }
+      ]
+    },
+    {
+      "playerId": "max_shulga",
+      "displayName": "Max Shulga",
+      "holdTeam": "BOS",
+      "nbaId": 1642917,
+      "regularSeasonCount": 1,
+      "teamSeasons": {
+        "2023-24": [],
+        "2024-25": [],
+        "2025-26": [
+          "BOS"
+        ]
+      },
+      "transactions": [
+        {
+          "date": "2025-07-30",
+          "kind": "re-signed",
+          "team": "BOS",
+          "contract": "two-way"
+        },
+        {
+          "date": "2026-03-15",
+          "kind": "re-signed",
+          "team": "BOS",
+          "contract": "rest-of-season"
+        }
+      ]
+    },
+    {
+      "playerId": "seth_curry",
+      "displayName": "Seth Curry",
+      "holdTeam": "GSW",
+      "nbaId": 203552,
+      "regularSeasonCount": 12,
+      "teamSeasons": {
+        "2023-24": [
+          "DAL",
+          "CHA"
+        ],
+        "2024-25": [
+          "CHA"
+        ],
+        "2025-26": [
+          "GSW"
+        ]
+      },
+      "transactions": [
+        {
+          "date": "2023-07-14",
+          "kind": "signed",
+          "team": "DAL",
+          "contract": "standard"
+        },
+        {
+          "date": "2024-02-08",
+          "kind": "traded",
+          "team": "CHA",
+          "fromTeam": "DAL"
+        },
+        {
+          "date": "2024-06-28",
+          "kind": "waived",
+          "team": "CHA"
+        },
+        {
+          "date": "2024-07-15",
+          "kind": "signed",
+          "team": "CHA",
+          "contract": "standard"
+        },
+        {
+          "date": "2025-10-18",
+          "kind": "waived",
+          "team": "GSW"
+        },
+        {
+          "date": "2025-12-01",
+          "kind": "signed",
+          "team": "GSW",
+          "contract": "rest-of-season"
+        }
+      ]
+    },
+    {
+      "playerId": "wendell_moore_jr",
+      "displayName": "Wendell Moore Jr",
+      "holdTeam": "DET",
+      "nbaId": 1631111,
+      "regularSeasonCount": 4,
+      "teamSeasons": {
+        "2023-24": [
+          "MIN"
+        ],
+        "2024-25": [
+          "DET",
+          "CHA"
+        ],
+        "2025-26": [
+          "DET"
+        ]
+      },
+      "transactions": [
+        {
+          "date": "2024-07-06",
+          "kind": "traded",
+          "team": "DET",
+          "fromTeam": "MIN"
+        },
+        {
+          "date": "2025-02-06",
+          "kind": "waived",
+          "team": "DET"
+        },
+        {
+          "date": "2025-02-15",
+          "kind": "signed",
+          "team": "CHA",
+          "contract": "two-way"
+        },
+        {
+          "date": "2025-10-16",
+          "kind": "waived",
+          "team": "BOS"
+        },
+        {
+          "date": "2025-11-10",
+          "kind": "signed",
+          "team": "DET",
+          "contract": "two-way"
+        }
+      ]
+    },
+    {
+      "playerId": "xavier_tillman",
+      "displayName": "Xavier Tillman",
+      "holdTeam": "CHA",
+      "nbaId": 1630214,
+      "regularSeasonCount": 6,
+      "teamSeasons": {
+        "2023-24": [
+          "MEM",
+          "BOS"
+        ],
+        "2024-25": [
+          "BOS"
+        ],
+        "2025-26": [
+          "BOS",
+          "CHA"
+        ]
+      },
+      "transactions": [
+        {
+          "date": "2024-02-07",
+          "kind": "traded",
+          "team": "BOS",
+          "fromTeam": "MEM"
+        },
+        {
+          "date": "2024-07-02",
+          "kind": "re-signed",
+          "team": "BOS",
+          "contract": "standard"
+        },
+        {
+          "date": "2026-02-05",
+          "kind": "traded",
+          "team": "CHA",
+          "fromTeam": "BOS"
+        }
+      ]
+    }
+  ]
+}

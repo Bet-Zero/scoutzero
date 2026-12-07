@@ -1053,10 +1053,23 @@ export const CapSheetFull = ({
                 )
               }
               className={`relative flex h-[var(--cap-row-h,24px)] cursor-pointer items-center justify-center border-l border-white/[0.02] px-2 transition-all hover:ring-2 hover:ring-inset hover:ring-white/20 ${getFaCellTint(tag)}`}
-              title={`Re-sign ${hold.playerName || ''} (${tag}) · ${formatCapSheetMoney(amount)} cap hold`}
+              title={`Re-sign ${hold.playerName || ''} (${tag}) · ${formatCapSheetMoney(amount)} cap hold${
+                entry.assumptions.length > 0
+                  ? ` · Assumes: ${entry.assumptions.join('; ')}.`
+                  : ''
+              }`}
             >
               <span className="text-xs font-semibold italic tabular-nums tracking-tight text-white/45">
                 {formatCapSheetMoney(amount)}
+                {entry.assumptions.length > 0 ? (
+                  <span
+                    className="ml-0.5 not-italic text-amber-300"
+                    data-testid="cap-sheet-full-hold-assumed"
+                    aria-label="includes assumptions"
+                  >
+                    *
+                  </span>
+                ) : null}
               </span>
               {rights.birdType && rights.birdType !== 'None' ? (
                 <span

@@ -28,6 +28,7 @@ import {
 import { buildPublicSandboxStart } from './publicSandboxStart';
 import { buildSandboxFreeAgents, withFreeAgents } from './sandboxFreeAgents';
 import { assertStartParity } from './startParity';
+import { type HoldRightsFile, withStartingRights } from './startingRights';
 import {
   correctWorldFinancialPackage,
   playersWithLastSeasonContract,
@@ -55,6 +56,8 @@ export type SnapshotData = {
   leagueSeason: LeagueSeasonFacts;
   /** scripts/architect/data/option-decisions-<date>.json */
   optionDecisions?: OptionDecisionsFile;
+  /** scripts/architect/data/nba-hold-rights-<date>.json */
+  holdRights?: HoldRightsFile;
 };
 
 async function readPackage(db: Firestore, kind: 'financial' | 'draft', digest: string) {
@@ -88,7 +91,18 @@ export async function prepareStartingSnapshot(args: {
   const yearsOfService = new Map(
     args.data.yearsOfService.players.map((record) => [record.playerId, record.yearsOfService])
   );
-  const extended = await withExtensionEvidence(corrected.financial, {
+  // Rights history for each current-Season cap hold (startingRights.ts).
+  const withRights = args.data.holdRights
+    ? withStartingRights(corrected.financial, {
+        holdRights: args.data.holdRights,
+        june5Release: args.data.june5Release,
+        yearsOfService,
+        salaryCap: Number(
+          args.data.leagueSeason.salaryCaps[String(args.data.leagueSeason.signingSalaryCapYear)]
+        ),
+      })
+    : corrected.financial;
+  const extended = await withExtensionEvidence(withRights, {
     history: args.data.contractHistory,
     yearsOfService,
     league: args.data.leagueSeason,

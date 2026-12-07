@@ -79,7 +79,6 @@ const REQUIRED_AMOUNT_KINDS: readonly FreeAgentAmountKind[] = Object.freeze([
   'applicable-minimum-salary',
   'two-years-service-minimum-salary',
   'applicable-maximum-salary',
-  'estimated-average-player-salary',
 ]);
 
 function frozen<T>(value: T): Readonly<T> {
@@ -285,23 +284,24 @@ function calculateFreeAgentAmount(
     value('prior-regular-salary') +
     value('prior-signing-bonus-allocation') +
     value('earned-performance-bonuses');
-  const belowEaps = base < value('estimated-average-player-salary');
-  let multiplier: number;
-  if (birdType === 'Full Bird') {
-    multiplier = event.priorContract.wasRookieScaleFourthYear
-      ? belowEaps
-        ? 3
-        : 2.5
-      : belowEaps
-        ? 1.9
-        : 1.5;
-  } else if (birdType === 'Early Bird') {
-    multiplier = 1.3;
-  } else {
-    multiplier = 1.2;
-  }
+  const amountFor = (multiplier: number) =>
+    Math.min(maximum, Math.max(minimum, Math.round(base * multiplier)));
+  if (birdType === 'Early Bird') return amountFor(1.3);
+  if (birdType === 'Non-Bird') return amountFor(1.2);
 
-  return Math.min(maximum, Math.max(minimum, Math.round(base * multiplier)));
+  // Full Bird: the multiplier depends on whether the prior salary is below
+  // the Estimated Average Player Salary. Without that figure the amount is
+  // known only when both multipliers give the same capped amount.
+  const [below, atOrAbove] = event.priorContract.wasRookieScaleFourthYear
+    ? [3, 2.5]
+    : [1.9, 1.5];
+  const eaps = amounts.get('estimated-average-player-salary');
+  if (eaps) return amountFor(base < eaps.amount ? below : atOrAbove);
+  if (amountFor(below) === amountFor(atOrAbove)) return amountFor(below);
+  reasons.push(
+    `The Full Bird Free Agent Amount depends on the Estimated Average Player Salary for Salary Cap Year ${salaryCapYear}, which is not recorded.`
+  );
+  return null;
 }
 
 /**

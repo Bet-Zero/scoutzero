@@ -184,6 +184,32 @@ export function applySimulationDraftMetadata(
   });
 }
 
+/** The World ID placeholder in starting rights ledgers (scripts/architect/startingRights.ts). */
+export const STARTING_WORLD_ID = '__starting-world__';
+
+/**
+ * A team's starting rights ledger names the World it belongs to; the
+ * starting data carries a placeholder, replaced here with the real ID.
+ */
+export function withWorldRightsLedger(
+  team: JsonRecord,
+  worldId: string
+): JsonRecord {
+  const ledger = team.rightsLedger as JsonRecord | undefined;
+  if (!ledger || ledger.worldId !== STARTING_WORLD_ID) return team;
+  const events = (ledger.events as JsonRecord[] | undefined) ?? [];
+  return {
+    ...team,
+    rightsLedger: {
+      ...ledger,
+      worldId,
+      events: events.map((event) =>
+        event.worldId === STARTING_WORLD_ID ? { ...event, worldId } : event
+      ),
+    },
+  };
+}
+
 /**
  * Every starting document in write order. `staged` documents (full
  * SIMULATION teams) are written in small batches before the world document
@@ -198,17 +224,23 @@ export function startingWorldWrites(args: {
   copiedDraftRoot?: JsonRecord | null;
 }): { staged: StartingWorldDocument[]; atomic: StartingWorldDocument[] } {
   const staged: StartingWorldDocument[] = args.simulation
-    ? Object.entries(args.simulation.teams).map(([code, team]) => ({
-        path: ['teams', code],
-        data: args.simulationDraft
-          ? {
-              ...team,
-              // Draft custody comes only from the SIMULATION draft baseline.
-              entitlementIds:
-                args.simulationDraft.baseline.initialTeams[code].entitlementIds,
-            }
-          : team,
-      }))
+    ? Object.entries(args.simulation.teams)
+        .map(
+          ([code, team]) =>
+            [code, withWorldRightsLedger(team, args.worldId)] as const
+        )
+        .map(([code, team]) => ({
+          path: ['teams', code],
+          data: args.simulationDraft
+            ? {
+                ...team,
+                // Draft custody comes only from the SIMULATION draft baseline.
+                entitlementIds:
+                  args.simulationDraft.baseline.initialTeams[code]
+                    .entitlementIds,
+              }
+            : team,
+        }))
     : [];
   const atomic: StartingWorldDocument[] = args.contractDocuments.map(
     (document) => ({
