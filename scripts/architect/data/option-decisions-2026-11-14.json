@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "throughDate": "2026-11-14",
+  "recordedAt": "2026-12-07T12:00:00-05:00",
+  "note": "Option decisions that were due before the start date but are missing from the collected contract pages. Recorded from the owner (2026-12-07). Rookie Scale Team Options for 2027-28 were due November 2, 2026 (October 31 fell on a Saturday).",
+  "decisions": [
+    { "playerId": "vj_edgecombe", "season": "2027-28", "option": "TO", "exercised": true, "decidedBy": "2026-11-02", "source": "owner, 2026-12-07" },
+    { "playerId": "cody_williams", "season": "2027-28", "option": "TO", "exercised": false, "decidedBy": "2026-11-02", "source": "owner, 2026-12-07" },
+    { "playerId": "nikola_topic", "season": "2027-28", "option": "TO", "exercised": false, "decidedBy": "2026-11-02", "source": "owner, 2026-12-07" },
+    { "playerId": "isaiah_collier", "season": "2027-28", "option": "TO", "exercised": false, "decidedBy": "2026-11-02", "source": "owner, 2026-12-07" },
+    { "playerId": "aj_johnson", "season": "2027-28", "option": "TO", "exercised": false, "decidedBy": "2026-11-02", "source": "owner, 2026-12-07" },
+    { "playerId": "daron_holmes_ii", "season": "2027-28", "option": "TO", "exercised": false, "decidedBy": "2026-11-02", "source": "owner, 2026-12-07" },
+    { "playerId": "pacome_dadiet", "season": "2027-28", "option": "TO", "exercised": false, "decidedBy": "2026-11-02", "source": "owner, 2026-12-07" }
+  ]
+}

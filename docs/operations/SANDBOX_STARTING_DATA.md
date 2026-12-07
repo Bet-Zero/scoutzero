@@ -224,3 +224,36 @@ bf178ca0…7ab32):
   anniversary, with one or two Seasons left and seven or eight Years of
   Service when signed (VII §7(a)(1), II §7(c)(ii)). The retained facts cover
   extensions signed in the release's Salary Cap Year.
+
+## Options (placeholder terms; replace later)
+
+The contract pages record an option's date only once it is decided, so the
+245 undecided options in the November 14 start had no deadline or option
+terms. Until each contract's own terms are collected, the publisher fills them
+from the CBA (owner decision, 2026-12-07: "Option 1 for now with a note that
+we need to update it to the actual information in the future at some
+point"). **To do: replace these with each contract's actual option terms
+when they are collected.**
+
+- Deadlines: Rookie Scale Team Options October 31 two Salary Cap Years before
+  the option Season, the next business day on a weekend (CBA VIII §1(a));
+  other options 5:00 p.m. Eastern on June 29 before the option Season (XII
+  §4), the latest a contract may set.
+- Terms: no conditions (XII §3); the option Season keeps the prior Season's
+  terms and protection (XII §1(v), §2(a)(v)); notice by personal delivery,
+  email, or certified or registered mail (VIII §1(a)), copied to the Players
+  Association (XII §5); a Player Option protects salary before it is
+  exercised (alternative A, XII §2(a)), which never understates what a team
+  owes.
+- Restricted free agency on declining: three or fewer Years of Service at the
+  June 30 after the contract's last Season (XI §4(b)), from the collected
+  Years of Service.
+- A second-round pick's contract is not a Rookie Scale Contract (I §1(jjj)).
+- Decisions the pages missed, already past their deadline, are recorded from
+  the owner in `scripts/architect/data/option-decisions-<date>.json` (each
+  entry names its source). Every recorded decision must match an option the
+  pages leave open, or the publisher stops.
+
+Options whose option-year bonuses are lower than the prior Season's stay
+"needs input": the CBA forbids that (XII §1(iv), §2(a)(iv)), so the source
+row is contradictory and needs checking.

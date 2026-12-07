@@ -117,7 +117,11 @@ export async function verifyContractSourceRelease(
     }
   });
   if (release.supplements) {
-    const supplements = [release.supplements.league, ...release.supplements.playerHistories];
+    const supplements = [
+      release.supplements.league,
+      ...release.supplements.playerHistories,
+      ...(release.supplements.optionDecisions ? [release.supplements.optionDecisions] : []),
+    ];
     for (const supplement of supplements) {
       if ((await sha256Digest(supplement.artifactContent)) !== supplement.artifactSha256)
         throw new ContractSourceReleaseError(

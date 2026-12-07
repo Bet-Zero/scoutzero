@@ -26,6 +26,10 @@ import type {
   LeagueSeasonFacts,
   PlayerHistoryFacts,
 } from '../../src/features/architect/utils/contractSource/extensionEvidence';
+import {
+  OPTION_TERMS_PLACEHOLDER_NOTE,
+  type OptionDecisionFacts,
+} from '../../src/features/architect/utils/contractSource/optionTermsFromCba';
 
 type JsonObject = Record<string, unknown>;
 
@@ -37,6 +41,12 @@ export type NbaContractHistoryFile = {
 
 export const LEAGUE_SEASON_PATH = 'scripts/architect/data/league-season-2026-27.json';
 const HISTORY_SOURCE_URL = 'https://stats.nba.com/stats/ (player movement, awards, career stats)';
+export type OptionDecisionsFile = {
+  throughDate: string;
+  recordedAt: string;
+  decisions: OptionDecisionFacts['decisions'];
+};
+
 const EXTENSION_LIMITATION =
   'Extension evidence comes from the NBA records retained with each contract. Signing times are not published, so each signing date is taken at noon Eastern; the Estimated Average Player Salary is not published, so it is left unknown.';
 
@@ -56,6 +66,7 @@ export function extensionSupplements(args: {
   history: NbaContractHistoryFile;
   yearsOfService: ReadonlyMap<string, number | null>;
   league: LeagueSeasonFacts;
+  optionDecisions?: OptionDecisionsFile;
 }): NonNullable<ContractSourceRelease['supplements']> {
   const rostered = new Set(args.release.records.map((record) => record.playerId));
   const histories = args.history.players.filter((player) => rostered.has(player.playerId));
@@ -64,7 +75,44 @@ export function extensionSupplements(args: {
   );
   if (missing.length)
     throw new Error(`No NBA history for rostered players: ${missing.slice(0, 5).join(', ')}`);
+  // Every recorded decision must name an option the contract pages leave open.
+  for (const decision of args.optionDecisions?.decisions ?? []) {
+    const open = args.release.records.some(
+      (record) =>
+        record.playerId === decision.playerId &&
+        record.resultingState.terms.salaries.some(
+          (row) =>
+            row.season === decision.season &&
+            row.option === decision.option &&
+            // Open in the pages, or already recorded from this same decision.
+            (row.optionUsed === null ||
+              (row.optionUsed === decision.exercised &&
+                row.optionDecisionDate.rawValue === decision.source))
+        )
+    );
+    if (!open)
+      throw new Error(
+        `Option decision for ${decision.playerId} ${decision.season} ${decision.option} matches no undecided option.`
+      );
+  }
   return {
+    ...(args.optionDecisions
+      ? {
+          optionDecisions: observation(
+            {
+              observationId: `option-decisions:${args.optionDecisions.throughDate}`,
+              kind: 'option-decisions',
+              artifactPath: `scripts/architect/data/option-decisions-${args.optionDecisions.throughDate}.json`,
+              sourceProvider: 'owner',
+              sourceUrl: 'owner-recorded option decisions',
+              observedAt: args.optionDecisions.recordedAt,
+              factsThrough: args.optionDecisions.throughDate,
+              playerId: null,
+            },
+            { decisions: args.optionDecisions.decisions }
+          ),
+        }
+      : {}),
     league: observation(
       {
         observationId: `league-season:${args.league.signingSalaryCapYear}`,
@@ -108,9 +156,12 @@ async function build(
   supplements: NonNullable<ContractSourceRelease['supplements']>,
   version: { releaseVersion: number; supersedes: ContractSourceRelease['supersedes'] }
 ): Promise<ContractSourceRelease> {
-  const limitations = base.source.limitations.includes(EXTENSION_LIMITATION)
-    ? [...base.source.limitations]
-    : [...base.source.limitations, EXTENSION_LIMITATION];
+  const limitations = [...base.source.limitations];
+  for (const note of [
+    EXTENSION_LIMITATION,
+    ...(supplements.optionDecisions ? [OPTION_TERMS_PLACEHOLDER_NOTE] : []),
+  ])
+    if (!limitations.includes(note)) limitations.push(note);
   const input = {
     releaseId: base.releaseId,
     ...version,
@@ -136,6 +187,7 @@ export async function withExtensionEvidence(
     history: NbaContractHistoryFile;
     yearsOfService: ReadonlyMap<string, number | null>;
     league: LeagueSeasonFacts;
+    optionDecisions?: OptionDecisionsFile;
   }
 ): Promise<{ financial: JsonObject; releaseChanged: boolean; contractsWithEvidence: number }> {
   const packaged = financial.contractRelease as

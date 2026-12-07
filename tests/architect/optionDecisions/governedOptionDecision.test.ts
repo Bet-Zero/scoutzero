@@ -505,11 +505,16 @@ describe('governed deadline, notice, shape, and source boundaries', () => {
     if (!late.success) expect(late.reasons.join(' ')).toContain('after');
   });
 
-  it.each(['TO', 'PO'] as const)(
-    'enforces CBA2-C24.9 strictly before June 25 for an RFA-triggering %s',
-    (optionType) => {
+  it.each([
+    ['PO', 'known'],
+    ['PO', 'derived'],
+  ] as const)(
+    'enforces CBA2-C24.9 strictly before June 25 for an RFA-triggering %s (%s evidence)',
+    (optionType, status) => {
       const baseline = baselineFor(optionType, {
-        terms: { rfaRelevanceEvidence: rfaRelevanceEvidence('RFA') },
+        terms: {
+          rfaRelevanceEvidence: { ...rfaRelevanceEvidence('RFA'), status },
+        },
       });
       const before = JSON.stringify(baseline);
       const noticeEvidence = {
@@ -551,8 +556,45 @@ describe('governed deadline, notice, shape, and source boundaries', () => {
     }
   );
 
+  // XII §4 sets June 25 only for "an Option in favor of a player who would
+  // become a Restricted Free Agent"; a Team Option keeps June 29.
+  it.each(['known', 'derived'] as const)(
+    'keeps an RFA-triggering Team Option on the June 29 deadline (%s evidence)',
+    (status) => {
+      const baseline = baselineFor('TO', {
+        terms: {
+          rfaRelevanceEvidence: { ...rfaRelevanceEvidence('RFA'), status },
+        },
+      });
+      expect(
+        decideGovernedOption(
+          request('TO', 'exercise', {
+            baseline,
+            deliveredAt: '2027-06-26T12:00:00-04:00',
+          })
+        ).success
+      ).toBe(true);
+    }
+  );
+
+  it('accepts a derived-UFA Player Option exercised after June 25', () => {
+    const baseline = baselineFor('PO', {
+      terms: {
+        rfaRelevanceEvidence: { ...rfaRelevanceEvidence('UFA'), status: 'derived' },
+      },
+    });
+    expect(
+      decideGovernedOption(
+        request('PO', 'exercise', {
+          baseline,
+          deliveredAt: '2027-06-26T12:00:00-04:00',
+        })
+      ).success
+    ).toBe(true);
+  });
+
   it('treats equivalent UTC and Eastern CBA2-C24.9 instants identically', () => {
-    const baseline = baselineFor('TO', {
+    const baseline = baselineFor('PO', {
       terms: { rfaRelevanceEvidence: rfaRelevanceEvidence('RFA') },
     });
     const shared = {
@@ -562,14 +604,14 @@ describe('governed deadline, notice, shape, and source boundaries', () => {
     };
     expect(
       decideGovernedOption(
-        request('TO', 'exercise', {
+        request('PO', 'exercise', {
           ...shared,
           deliveredAt: '2027-06-25T03:59:59.999Z',
         })
       ).success
     ).toBe(true);
     const exact = decideGovernedOption(
-      request('TO', 'exercise', {
+      request('PO', 'exercise', {
         ...shared,
         deliveredAt: '2027-06-25T04:00:00Z',
       })

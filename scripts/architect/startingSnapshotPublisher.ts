@@ -29,7 +29,11 @@ import { buildPublicSandboxStart } from './publicSandboxStart';
 import { buildSandboxFreeAgents, withFreeAgents } from './sandboxFreeAgents';
 import { assertStartParity } from './startParity';
 import { correctWorldFinancialPackage, type YearsOfServiceRecord } from './worldPackageCorrections';
-import { withExtensionEvidence, type NbaContractHistoryFile } from './contractExtensionEvidence';
+import {
+  withExtensionEvidence,
+  type NbaContractHistoryFile,
+  type OptionDecisionsFile,
+} from './contractExtensionEvidence';
 import type { LeagueSeasonFacts } from '../../src/features/architect/utils/contractSource/extensionEvidence';
 
 const sha256 = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
@@ -45,6 +49,8 @@ export type SnapshotData = {
   contractHistory: NbaContractHistoryFile;
   /** scripts/architect/data/league-season-<season>.json */
   leagueSeason: LeagueSeasonFacts;
+  /** scripts/architect/data/option-decisions-<date>.json */
+  optionDecisions?: OptionDecisionsFile;
 };
 
 async function readPackage(db: Firestore, kind: 'financial' | 'draft', digest: string) {
@@ -80,6 +86,7 @@ export async function prepareStartingSnapshot(args: {
     history: args.data.contractHistory,
     yearsOfService,
     league: args.data.leagueSeason,
+    optionDecisions: args.data.optionDecisions,
   });
   const financialBytes = Buffer.from(JSON.stringify(extended.financial));
 
