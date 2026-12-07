@@ -934,8 +934,10 @@ export function validateSigning({
   // 1.7.5 PHASE 31: MAX SALARY ENFORCEMENT
   // Enforces max contract salary (25%/30%/35% of cap based on YOS)
   // Two-way and minimum signings are exempt
-  // Uses Salary Engine max when available, fallback to YOS tier calculation
-  if (!isTwoWay && signingMechanism !== 'MINIMUM' && rules) {
+  // Uses Salary Engine max when available, fallback to YOS tier calculation.
+  // A governed Bird re-sign is held to the rights history's applicable
+  // maximum instead (governedBirdResign.ts), which can exceed the tier.
+  if (!isTwoWay && !governedBirdRoute && signingMechanism !== 'MINIMUM' && rules) {
     const { salary: firstYearSalary } = getFirstYearAmounts(contract);
 
     if (firstYearSalary !== null) {

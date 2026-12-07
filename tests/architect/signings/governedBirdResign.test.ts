@@ -4,6 +4,7 @@
  * $30,000,000.
  */
 import { describe, expect, it } from 'vitest';
+import { validateSigning } from '@/features/architect/utils/capLegalityValidation';
 import {
   isBirdRightsLabel,
   parseBirthdate,
@@ -127,5 +128,31 @@ describe('Bird re-sign limits', () => {
     expect(parseBirthdate('Aug 28, 1986')).toBe('1986-08-28');
     expect(parseBirthdate('1986-08-28')).toBe('1986-08-28');
     expect(parseBirthdate('28/08/1986')).toBeNull();
+  });
+
+  it('the older checker leaves the maximum to the rights history for a Bird re-sign', () => {
+    // A recorded applicable maximum can exceed the ordinary 35% tier (e.g.
+    // 105% of a prior max salary); the Bird resolver enforces that maximum.
+    const check = (signedUsing: string | null, withLedger: boolean) =>
+      validateSigning({
+        team: {
+          teamCode: 'DET',
+          players: [],
+          roster: [],
+          ...(withLedger ? { rightsLedger: makeRightsLedger() } : {}),
+        },
+        player: { player_id: 'p', name: 'P', displayName: 'P', bio: { experience: 15 } },
+        contract: {
+          contractType: 'Standard',
+          exceptionType: signedUsing ?? undefined,
+          salariesByYear: [{ season: '2026-27', salary: 70_000_000, capHit: 70_000_000 }],
+        },
+        signedUsing,
+        year: 2027,
+      } as never).violations.map((violation) => violation.rule);
+    expect(check('Bird Rights', true)).not.toContain('max_salary_violation');
+    expect(check('Bird Rights', true)).not.toContain('cap_hold_signing_violation');
+    // Without a rights history the label gets no special treatment.
+    expect(check('Bird Rights', false)).toContain('max_salary_violation');
   });
 });
