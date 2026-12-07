@@ -9,7 +9,8 @@ This page defines Architect V1: the target, the required workflows, the
 deliberate exclusions, and how the finished product is accepted. It states the
 owner's decisions as they stand now. The decisions came from BZE-244 (July 11,
 2026), the locked August 27 and BZE-301 (September 4) decisions, the November 10
-reset, the November 14 correction and the November 28 delivery direction. Their
+reset, the November 14 correction, the November 28 delivery direction and the
+December 7 split of future-Season work. Their
 earlier wording is in git history and
 [BZE-243_STATUS_HISTORY_2026-11-10.md](../../work/architect-completion/BZE-243_STATUS_HISTORY_2026-11-10.md).
 
@@ -45,10 +46,22 @@ salary rows from a June 5 roster does not establish this state.
   are valid historical evidence; they do not certify the current state.
   Accepted implementations, including PR #656, are preserved; their
   date-dependent behavior is checked against the current snapshot.
-- **Future-season progression is post-V1.** No simulated offseason is needed
-  to start the current season. Actual 2026 draft results and rookie Contracts
-  are required starting inputs; future draft conveyance and rookie-scale
-  calculation during season advancement are deferred.
+- **The future, in three parts** (owner, December 7). They are separate:
+  - *Moves made now that affect later Seasons are V1.* Extensions, options,
+    waive and stretch, signings, renouncing and trades use the known cap
+    projections, upcoming free agents and eligibility, and must work.
+  - *Moving a World into its own next Season is post-V1, and the first
+    project after V1.* A World's date stays within its current Season (to
+    June 30). Turning its books over (expiring Contracts, cap holds, option
+    outcomes, the next draft) needs inputs that have not happened yet. Until
+    then, offseason-only actions (sign-and-trade, offer sheets, summer
+    signings) become available when the published starting data is dated in
+    an offseason; the daily refresh of that data is V1.
+  - *Bringing real-life changes into existing Worlds is post-V1.* It keeps
+    saved Worlds from going stale and needs its own design.
+  Actual 2026 draft results and rookie Contracts are required starting inputs;
+  future draft conveyance and rookie-scale calculation during a Season move are
+  deferred.
 
 **Delivery** (owner, November 28): reviewed merges to `main` deliver Architect on
 the normal ScoutZero site, with normal accounts and account-owned worlds. The
@@ -166,9 +179,10 @@ is excluded from V1 navigation.
   is neither known nor covered by a labeled assumption, the action stops before
   apply with an honest needs-input result; the product never guesses a branch,
   reuses simplified legacy rules, or treats a missing condition as satisfied.
-- **W11. Season advance: post-V1.** Keep the existing Season Advance engine and
-  its tests. A later progression workflow must preserve every team's books and
-  history.
+- **W11. Season advance: post-V1.** Both a World's move into its own next
+  Season and bringing real-life changes into existing Worlds (see "The future,
+  in three parts"). Keep the existing Season Advance engine and its tests. A
+  later progression workflow must preserve every team's books and history.
 - **W12. Team History.** Every applied move lands in this world's history with
   correct detail, and the detail rehydrates after reload. Saved-world history
   only.
