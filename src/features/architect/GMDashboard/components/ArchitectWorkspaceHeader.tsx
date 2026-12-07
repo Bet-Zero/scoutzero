@@ -11,6 +11,7 @@ import type {
   ArchitectWorkspaceExceptionsSummary,
 } from '../hooks/useArchitectWorkspaceContext';
 import type { ArchitectModePresentationTone } from '../hooks/useArchitectModePresentation';
+import { taxSalaryMeasuredDateLabel } from '@/features/architect/utils/capTotals/projectTaxPosition';
 
 interface Props {
   context: ArchitectWorkspaceContext;
@@ -53,7 +54,11 @@ const CapSummary = ({ cap }: { cap: CapAvailable }) => (
     <Sep />
     <span>
       Tax Salary:{' '}
-      {cap.taxSpace === null ? (
+      {cap.taxSpace === null && cap.taxSalaryMeasuredOn ? (
+        <span className="text-white/60">
+          measured {taxSalaryMeasuredDateLabel(cap.taxSalaryMeasuredOn)}
+        </span>
+      ) : cap.taxSpace === null ? (
         <span className="text-white/40">Needs input</span>
       ) : cap.isOverTax ? (
         <span className="text-amber-300">{fmt(cap.taxSpace)} over</span>

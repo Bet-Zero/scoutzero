@@ -9,6 +9,7 @@
 
 import type { ArchitectWorkspaceContext } from '@/features/architect/GMDashboard/hooks/useArchitectWorkspaceContext';
 import { evaluateGuideRoster } from './guideRosterPolicy';
+import { taxSalaryMeasuredDateLabel } from '@/features/architect/utils/capTotals/projectTaxPosition';
 import { getCatalogEntry } from './questionCatalog';
 import type {
   Stage4EvidenceChip,
@@ -94,17 +95,27 @@ export function buildCapPostureAnswer(
   let severity: Stage4GuidedAnswer['severity'] = 'info';
   const blockers: Stage4GuidedAnswer['blockingConstraints'] = [];
 
+  // Before the last Regular Season game Tax Salary has no value by rule
+  // (CBA2-C08.1); that is not missing input.
+  const taxMeasuredOn = cap.taxSalary === null ? (cap.taxSalaryMeasuredOn ?? null) : null;
+  const taxMissing = cap.taxSalary === null && !taxMeasuredOn;
+  const taxLabel = (amount: number | null) =>
+    amount !== null
+      ? formatDollars(amount)
+      : taxMeasuredOn
+        ? `measured ${taxSalaryMeasuredDateLabel(taxMeasuredOn)}`
+        : 'Needs input';
   const missingBooks = [
     cap.teamSalary === null ? cap.books.teamSalary : null,
     cap.apronTeamSalary === null ? cap.books.apronTeamSalary : null,
-    cap.taxSalary === null ? cap.books.taxSalary : null,
+    taxMissing ? cap.books.taxSalary : null,
   ].filter((book): book is NonNullable<typeof book> => book !== null);
   if (
     cap.teamSalary === null ||
     cap.apronTeamSalary === null ||
-    cap.taxSalary === null ||
+    taxMissing ||
     cap.capSpace === null ||
-    cap.taxSpace === null
+    (cap.taxSpace === null && !taxMeasuredOn)
   ) {
     return {
       ...entry,
@@ -120,7 +131,7 @@ export function buildCapPostureAnswer(
           authority: 'committed-world / current-season',
         },
         {
-          label: `Tax Salary: ${cap.taxSalary === null ? 'Needs input' : formatDollars(cap.taxSalary)}`,
+          label: `Tax Salary: ${taxLabel(cap.taxSalary)}`,
           authority: 'committed-world / current-season',
         },
       ],
@@ -147,9 +158,12 @@ export function buildCapPostureAnswer(
     severity: cap.isOverCap ? 'warning' : 'success',
   });
   chips.push({
-    label: cap.isOverTax
-      ? `Over tax by ${formatDollars(-cap.taxSpace)}`
-      : `Tax space: ${formatDollars(cap.taxSpace)}`,
+    label:
+      cap.taxSpace === null
+        ? `Tax Salary: ${taxLabel(null)}`
+        : cap.isOverTax
+          ? `Over tax by ${formatDollars(-cap.taxSpace)}`
+          : `Tax space: ${formatDollars(cap.taxSpace)}`,
     authority: 'committed-world / current-season',
     severity: cap.isOverTax ? 'warning' : 'info',
   });

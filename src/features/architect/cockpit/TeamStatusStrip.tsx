@@ -14,6 +14,7 @@
 import { Lock } from 'lucide-react';
 import type { ArchitectWorkspaceContext } from '@/features/architect/GMDashboard/hooks/useArchitectWorkspaceContext';
 import { TeamStatusTile } from './TeamStatusTile';
+import { taxSalaryMeasuredDateLabel } from '@/features/architect/utils/capTotals/projectTaxPosition';
 
 export type HardCapCockpitStatus = {
   isHardCapped: boolean;
@@ -105,6 +106,8 @@ export const TeamStatusStrip = ({
       : space < 0
         ? 'text-red-400'
         : 'text-green-400';
+  const taxMeasuredOn =
+    cap.taxSalary === null ? (cap.taxSalaryMeasuredOn ?? null) : null;
   const bookValue = (
     book: typeof cap.books.teamSalary
   ): string =>
@@ -165,7 +168,16 @@ export const TeamStatusStrip = ({
       <TeamStatusTile
         testId="cockpit-status-tax-salary"
         label="Tax Salary"
-        value={bookValue(cap.books.taxSalary)}
+        value={
+          taxMeasuredOn
+            ? taxSalaryMeasuredDateLabel(taxMeasuredOn).replace(/,.*$/, '')
+            : bookValue(cap.books.taxSalary)
+        }
+        title={
+          taxMeasuredOn
+            ? `Tax Salary is measured at the last Regular Season game, ${taxSalaryMeasuredDateLabel(taxMeasuredOn)}.`
+            : undefined
+        }
         valueClassName={spaceColor(cap.taxSpace)}
         dense={dense}
       />
