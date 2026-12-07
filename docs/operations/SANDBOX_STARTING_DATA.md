@@ -257,3 +257,18 @@ when they are collected.**
 Options whose option-year bonuses are lower than the prior Season's stay
 "needs input": the CBA forbids that (XII §1(iv), §2(a)(iv)), so the source
 row is contradictory and needs checking.
+
+## Cap holds for players with no contract last season
+
+The salary source lists current-season cap holds for some players with no
+contract last season, many long retired (for example Rajon Rondo, Andre
+Iguodala, Andrew Bogut). A cap hold's amount comes from the player's last
+contract, so these cannot be sized by the rules.
+
+Owner decision (2026-12-07): drop them. The publisher removes every
+current-season hold whose player has no contract season in the season before
+(checked against the June 5 contract release), from both the live and the
+baseline hold lists, and lowers that team's total salary by the removed
+amounts (`withoutStaleCapHolds` in `scripts/architect/worldPackageCorrections.ts`).
+Later-season holds are not touched. At the first run this removed 92 holds
+(about $281M across the league) and kept 16.

@@ -4,9 +4,13 @@
  *
  *   - every team's Mid-Level in the slot its amount names (sandboxMleSlots.ts);
  *   - every rostered player's years of service from the years-of-service file
- *     (buildNbaYearsOfService.cli.ts), the one rule used for free agents too.
+ *     (buildNbaYearsOfService.cli.ts), the one rule used for free agents too;
+ *   - no current-Season cap hold for a player with no contract last Season
+ *     (owner decision, 2026-12-07: many are long-retired players whose holds
+ *     the salary source still lists; a hold's amount needs last Season's
+ *     contract). Team totals drop by the removed amounts.
  *
- * Only those two things change. Every other byte of the package is kept.
+ * Only those things change. Every other byte of the package is kept.
  */
 import { withCorrectedMleSlots } from './sandboxMleSlots';
 
@@ -63,19 +67,110 @@ export function withRosteredYearsOfService(
   return { financial: { ...financial, teams: nextTeams }, changes };
 }
 
-/** Both corrections, in a stable order. Key order is preserved. */
+export type DroppedCapHold = { team: string; playerId: string; amount: number };
+
+const previousSeason = (season: string): string => {
+  const start = Number(season.slice(0, 4)) - 1;
+  return `${start}-${String((start + 1) % 100).padStart(2, '0')}`;
+};
+
+/**
+ * Players with a contract Season in the Season before `seasonId`, from the
+ * June 5 contract release (the end of last Season).
+ */
+export function playersWithLastSeasonContract(
+  june5Release: unknown,
+  seasonId: string
+): Set<string> {
+  const last = previousSeason(seasonId);
+  const records = (june5Release as { records?: JsonObject[] }).records ?? [];
+  const players = new Set<string>();
+  for (const record of records) {
+    const salaries =
+      ((record.resultingState as JsonObject | undefined)?.terms as JsonObject | undefined)
+        ?.salaries as JsonObject[] | undefined;
+    if (salaries?.some((row) => row.season === last)) players.add(String(record.playerId));
+  }
+  if (players.size === 0) throw new Error(`The June 5 release has no ${last} contracts.`);
+  return players;
+}
+
+/**
+ * Removes current-Season cap holds (live and baseline) for players with no
+ * contract last Season, and lowers each team's total salary (and raises its
+ * cap space) by the removed amounts.
+ */
+export function withoutStaleCapHolds(
+  financial: JsonObject,
+  lastSeasonPlayers: ReadonlySet<string>
+): { financial: JsonObject; dropped: DroppedCapHold[] } {
+  const seasonId = String(financial.seasonId);
+  const teams = financial.teams as Record<string, JsonObject>;
+  const dropped: DroppedCapHold[] = [];
+  const stale = (hold: JsonObject) =>
+    hold.season === seasonId && !lastSeasonPlayers.has(String(hold.playerId));
+  const adjustTotals = (totals: unknown, removed: number) => {
+    if (!totals || typeof totals !== 'object' || removed === 0) return totals;
+    const next = { ...(totals as JsonObject) };
+    if (typeof next.totalSalary === 'number') next.totalSalary -= removed;
+    if (typeof next.capSpace === 'number') next.capSpace += removed;
+    return next;
+  };
+  const nextTeams: Record<string, JsonObject> = {};
+  for (const [code, team] of Object.entries(teams)) {
+    const holds = (team.capHolds as JsonObject[] | undefined) ?? [];
+    const removed = holds.filter(stale);
+    const removedAmount = removed.reduce((sum, hold) => sum + Number(hold.amount ?? 0), 0);
+    for (const hold of removed)
+      dropped.push({ team: code, playerId: String(hold.playerId), amount: Number(hold.amount ?? 0) });
+    const baseline = team.baseline as JsonObject | undefined;
+    const baselineHolds = (baseline?.capHolds as JsonObject[] | undefined) ?? [];
+    const baselineRemoved = baselineHolds
+      .filter(stale)
+      .reduce((sum, hold) => sum + Number(hold.amount ?? 0), 0);
+    nextTeams[code] = {
+      ...team,
+      ...(team.capHolds ? { capHolds: holds.filter((hold) => !stale(hold)) } : {}),
+      ...(team.totals ? { totals: adjustTotals(team.totals, removedAmount) } : {}),
+      ...(baseline
+        ? {
+            baseline: {
+              ...baseline,
+              ...(baseline.capHolds
+                ? { capHolds: baselineHolds.filter((hold) => !stale(hold)) }
+                : {}),
+              ...(baseline.totals ? { totals: adjustTotals(baseline.totals, baselineRemoved) } : {}),
+            },
+          }
+        : {}),
+    };
+  }
+  return { financial: { ...financial, teams: nextTeams }, dropped };
+}
+
+/** All corrections, in a stable order. Key order is preserved. */
 export function correctWorldFinancialPackage(
   financial: JsonObject,
-  records: readonly YearsOfServiceRecord[]
+  records: readonly YearsOfServiceRecord[],
+  lastSeasonPlayers?: ReadonlySet<string>
 ): {
   financial: JsonObject;
   mleMoved: { team: string; slot: string; totalAmount: unknown }[];
   yearsOfServiceChanges: YearsOfServiceChange[];
+  droppedCapHolds: DroppedCapHold[];
 } {
   const { start, moved } = withCorrectedMleSlots({ financial });
   const { financial: corrected, changes } = withRosteredYearsOfService(
     start.financial as JsonObject,
     records
   );
-  return { financial: corrected, mleMoved: moved, yearsOfServiceChanges: changes };
+  const { financial: withoutStale, dropped } = lastSeasonPlayers
+    ? withoutStaleCapHolds(corrected, lastSeasonPlayers)
+    : { financial: corrected, dropped: [] };
+  return {
+    financial: withoutStale,
+    mleMoved: moved,
+    yearsOfServiceChanges: changes,
+    droppedCapHolds: dropped,
+  };
 }

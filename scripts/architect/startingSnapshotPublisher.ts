@@ -28,7 +28,11 @@ import {
 import { buildPublicSandboxStart } from './publicSandboxStart';
 import { buildSandboxFreeAgents, withFreeAgents } from './sandboxFreeAgents';
 import { assertStartParity } from './startParity';
-import { correctWorldFinancialPackage, type YearsOfServiceRecord } from './worldPackageCorrections';
+import {
+  correctWorldFinancialPackage,
+  playersWithLastSeasonContract,
+  type YearsOfServiceRecord,
+} from './worldPackageCorrections';
 import {
   withExtensionEvidence,
   type NbaContractHistoryFile,
@@ -75,9 +79,11 @@ export async function prepareStartingSnapshot(args: {
   const baseFinancial = await readPackage(args.db, 'financial', base.financialSha256);
   const draftBytes = await readPackage(args.db, 'draft', base.draftSha256);
 
+  const baseFinancialJson = JSON.parse(baseFinancial.toString('utf8'));
   const corrected = correctWorldFinancialPackage(
-    JSON.parse(baseFinancial.toString('utf8')),
-    args.data.yearsOfService.players
+    baseFinancialJson,
+    args.data.yearsOfService.players,
+    playersWithLastSeasonContract(args.data.june5Release, String(baseFinancialJson.seasonId))
   );
   const yearsOfService = new Map(
     args.data.yearsOfService.players.map((record) => [record.playerId, record.yearsOfService])
