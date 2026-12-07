@@ -137,4 +137,3 @@ describe('renouncing rights in the Sandbox', { timeout: 300_000 }, () => {
     expect(await holds('CHA')).toEqual(['xavier_tillman']);
   });
 });
-
