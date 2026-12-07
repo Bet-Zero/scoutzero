@@ -799,6 +799,7 @@ export const CapSheetFull = ({
     resolvedCapHolds,
     hasGovernedRightsNeedsInput,
     governedRightsIncompleteYears,
+    planSalaryCapYear,
   } = useGovernedCapHoldResolution({ // eslint-disable-line react-hooks/rules-of-hooks
     displayedCapHolds,
     playersMap,
@@ -1091,7 +1092,9 @@ export const CapSheetFull = ({
         teamCapSheet
           ? {
               ...teamCapSheet,
-              capHolds: governedRightsContext
+              // A later Season's holds keep their starting amounts: a
+              // projection, since that Season's cap figures do not exist.
+              capHolds: governedRightsContext && year <= planSalaryCapYear
                 ? ((teamCapSheet.capHolds || []) as CapHoldLike[]).map(
                     (hold) => {
                       const entry = resolvedCapHolds.find(
@@ -1122,6 +1125,7 @@ export const CapSheetFull = ({
     teamCapSheet,
     allYears,
     governedRightsContext,
+    planSalaryCapYear,
     rawDeadMoney,
     resolvedCapHolds,
     waiverAsOfDate,
@@ -2033,9 +2037,22 @@ export const CapSheetFull = ({
                           }`}
                         >
                           {isRightsTotalIncomplete ||
-                          yearTotalBreakdowns[year].teamSalary === null
-                            ? 'Needs input'
-                            : `$${yearTotalBreakdowns[year].teamSalary.toLocaleString()}`}
+                          yearTotalBreakdowns[year].teamSalary === null ? (
+                            'Needs input'
+                          ) : governedRightsContext && year > planSalaryCapYear ? (
+                            <span
+                              className="flex flex-col items-center leading-tight"
+                              data-testid="cap-sheet-full-total-projected"
+                              title="Projected: cap holds for this Season use the amounts in the starting data. The real amounts depend on that Season's cap figures, which are not set yet."
+                            >
+                              <span>{`$${yearTotalBreakdowns[year].teamSalary.toLocaleString()}`}</span>
+                              <span className="text-[9px] font-semibold uppercase tracking-wider text-white/50">
+                                Projected
+                              </span>
+                            </span>
+                          ) : (
+                            `$${yearTotalBreakdowns[year].teamSalary.toLocaleString()}`
+                          )}
                         </div>
                       );
                     })}

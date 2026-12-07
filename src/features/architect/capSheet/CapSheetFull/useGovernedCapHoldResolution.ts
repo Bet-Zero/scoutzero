@@ -13,6 +13,7 @@ import {
   salaryCapYearWindow,
 } from '@/features/architect/utils/governedSeason';
 import type { RightsEventLedgerPayload } from '@/schemas/rightsEventLedger';
+import { salaryCapYearOfDate } from '@/features/architect/utils/governedSeason/regularSeasonCalendar';
 
 type NumericLike = number | string | null | undefined;
 
@@ -220,9 +221,16 @@ export function useGovernedCapHoldResolution({
     ]
   );
 
+  // The plan's own Salary Cap Year. A later Season's cap hold is sized by
+  // that Season's cap figures, which do not exist yet: its total is a
+  // projection (CapSheetFull), not missing input.
+  const planSalaryCapYear = governedRightsContext?.asOfDate
+    ? salaryCapYearOfDate(governedRightsContext.asOfDate)
+    : currentYear;
   const incompleteRights = useMemo(() => {
     const incompleteEntries = resolvedCapHolds.filter(
       (entry) =>
+        (toEndYear(entry.hold.season) ?? currentYear) <= planSalaryCapYear &&
         entry.rights.authority === 'governed-history' &&
         entry.rights.projectionStatus !== 'available' &&
         entry.rights.projectionStatus !== 'renounced'
@@ -236,9 +244,10 @@ export function useGovernedCapHoldResolution({
           .filter((year): year is number => year !== null)
       ),
     };
-  }, [resolvedCapHolds]);
+  }, [currentYear, planSalaryCapYear, resolvedCapHolds]);
 
   return {
+    planSalaryCapYear,
     resolvedCapHolds,
     ...incompleteRights,
   };
