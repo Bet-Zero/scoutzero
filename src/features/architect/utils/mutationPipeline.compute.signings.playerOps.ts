@@ -552,10 +552,11 @@ export function computeOptionResult({
   return {
     success: true,
     teamUpdates: [{ teamCode, team: updatedTeam }],
-    playerUpdates: result.endsContract
-      ? []
-      : [{ playerId, player: updatedPlayer }],
-    playerDeletes: result.endsContract
+    playerUpdates:
+      result.endsContract && !result.endsLater
+        ? []
+        : [{ playerId, player: updatedPlayer }],
+    playerDeletes: result.endsContract && !result.endsLater
       ? [{ playerId, teamCode: String(teamCode) }]
       : [],
     metadata: {

@@ -821,13 +821,78 @@ describe('governed deadline, notice, shape, and source boundaries', () => {
     }
   );
 
-  it('blocks a contract-ending action before the exact effective boundary', () => {
+  const EARLY_NOTICE = {
+    worldAsOfDate: '2027-06-29',
+    deliveredAt: '2027-06-29T12:00:00-04:00',
+    leagueReceivedAt: '2027-06-29T12:01:00-04:00',
+    forwardedAt: '2027-06-29T15:00:00-04:00',
+  };
+  it('records a contract-ending decision made before the contract ends; free agency waits for the end', () => {
+    // Declined on June 29; the contract still runs through June 30.
     const result = decideGovernedOption(
-      request('ETO', 'exercise', { worldAsOfDate: '2027-06-30' })
+      request('TO', 'decline', EARLY_NOTICE)
+    );
+    expect(result.success, JSON.stringify(result)).toBe(true);
+    if (!result.success) return;
+    expect(result).toMatchObject({ endsContract: true, endsLater: true, freeAgentAmount: null });
+    // Effective at the notice; the term now ends with the Season before the option.
+    expect(result.event.effectiveAt).toBe(result.event.executedAt);
+    expect(result.contractState.terms.salaries.map((row) => row.option)).not.toContain('TO');
+    expect(result.contractState.terms.freeAgency).toMatchObject({ type: 'UFA', year: TARGET_YEAR, capHold: null });
+    // The player stays under contract: no roster removal and no cap hold yet.
+    const player = {
+      playerId: PLAYER_ID,
+      name: 'Governed Option Player',
+      teamCode: TEAM_ID,
+      contract: { salariesByYear: [] },
+    };
+    const applied = applyGovernedOptionResult({
+      team: { teamCode: TEAM_ID, players: [player], roster: [PLAYER_ID], capHolds: [], rightsLedger: rightsFor() },
+      playerId: PLAYER_ID,
+      result,
+    });
+    expect(applied.team.roster).toEqual([PLAYER_ID]);
+    expect(applied.team.capHolds).toEqual([]);
+    expect(applied.updatedPlayer.contract?.salariesByYear?.map((row) => row.option)).not.toContain('TO');
+    // An exercised ETO likewise ends the contract later.
+    const eto = decideGovernedOption(request('ETO', 'exercise', EARLY_NOTICE));
+    expect(eto).toMatchObject({ success: true, endsContract: true, endsLater: true });
+  });
+
+  it('keeps a decline that creates RFA status waiting for the contract end (CBA2-C01.7 open)', () => {
+    for (const status of ['known', 'derived'] as const) {
+      const baseline = baselineFor('PO', {
+        terms: { rfaRelevanceEvidence: { ...rfaRelevanceEvidence('RFA'), status } },
+      });
+      const result = decideGovernedOption(request('PO', 'decline', { ...EARLY_NOTICE, baseline }));
+      expect(result.success).toBe(false);
+      if (!result.success) expect(result.reasons.join(' ')).toContain('takes effect');
+    }
+    // A decline with UFA evidence is recorded now.
+    const ufa = baselineFor('PO', {
+      terms: { rfaRelevanceEvidence: { ...rfaRelevanceEvidence('UFA'), status: 'derived' } },
+    });
+    expect(decideGovernedOption(request('PO', 'decline', { ...EARLY_NOTICE, baseline: ufa }))).toMatchObject({
+      success: true,
+      endsLater: true,
+      freeAgentStatus: 'UFA',
+    });
+  });
+
+  it('keeps a declined Rookie Scale Team Option waiting for the contract end (CBA2-C16.7 ceiling)', () => {
+    const baseline = baselineFor('TO', { isRookieScale: true, rookieScaleTarget: 'third' });
+    const result = decideGovernedOption(
+      request('TO', 'decline', {
+        baseline,
+        targetYear: TARGET_YEAR,
+        worldAsOfDate: '2026-11-03',
+        deliveredAt: '2026-11-02T17:00:00-05:00',
+        leagueReceivedAt: '2026-11-02T17:01:00-05:00',
+        forwardedAt: '2026-11-03T09:00:00-05:00',
+      })
     );
     expect(result.success).toBe(false);
-    if (!result.success)
-      expect(result.reasons.join(' ')).toContain('takes effect');
+    if (!result.success) expect(result.reasons.join(' ')).toContain('takes effect');
   });
 });
 

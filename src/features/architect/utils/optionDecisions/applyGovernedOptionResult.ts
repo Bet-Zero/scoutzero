@@ -95,7 +95,7 @@ export function applyGovernedOptionResult<
       result.ledger,
     ],
   };
-  if (result.endsContract) {
+  if (result.endsContract && !result.endsLater) {
     const freeAgencyYear = result.contractState.terms.freeAgency.year;
     if (
       result.freeAgentAmount === null ||

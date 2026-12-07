@@ -106,16 +106,16 @@ describe('option decisions in the Sandbox', { timeout: 300_000 }, () => {
     const george = await decide('BOS', 'paul_george', 2028, true, 'BOS', 'opt_george');
     expect(george.error ?? null).toBeNull();
     const afterGeorge = store.version.revision;
-    expect(afterGeorge).toBe(1);
+    expect(afterGeorge).toBe(1); // nothing saved by the refused early decision
     // Brooklyn exercises its 2027-28 Team Option on Josh Minott (notice to
     // the player).
     const minott = await decide('BKN', 'josh_minott', 2028, true, 'josh_minott', 'opt_minott');
     expect(minott.error ?? null).toBeNull();
-    // Declining ends the contract on June 30, 2027; the decision is applied
-    // only once the plan reaches that date, so it is refused today.
+    // Julius Randle declines his 2027-28 Player Option today. He stays under
+    // contract (and on the roster) through 2026-27; the option year is gone.
+    const holdsBefore = JSON.stringify((await getTeam(store.scopeId, 'BKN')).capHolds);
     const randle = await decide('BKN', 'julius_randle', 2028, false, 'BKN', 'opt_randle');
-    expect(randle.success).toBe(false);
-    expect(randle.error).toMatch(/takes effect at 2027-06-30/);
+    expect(randle.error ?? null).toBeNull();
     // A decided option cannot be decided again.
     const again = await decide('BOS', 'paul_george', 2028, false, 'BOS', 'opt_george_again');
     expect(again.success).toBe(false);
@@ -126,7 +126,14 @@ describe('option decisions in the Sandbox', { timeout: 300_000 }, () => {
     expect(store.version.revision).toBe(revision);
     expect((await entry('BOS', 'paul_george', 2028)).availability.status).toBe('decided');
     expect((await entry('BKN', 'josh_minott', 2028)).availability.status).toBe('decided');
-    expect((await entry('BKN', 'julius_randle', 2028)).availability.status).toBe('ready');
+    const randleRow = await player('BKN', 'julius_randle');
+    expect(randleRow).toBeTruthy();
+    expect((randleRow!.contract.salariesByYear as Row[]).map((row) => row.season)).toEqual(['2025-26', '2026-27']);
+    expect(randleRow!.contract.freeAgency).toMatchObject({ type: 'UFA', year: 2028 });
+    // No cap hold is created now; holds come with free agency at the end.
+    expect(JSON.stringify((await getTeam(store.scopeId, 'BKN')).capHolds)).toBe(holdsBefore);
+    // The declined option is no longer offered.
+    expect(await entry('BKN', 'julius_randle', 2028)).toBeUndefined();
     const optionRow = async (team: string, playerId: string) =>
       ((await player(team, playerId))?.contract?.salariesByYear as Row[]).find(
         (row) => row.season === '2027-28'
