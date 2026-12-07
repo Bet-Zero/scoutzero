@@ -343,6 +343,48 @@ describe('Full Cap Table governed rights consumer', () => {
     expect(screen.queryByText('$21,850,000')).not.toBeInTheDocument();
   });
 
+  it('projects a later Season’s total from its starting hold amounts instead of needing input', () => {
+    // Plan date 2026-07-15 (Salary Cap Year 2027); the hold is for 2027-28,
+    // whose cap figures are not set yet. No rights history exists.
+    const roster = Array.from({ length: 14 }, (_, i) => ({
+      id: `rostered_${i}`,
+      name: `Rostered ${i}`,
+      contract: {
+        salariesByYear: ['2026-27', '2027-28'].map((season) => ({
+          season,
+          salary: 1_000_000,
+          capHit: 1_000_000,
+        })),
+      },
+    }));
+    render(
+      <CapSheetFull
+        teamCapSheet={{
+          ...team,
+          players: roster,
+          roster: roster.map((player) => player.id),
+          rightsLedger: null,
+          capHolds: [{ ...team.capHolds[0], season: '2027-28', amount: 5_000_000 }],
+        } as never}
+        currentYear={2027}
+        playersMap={{ [RIGHTS_FIXTURE_PLAYER_ID]: PLAYER }}
+        governedRightsContext={governedContext}
+      />
+    );
+    expect(
+      screen.queryByTestId('cap-sheet-full-rights-totals-incomplete')
+    ).not.toBeInTheDocument();
+    const cells = screen.getAllByTestId('cap-sheet-full-total-cell');
+    const later = cells.find((cell) => cell.getAttribute('data-salary-cap-year') === '2028');
+    expect(later).toHaveTextContent('Projected');
+    // 14 contracts of $1,000,000 plus the $5,000,000 starting hold.
+    expect(later).toHaveTextContent('$19,000,000');
+    const current = screen
+      .getAllByTestId('cap-sheet-full-total-cell')
+      .find((cell) => cell.getAttribute('data-salary-cap-year') === '2027');
+    expect(current).not.toHaveTextContent('Projected');
+  });
+
   it('identifies an incompatible pre-ledger world and requires recreation', () => {
     render(
       <CapSheetFull
