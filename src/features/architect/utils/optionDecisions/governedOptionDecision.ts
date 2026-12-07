@@ -121,7 +121,7 @@ export type GovernedOptionDecisionResult =
       readonly contractState: GovernedContractState;
       readonly manifest: LifecycleProjectionManifest;
       readonly freeAgentAmount: number | null;
-      readonly freeAgentStatus: 'UFA' | 'RFA' | null;
+      readonly freeAgentStatus: 'UFA' | null;
       readonly birdType: string | null;
       readonly priorTeamOfferCeiling: number | null;
       readonly expectedContractLedger: {
@@ -964,23 +964,24 @@ export function decideGovernedOption(
     (parseZonedDateTime(contractEndsAt) ?? Number.POSITIVE_INFINITY);
   const declinedRookieScaleOption =
     row.option === 'TO' && isRookieScaleContractTerms(state.terms);
-  const endsLater = endsContract && beforeEnd && !declinedRookieScaleOption;
+  // Declining an option whose decline creates RFA status also waits: that
+  // status needs governed QO, Maximum QO and Right of First Refusal amount
+  // authority (CBA2-C01.7), which the end-applied path requires.
+  const declineCreatesRfa =
+    row.option !== 'ETO' &&
+    rfaEvidence !== null &&
+    ['known', 'derived'].includes(rfaEvidence.status) &&
+    rfaEvidence.declineFreeAgencyStatus === 'RFA';
+  const endsLater =
+    endsContract && beforeEnd && !declinedRookieScaleOption && !declineCreatesRfa;
   const effectiveAt =
     endsContract && !endsLater ? contractEndsAt : request.notice.deliveredAt;
-  if (endsContract && beforeEnd && declinedRookieScaleOption) {
+  if (endsContract && beforeEnd && (declinedRookieScaleOption || declineCreatesRfa)) {
     reasons.push(
       `The decision takes effect at ${contractEndsAt}; advance the Team Plan to that governed boundary before applying its roster and books result.`
     );
   }
-  // Declining makes the player a Restricted Free Agent only for an ordinary
-  // option with RFA evidence (a declined Rookie Scale option makes him
-  // unrestricted, CBA2-C16.6).
-  const laterFreeAgencyStatus: 'UFA' | 'RFA' =
-    rfaEvidence &&
-    ['known', 'derived'].includes(rfaEvidence.status) &&
-    rfaEvidence.declineFreeAgencyStatus === 'RFA'
-      ? 'RFA'
-      : 'UFA';
+
   let freeAgentAmount: number | null = null;
   let birdType: string | null = null;
   let expectedRightsLedger: {
@@ -1085,7 +1086,7 @@ export function decideGovernedOption(
       freeAgency: endsContract
         ? {
             ...projection.contractState.terms.freeAgency,
-            type: endsLater ? laterFreeAgencyStatus : 'UFA',
+            type: 'UFA',
             year: request.targetYear,
             capHold: freeAgentAmount,
             qualifyingOffer: null,
@@ -1199,11 +1200,7 @@ export function decideGovernedOption(
     contractState: resultingState,
     manifest: replay.manifest,
     freeAgentAmount,
-    freeAgentStatus: endsContract
-      ? endsLater
-        ? laterFreeAgencyStatus
-        : ('UFA' as const)
-      : null,
+    freeAgentStatus: endsContract ? ('UFA' as const) : null,
     birdType,
     priorTeamOfferCeiling,
     expectedContractLedger: Object.freeze({

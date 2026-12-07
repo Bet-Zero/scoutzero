@@ -859,6 +859,26 @@ describe('governed deadline, notice, shape, and source boundaries', () => {
     expect(eto).toMatchObject({ success: true, endsContract: true, endsLater: true });
   });
 
+  it('keeps a decline that creates RFA status waiting for the contract end (CBA2-C01.7 open)', () => {
+    for (const status of ['known', 'derived'] as const) {
+      const baseline = baselineFor('PO', {
+        terms: { rfaRelevanceEvidence: { ...rfaRelevanceEvidence('RFA'), status } },
+      });
+      const result = decideGovernedOption(request('PO', 'decline', { ...EARLY_NOTICE, baseline }));
+      expect(result.success).toBe(false);
+      if (!result.success) expect(result.reasons.join(' ')).toContain('takes effect');
+    }
+    // A decline with UFA evidence is recorded now.
+    const ufa = baselineFor('PO', {
+      terms: { rfaRelevanceEvidence: { ...rfaRelevanceEvidence('UFA'), status: 'derived' } },
+    });
+    expect(decideGovernedOption(request('PO', 'decline', { ...EARLY_NOTICE, baseline: ufa }))).toMatchObject({
+      success: true,
+      endsLater: true,
+      freeAgentStatus: 'UFA',
+    });
+  });
+
   it('keeps a declined Rookie Scale Team Option waiting for the contract end (CBA2-C16.7 ceiling)', () => {
     const baseline = baselineFor('TO', { isRookieScale: true, rookieScaleTarget: 'third' });
     const result = decideGovernedOption(
