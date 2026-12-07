@@ -6,6 +6,7 @@
  * Wave 8 Step 3: Extracted from mutationPipeline.compute.ts (L106-L395).
  */
 
+import { moveTradedContractHistories } from '@/features/architect/utils/tradeMachine/utils/moveTradedContractHistory';
 import {
   buildTradePlayerPersistenceManifest,
   materializeCurrentStateBaseTeamPreservedFields,
@@ -169,6 +170,23 @@ export function computeTradeResult({
         clonedTeam,
     };
   });
+
+  // A traded player's contract history goes with him.
+  moveTradedContractHistories(
+    teamUpdates as Parameters<typeof moveTradedContractHistories>[0],
+    new Map(
+      tradeTeams.map((teamTrade) => [
+        normalizeTradeTeamCodeLike(teamTrade.teamCode) ?? '',
+        new Set(
+          (teamTrade.sends || []).flatMap((sent) => {
+            const row = sent as Record<string, unknown>;
+            const id = row.player_id ?? row.playerId ?? row.id;
+            return id == null ? [] : [String(id)];
+          })
+        ),
+      ])
+    )
+  );
 
   // Phase 56: Use validation results from validatedContext (already validated once)
   const validation = getTradeValidationApplyTimeSlice(validatedContext);

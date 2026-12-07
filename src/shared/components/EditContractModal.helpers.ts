@@ -353,7 +353,8 @@ export const ACTION_LABELS: Record<ContractActionKey, string> = {
 
 export const ACTION_DESCRIPTIONS: Record<ContractActionKey, string> = {
   accept: 'Player remains under contract for the option year.',
-  decline: 'Player becomes a Free Agent immediately.',
+  decline:
+    'The contract ends after the season before the option year; the player then becomes a Free Agent.',
   signNew: 'Negotiate a new contract, replacing the option.',
   resign: 'Sign player to a new multi-year deal.',
   signAndTrade: 'Sign player and immediately trade them.',

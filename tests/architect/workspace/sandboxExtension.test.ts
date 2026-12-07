@@ -1,12 +1,8 @@
 /**
  * Extensions in the Sandbox: the saved-World extension pipeline runs on the
- * real public starting data and commits to this browser. The repository's
- * bundled start predates extension evidence, so each record here gets the
- * evidence the publisher adds, built by the same code from the same collected
- * files (scripts/architect/data/).
+ * real public starting data (with the evidence the publisher adds) and
+ * commits to this browser.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/firebaseConfig', () => ({
@@ -21,22 +17,13 @@ vi.mock('@/firebaseConfig', () => ({
 import { applyWorldMutation } from '@/features/architect/utils/mutationPipeline';
 import { getTeam } from '@/features/architect/utils/teamLoader';
 import { loadWorldGovernedExtensionEntries } from '@/features/architect/utils/extensions/worldExtensionAuthority';
-import {
-  buildExtensionEvidence,
-  type LeagueSeasonFacts,
-} from '@/features/architect/utils/contractSource/extensionEvidence';
-import {
-  deterministicStateDigest,
-  sha256Digest,
-} from '@/features/architect/utils/contractSource/deterministicDigest';
 import { openBrowserSandbox } from '@/features/architect/workspace/browserSandbox';
-import { parseSandboxStart, type SandboxStart } from '@/features/architect/workspace/sandboxStart';
+import type { SandboxStart } from '@/features/architect/workspace/sandboxStart';
 import { createMemorySandboxStorage } from '@/features/architect/workspace/sandboxStore';
 import { registerActiveSandbox } from '@/features/architect/workspace/workspaceRegistry';
 import { createEmptyTradeSalaryMatchingElection } from '@/schemas/tradeSalaryMatchingPath';
+import { loadSandboxStartWithEvidence } from './sandboxStartWithEvidence';
 
-const ROOT = join(__dirname, '../../..');
-const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
 const DATE = '2026-11-14';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- loose JSON rows from the start file
 type Row = Record<string, any>;
@@ -44,45 +31,7 @@ type Row = Record<string, any>;
 let start: SandboxStart;
 
 beforeAll(async () => {
-  const value = json('public/architect/sandbox-starts/scoutzero-start-2026-11-14-v3.json');
-  const history = json('scripts/architect/data/nba-contract-history-2026-11-14.json');
-  const years = json('scripts/architect/data/nba-years-of-service-2026-11-14.json');
-  const league: LeagueSeasonFacts = json('scripts/architect/data/league-season-2026-27.json');
-  const yos = new Map(years.players.map((p: Row) => [p.playerId, p.yearsOfService]));
-  for (const record of value.contracts.records as Row[]) {
-    const player = history.players.find((p: Row) => p.playerId === record.playerId);
-    if (!player) continue;
-    const state = record.resultingState;
-    const evidence = buildExtensionEvidence({
-      terms: state.terms,
-      teamId: record.teamId,
-      bio: { draftedBy: null, draftYear: null },
-      sourceIdentity: {
-        releaseId: state.source.releaseId,
-        releaseVersion: state.source.releaseVersion,
-        releaseDigest: state.source.releaseDigest,
-        sourceProvider: state.source.sourceProvider,
-        sourceRecordVersion: state.source.sourceRecordVersion,
-        sourceObservationId: state.source.sourceObservationId,
-        sourceArtifactSha256: state.source.sourceArtifactSha256,
-        sourceContractPath: state.source.sourceContractPath,
-      },
-      history: { ...player, yearsOfService: yos.get(record.playerId) ?? null },
-      historyObservedAt: '2026-12-05T12:00:00-05:00',
-      factsThrough: history.throughDate,
-      league,
-    });
-    state.terms.extensionEvidence = evidence.contract;
-    state.terms.extensionLeagueEvidence = evidence.league;
-    delete state.stateDigest;
-    state.stateDigest = deterministicStateDigest(state);
-  }
-  const text = JSON.stringify(value);
-  start = await parseSandboxStart(text, {
-    startId: value.startId,
-    sha256: await sha256Digest(text),
-    url: 'memory',
-  } as never);
+  start = await loadSandboxStartWithEvidence();
 });
 afterEach(() => registerActiveSandbox(null));
 
