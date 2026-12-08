@@ -1,0 +1,117 @@
+{
+  "throughSeason": "2025-26",
+  "checkedAt": "2026-12-08",
+  "method": "For players new since the November 14 files: NBA ID, regular seasons played (stats.nba.com playercareerstats), MVP/DPOY/All-NBA awards (playerawards) and teams by season, through throughSeason. Collected by the data refresh (startingDataRefresh.ts) where stats.nba.com answers; its stats API does not answer GitHub's servers.",
+  "players": {
+    "cam_thomas": {
+      "nbaId": 1630560,
+      "awards": [],
+      "teamSeasons": {
+        "2021-22": [
+          "BKN"
+        ],
+        "2022-23": [
+          "BKN"
+        ],
+        "2023-24": [
+          "BKN"
+        ],
+        "2024-25": [
+          "BKN"
+        ],
+        "2025-26": [
+          "BKN",
+          "MIL"
+        ]
+      }
+    },
+    "gabe_vincent": {
+      "nbaId": 1629216,
+      "regularSeasons": [
+        "2019-20",
+        "2020-21",
+        "2021-22",
+        "2022-23",
+        "2023-24",
+        "2024-25",
+        "2025-26"
+      ],
+      "awards": [],
+      "teamSeasons": {
+        "2019-20": [
+          "MIA"
+        ],
+        "2020-21": [
+          "MIA"
+        ],
+        "2021-22": [
+          "MIA"
+        ],
+        "2022-23": [
+          "MIA"
+        ],
+        "2023-24": [
+          "LAL"
+        ],
+        "2024-25": [
+          "LAL"
+        ],
+        "2025-26": [
+          "LAL",
+          "ATL"
+        ]
+      }
+    },
+    "jonas_aidoo": {
+      "nbaId": 1643265,
+      "regularSeasons": [],
+      "awards": [],
+      "teamSeasons": {}
+    },
+    "kevin_porter_jr": {
+      "nbaId": 1629645,
+      "regularSeasons": [
+        "2019-20",
+        "2020-21",
+        "2021-22",
+        "2022-23",
+        "2024-25",
+        "2025-26"
+      ],
+      "awards": [],
+      "teamSeasons": {
+        "2019-20": [
+          "CLE"
+        ],
+        "2020-21": [
+          "HOU"
+        ],
+        "2021-22": [
+          "HOU"
+        ],
+        "2022-23": [
+          "HOU"
+        ],
+        "2024-25": [
+          "LAC",
+          "MIL"
+        ],
+        "2025-26": [
+          "MIL"
+        ]
+      }
+    },
+    "rafael_castro": {
+      "nbaId": 1643572,
+      "regularSeasons": [],
+      "awards": [],
+      "teamSeasons": {}
+    },
+    "zach_austin": {
+      "nbaId": 1643113,
+      "regularSeasons": [],
+      "awards": [],
+      "teamSeasons": {}
+    }
+  }
+}

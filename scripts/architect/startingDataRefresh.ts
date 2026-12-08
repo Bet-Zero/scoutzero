@@ -405,6 +405,43 @@ export function redateDraftPackage(
   return Buffer.from(canonicalStringify({ ...draft, asOf, assumptions } as never));
 }
 
+/** NBA facts for players new since the November 14 files (scripts/architect/data/nba-new-player-facts.json). */
+export type NbaPlayerFacts = {
+  nbaId: number;
+  /** Regular seasons played through the file's throughSeason (playercareerstats). */
+  regularSeasons: string[];
+  awards: { season: string; award: 'MVP' | 'DPOY' | 'ALL_NBA' }[];
+  teamSeasons: Record<string, string[]>;
+};
+export const NBA_FACTS_PATH = 'scripts/architect/data/nba-new-player-facts.json';
+export type NbaFactsFile = { throughSeason: string; checkedAt: string; players: Record<string, Partial<NbaPlayerFacts>> };
+
+/**
+ * NBA stats for new players: the committed facts first, then stats.nba.com.
+ * Its stats API does not answer GitHub's servers, so after the first failure
+ * in a run it is not called again, and players without facts get null with
+ * the reason ("needs input"). Facts fetched here are added to `facts`.
+ */
+export function nbaStatsSource(facts: Record<string, Partial<NbaPlayerFacts>> = {}) {
+  let down = false;
+  return {
+    facts,
+    get down() {
+      return down;
+    },
+    async attempt<T>(lookup: () => Promise<T>): Promise<T | null> {
+      if (down) return null;
+      try {
+        return await lookup();
+      } catch {
+        down = true;
+        return null;
+      }
+    },
+  };
+}
+export type NbaStatsSource = ReturnType<typeof nbaStatsSource>;
+
 /**
  * Years of service for rostered players the years-of-service file lacks
  * (new to the league data since it was built), by the same one rule
@@ -418,6 +455,7 @@ export async function yearsOfServiceForNewPlayers({
   knownNbaIds,
   throughSeason,
   rows = [],
+  stats = nbaStatsSource(),
 }: {
   financial: Json;
   known: ReadonlySet<string>;
@@ -426,9 +464,10 @@ export async function yearsOfServiceForNewPlayers({
   throughSeason: string;
   /** The move feed: a new player's signing row names his NBA ID. */
   rows?: readonly MovementRow[];
+  stats?: NbaStatsSource;
 }): Promise<(YearsOfServiceRecord & { nbaId: number | null })[]> {
   const records: (YearsOfServiceRecord & { nbaId: number | null })[] = [];
-  let index: Awaited<ReturnType<typeof loadNbaIndex>> | null = null;
+  let index: Awaited<ReturnType<typeof loadNbaIndex>> | null | undefined;
   const draftSeasonYear = Number(throughSeason.slice(0, 4)) + 1;
   for (const team of Object.values(financial.teams as Record<string, Json>)) {
     for (const player of (team.players as Doc[]) ?? []) {
@@ -438,7 +477,6 @@ export async function yearsOfServiceForNewPlayers({
       const salarySiteCount =
         Number.isInteger(bio.experience) && bio.experience >= 0 ? Number(bio.experience) : null;
       const draftYear = bio.draftYear == null ? null : String(bio.draftYear);
-      index ??= await loadNbaIndex(throughSeason);
       const displayName = String(player.displayName ?? player.name ?? playerId);
       // A unique feed row naming him ("... signed guard Zack Austin to ...").
       const named = new Set(
@@ -446,20 +484,24 @@ export async function yearsOfServiceForNewPlayers({
           .filter((row) => Number(row.PLAYER_ID) > 0 && row.TRANSACTION_DESCRIPTION.includes(` ${displayName} `))
           .map((row) => Math.round(Number(row.PLAYER_ID)))
       );
+      const listed = Number(knownNbaIds[playerId]) || Number(stats.facts[playerId]?.nbaId) || null;
+      if (!listed && index === undefined) index = await stats.attempt(() => loadNbaIndex(throughSeason));
       const nbaId =
-        Number(knownNbaIds[playerId]) ||
-        matchNbaId({ displayName, draftYear }, index, null) ||
+        listed ||
+        (index ? matchNbaId({ displayName, draftYear }, index, null) : null) ||
         (named.size === 1 ? [...named][0] : null);
       if (!nbaId) {
-        records.push({ playerId, nbaId: null, ...decideYearsOfService({ nbaSeasons: null, salarySiteCount, status: 'not-in-nba-index' }) });
+        const status = index === null && !named.size ? 'nba-lookup-failed' : 'not-in-nba-index';
+        records.push({ playerId, nbaId: null, ...decideYearsOfService({ nbaSeasons: null, salarySiteCount, status }) });
         continue;
       }
-      let seasons: string[] | null = null;
-      try {
-        seasons = (await fetchRegularSeasons(nbaId)).filter((season) => season <= throughSeason);
-      } catch {
-        seasons = null;
+      const committed = stats.facts[playerId];
+      let seasons: string[] | null = committed?.nbaId === nbaId && committed.regularSeasons ? committed.regularSeasons : null;
+      if (!seasons) {
+        seasons = (await stats.attempt(() => fetchRegularSeasons(nbaId)))?.filter((season) => season <= throughSeason) ?? null;
+        if (seasons) stats.facts[playerId] = { ...stats.facts[playerId], nbaId, regularSeasons: seasons };
       }
+      seasons = seasons?.filter((season) => season <= throughSeason) ?? null;
       records.push({
         playerId,
         nbaId,
@@ -491,6 +533,7 @@ export async function refreshContractHistory({
   rows,
   throughDate,
   nbaIds,
+  stats = nbaStatsSource(),
 }: {
   history: NbaContractHistoryFile & { throughSeason?: string };
   financial: Json;
@@ -498,6 +541,7 @@ export async function refreshContractHistory({
   throughDate: string;
   /** NBA IDs by player (history, years-of-service file, new players). */
   nbaIds: ReadonlyMap<string, number | null>;
+  stats?: NbaStatsSource;
 }): Promise<NbaContractHistoryFile & { throughSeason?: string }> {
   const throughSeason = String(history.throughSeason ?? '');
   if (!/^\d{4}-\d{2}$/.test(throughSeason)) throw new Error('The contract history file has no throughSeason.');
@@ -514,14 +558,20 @@ export async function refreshContractHistory({
     let awards = before?.awards ?? null;
     let teamSeasons = before?.teamSeasons ?? null;
     if (!before && nbaId) {
-      try {
-        awards = await fetchExtensionAwards(nbaId, throughSeason);
-        teamSeasons = await fetchTeamSeasons(nbaId, throughSeason);
-      } catch {
-        awards = null;
-        teamSeasons = null;
+      const known = stats.facts[playerId];
+      if (known?.nbaId === nbaId && known.awards && known.teamSeasons) {
+        awards = known.awards;
+        teamSeasons = known.teamSeasons;
+      } else {
+        const fetched = await stats.attempt(async () => ({
+          awards: await fetchExtensionAwards(nbaId, throughSeason),
+          teamSeasons: await fetchTeamSeasons(nbaId, throughSeason),
+        }));
+        awards = fetched?.awards ?? null;
+        teamSeasons = fetched?.teamSeasons ?? null;
+        if (fetched) stats.facts[playerId] = { ...stats.facts[playerId], nbaId, ...fetched };
+        if (!stats.down) await new Promise((resolve) => setTimeout(resolve, 700));
       }
-      await new Promise((resolve) => setTimeout(resolve, 700));
     }
     const transactions = nbaId ? byPlayer.get(nbaId) ?? [] : [];
     const contracts = (contractsByPlayer.get(playerId) ?? []).map((record) => {
@@ -591,8 +641,11 @@ export async function refreshFromMoves(args: {
   contractHistoryFile: NbaContractHistoryFile & { throughSeason?: string };
   nbaIdsCache: Record<string, string>;
   june5Observations: readonly Observation[];
+  /** Committed NBA facts for new players (nba-new-player-facts.json); fetched ones are added. */
+  nbaFacts?: Record<string, Partial<NbaPlayerFacts>>;
 }) {
   const { financial, draftBytes, asOf } = args;
+  const stats = nbaStatsSource(args.nbaFacts);
   const rows = (JSON.parse(args.feedText) as { NBA_Player_Movement?: { rows?: MovementRow[] } }).NBA_Player_Movement?.rows;
   if (!Array.isArray(rows) || rows.length < 1000) throw new Error('The NBA movement feed came back empty or truncated.');
   const dataDay = String(financial.asOf).slice(0, 10);
@@ -625,6 +678,7 @@ export async function refreshFromMoves(args: {
     knownNbaIds: args.nbaIdsCache,
     throughSeason: args.yearsOfServiceFile.throughSeason,
     rows,
+    stats,
   });
   for (const record of yearsOfService) if (record.nbaId) idByNbaId.set(record.nbaId, record.playerId);
   const contractHistory = await refreshContractHistory({
@@ -636,6 +690,7 @@ export async function refreshFromMoves(args: {
       ...args.yearsOfServiceFile.players.map((record) => [record.playerId, record.nbaId ?? null] as const),
       ...yearsOfService.map((record) => [record.playerId, record.nbaId] as const),
     ]),
+    stats,
   });
   // Every move in the window must now show on the rebuilt rosters.
   const missing = unreflectedMoves({ moves, rosters: rostersOf(result.financial), idByNbaId, today });
@@ -664,6 +719,10 @@ export async function refreshFromMoves(args: {
       teams: result.reports,
       newPlayersYearsOfService: yearsOfService,
       picksNeedingDetails: pickMoves,
+      // Players without committed NBA facts when stats.nba.com did not answer:
+      // add them to nba-new-player-facts.json from a machine it answers.
+      nbaStatsUnreachable: stats.down,
+      nbaFacts: stats.facts,
     },
   };
 }
