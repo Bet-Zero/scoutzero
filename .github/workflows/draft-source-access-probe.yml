@@ -1,0 +1,48 @@
+name: Draft source access probe
+on:
+  push:
+    branches:
+      - codex/draft-source-access-probe
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check one PST page and one RealGM page
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          probe_dir=$(mktemp -d)
+          trap 'rm -rf "$probe_dir"' EXIT
+
+          probe() {
+            local source=$1 url=$2 marker=$3 status
+            if ! status=$(curl --silent --show-error --max-time 20 --max-filesize 1048576 \
+                --dump-header "$probe_dir/headers" --output "$probe_dir/page" \
+                --write-out '%{http_code}' "$url"); then
+              echo "$source: request failed (HTTP ${status:-unknown})"
+              return 1
+            fi
+            if grep -qiE '^cf-mitigated: *challenge|^x-amzn-waf-action: *challenge' "$probe_dir/headers" ||
+               grep -qiE 'challenge-platform|cf_chl_opt|<title>Just a moment' "$probe_dir/page"; then
+              echo "$source: HTTP $status, bot challenge"
+              return 1
+            fi
+            if [[ $status = 200 ]] && grep -qiE "$marker" "$probe_dir/page"; then
+              echo "$source: HTTP $status, expected draft page"
+              return 0
+            fi
+            echo "$source: HTTP $status, expected draft page unavailable"
+            return 1
+          }
+
+          result=0
+          probe PST 'https://www.prosportstransactions.com/basketball/DraftTrades/Future/Suns.htm' \
+            'class=["'\'']RoundLabel["'\'']' || result=1
+          probe RealGM 'https://basketball.realgm.com/nba/draft/future_drafts/detailed' \
+            '<title>NBA Future Drafts Detailed - RealGM</title>' || result=1
+          exit "$result"
