@@ -76,27 +76,28 @@ export function extensionSupplements(args: {
   if (missing.length)
     throw new Error(`No NBA history for rostered players: ${missing.slice(0, 5).join(', ')}`);
   // Every recorded decision must name an option the contract pages leave open.
-  for (const decision of args.optionDecisions?.decisions ?? []) {
-    const open = args.release.records.some(
-      (record) =>
-        record.playerId === decision.playerId &&
-        record.resultingState.terms.salaries.some(
-          (row) =>
-            row.season === decision.season &&
-            row.option === decision.option &&
-            // Open in the pages, or already recorded from this same decision.
-            (row.optionUsed === null ||
-              (row.optionUsed === decision.exercised &&
-                row.optionDecisionDate.rawValue === decision.source))
-        )
+  // Once the pages themselves show the same decision (a later refresh), the
+  // recorded one is redundant and drops out; an opposite one is a conflict.
+  const pendingDecisions = (args.optionDecisions?.decisions ?? []).filter((decision) => {
+    const rows = args.release.records
+      .filter((record) => record.playerId === decision.playerId)
+      .flatMap((record) => record.resultingState.terms.salaries)
+      .filter((row) => row.season === decision.season && row.option === decision.option);
+    const open = rows.some(
+      (row) =>
+        row.optionUsed === null ||
+        (row.optionUsed === decision.exercised && row.optionDecisionDate.rawValue === decision.source)
     );
-    if (!open)
-      throw new Error(
-        `Option decision for ${decision.playerId} ${decision.season} ${decision.option} matches no undecided option.`
-      );
-  }
+    if (open) return true;
+    if (rows.some((row) => row.optionUsed === decision.exercised)) return false;
+    throw new Error(
+      rows.length
+        ? `Option decision for ${decision.playerId} ${decision.season} ${decision.option} conflicts with the contract pages.`
+        : `Option decision for ${decision.playerId} ${decision.season} ${decision.option} matches no undecided option.`
+    );
+  });
   return {
-    ...(args.optionDecisions
+    ...(args.optionDecisions && pendingDecisions.length
       ? {
           optionDecisions: observation(
             {
@@ -109,7 +110,7 @@ export function extensionSupplements(args: {
               factsThrough: args.optionDecisions.throughDate,
               playerId: null,
             },
-            { decisions: args.optionDecisions.decisions }
+            { decisions: pendingDecisions }
           ),
         }
       : {}),
