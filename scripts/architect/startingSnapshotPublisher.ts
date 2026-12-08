@@ -152,11 +152,17 @@ export async function prepareStartingSnapshot(args: {
   // Source check, scrub and parity, then the free-agent pool.
   const built = await buildPublicSandboxStart({ financialBytes, draftBytes });
   const parityDocuments = assertStartParity(built);
+  const rosteredPlayerIds = new Set(built.start.contracts.records.map((record) => record.playerId));
+  // A refresh signs some pool players; they leave the pool. Without a
+  // refresh a rostered pool player is still a data error (the check below).
+  const poolPlayers = refreshed
+    ? args.data.freeAgents.players.filter((player) => !rosteredPlayerIds.has(player.playerId))
+    : args.data.freeAgents.players;
   const freeAgents = await buildSandboxFreeAgents({
     june5Release: args.data.june5Release,
-    players: args.data.freeAgents.players,
+    players: poolPlayers,
     yearsOfService,
-    rosteredPlayerIds: new Set(built.start.contracts.records.map((record) => record.playerId)),
+    rosteredPlayerIds,
   });
 
   // The snapshot's name comes from its contents.
