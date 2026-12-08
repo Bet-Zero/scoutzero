@@ -125,26 +125,37 @@ export function placeholderStaleHolds(args: { raw: Doc; index: Record<string, un
 }
 
 /**
- * Only players on a rebuilt roster may get a different contract record. A
- * player who left a team keeps the record he left with: a free agent's page
- * shows no current contract, and read as one it gives his oldest deal.
+ * The release after a refresh holds a contract record for every rostered
+ * player and for no one else. Only players on a rebuilt roster may get a
+ * different record: a player who left a team and is on no roster drops out
+ * (a free agent's page shows no current contract, and read as one it gives
+ * his oldest deal), and an untouched player's record is unchanged.
  */
-export function assertOnlyRebuiltPlayersChanged(
-  before: readonly { playerId: string; contractId: string }[],
-  after: readonly { playerId: string; contractId: string }[],
-  rebuiltPlayers: ReadonlySet<string>
-) {
+export function assertReleaseMatchesRosters(args: {
+  before: readonly { playerId: string; contractId: string }[];
+  after: readonly { playerId: string; contractId: string }[];
+  rostered: ReadonlySet<string>;
+  rebuiltPlayers: ReadonlySet<string>;
+}) {
   const contractsOf = (records: readonly { playerId: string; contractId: string }[]) => {
     const byPlayer = new Map<string, string[]>();
     for (const record of records) byPlayer.set(record.playerId, [...(byPlayer.get(record.playerId) ?? []), record.contractId]);
     return new Map([...byPlayer].map(([playerId, ids]) => [playerId, ids.sort().join('|')]));
   };
-  const was = contractsOf(before);
-  const now = contractsOf(after);
-  const outside = [...new Set([...was.keys(), ...now.keys()])]
-    .filter((playerId) => was.get(playerId) !== now.get(playerId) && !rebuiltPlayers.has(playerId))
+  const was = contractsOf(args.before);
+  const now = contractsOf(args.after);
+  const withoutRecord = [...args.rostered].filter((playerId) => !now.has(playerId)).sort();
+  const notRostered = [...now.keys()].filter((playerId) => !args.rostered.has(playerId)).sort();
+  const changed = [...now]
+    .filter(([playerId, ids]) => was.get(playerId) !== ids && !args.rebuiltPlayers.has(playerId))
+    .map(([playerId]) => playerId)
     .sort();
-  if (outside.length) throw new Error(`Contract records changed for players not on a rebuilt roster: ${outside.join(', ')}.`);
+  const problems = [
+    withoutRecord.length ? `rostered with no contract record: ${withoutRecord.join(', ')}` : '',
+    notRostered.length ? `contract records for players on no roster: ${notRostered.join(', ')}` : '',
+    changed.length ? `records changed for players not on a rebuilt roster: ${changed.join(', ')}` : '',
+  ].filter(Boolean);
+  if (problems.length) throw new Error(`The contract release does not match the rosters: ${problems.join('; ')}.`);
 }
 
 /**
@@ -216,7 +227,7 @@ export async function refreshTeams({
   /** The refresh instant, ISO UTC. */
   asOf: string;
   fetchPage: FetchPage;
-}): Promise<{ financial: Json; reports: TeamRefreshReport[] }> {
+}): Promise<{ financial: Json; reports: TeamRefreshReport[]; contractsDropped: string[] }> {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(asOf)) throw new Error(`Bad refresh time: ${asOf}`);
   const packaged = financial.contractRelease as { descriptor: Json; artifact: string };
   const base = JSON.parse(packaged.artifact) as ContractSourceRelease;
@@ -359,7 +370,20 @@ export async function refreshTeams({
     });
   }
 
-  // The next contract release: every earlier observation plus today's pages.
+  // The release holds the contracts of rostered players only, as the
+  // November 14 release did: a player now on no roster (waived, released)
+  // has no contract to hold, so his observations drop out. His dead money
+  // stays on the team's page.
+  const rosteredAfter = new Set(
+    Object.entries(currentTeams).flatMap(([code, team]) =>
+      (((rebuilt[code] ?? team).players as Doc[]) ?? []).map((player) => String(player.id ?? player.playerId))
+    )
+  );
+  const leftTheLeague = [...new Set(base.observations.map((observation) => observation.playerId))]
+    .filter((playerId) => !rosteredAfter.has(playerId))
+    .sort();
+
+  // The next contract release: every earlier observation of a rostered player plus today's pages.
   const limitations = [...base.source.limitations];
   const input = {
     releaseId: base.releaseId,
@@ -367,7 +391,7 @@ export async function refreshTeams({
     supersedes: { releaseId: base.releaseId, releaseVersion: base.releaseVersion, releaseDigest: base.releaseDigest },
     effectiveAt: asOf,
     salaryCapYear: base.salaryCapYear,
-    observations: [...base.observations, ...added],
+    observations: [...base.observations.filter((observation) => rosteredAfter.has(observation.playerId)), ...added],
     ...(base.supplements ? { supplements: base.supplements } : {}),
     sourceDescription: { retainedCorpus: base.source.retainedCorpus, limitations },
   };
@@ -376,8 +400,10 @@ export async function refreshTeams({
     .digest('hex')}`;
   const next = buildContractSourceRelease({ ...input, releaseDigest });
   await verifyContractSourceRelease(next, next);
-  const rebuiltPlayers = new Set(Object.values(rebuilt).flatMap((team) => ((team.roster as unknown[]) ?? []).map((value) => String(typeof value === 'string' ? value : (value as Doc)?.id ?? (value as Doc)?.playerId))));
-  assertOnlyRebuiltPlayersChanged(base.records, next.records, rebuiltPlayers);
+  const rebuiltPlayers = new Set(
+    Object.values(rebuilt).flatMap((team) => ((team.players as Doc[]) ?? []).map((player) => String(player.id ?? player.playerId)))
+  );
+  assertReleaseMatchesRosters({ before: base.records, after: next.records, rostered: rosteredAfter, rebuiltPlayers });
 
   // Untouched teams: the move list is the check that their data still holds.
   const restamped: Record<string, Json> = {};
@@ -411,7 +437,7 @@ export async function refreshTeams({
     ) as never,
     contractRelease: next,
   })) as unknown as Json;
-  return { financial: prepared, reports };
+  return { financial: prepared, reports, contractsDropped: leftTheLeague };
 }
 
 /**
@@ -810,6 +836,8 @@ export async function refreshFromMoves(args: {
       // Players the committed NBA facts now complete (an earlier stats outage).
       factsApplied: factsDue,
       teams: result.reports,
+      // Players now on no roster: their contract records left the release.
+      contractsDropped: result.contractsDropped,
       newPlayersYearsOfService: yearsOfService,
       picksNeedingDetails: pickMoves,
       // Players without committed NBA facts when stats.nba.com did not answer:
