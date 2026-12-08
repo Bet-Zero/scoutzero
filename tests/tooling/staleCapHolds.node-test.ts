@@ -91,3 +91,18 @@ test('a placeholder left in the baseline holds also stops the publish', () => {
   };
   assert.throws(() => assertNoPlaceholderHolds(financial), /Placeholder cap-hold IDs left/);
 });
+
+test('only players on a rebuilt roster may get a different contract record', async () => {
+  const { assertOnlyRebuiltPlayersChanged } = await import('../../scripts/architect/startingDataRefresh.ts');
+  const before = [
+    { playerId: 'waived_player', contractId: 'sac:2026-27' },
+    { playerId: 'traded_player', contractId: 'nop:2025-26' },
+  ];
+  // The traded player is on a rebuilt roster; his record may change.
+  assertOnlyRebuiltPlayersChanged(before, [before[0], { playerId: 'traded_player', contractId: 'phx:2025-26' }], new Set(['traded_player']));
+  // A waived player whose free-agent page was read as his oldest deal stops the run.
+  assert.throws(
+    () => assertOnlyRebuiltPlayersChanged(before, [{ playerId: 'waived_player', contractId: 'bkn:2013-14' }, before[1]], new Set(['traded_player'])),
+    /waived_player/
+  );
+});

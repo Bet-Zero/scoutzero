@@ -124,6 +124,29 @@ export function placeholderStaleHolds(args: { raw: Doc; index: Record<string, un
   return holds;
 }
 
+/**
+ * Only players on a rebuilt roster may get a different contract record. A
+ * player who left a team keeps the record he left with: a free agent's page
+ * shows no current contract, and read as one it gives his oldest deal.
+ */
+export function assertOnlyRebuiltPlayersChanged(
+  before: readonly { playerId: string; contractId: string }[],
+  after: readonly { playerId: string; contractId: string }[],
+  rebuiltPlayers: ReadonlySet<string>
+) {
+  const contractsOf = (records: readonly { playerId: string; contractId: string }[]) => {
+    const byPlayer = new Map<string, string[]>();
+    for (const record of records) byPlayer.set(record.playerId, [...(byPlayer.get(record.playerId) ?? []), record.contractId]);
+    return new Map([...byPlayer].map(([playerId, ids]) => [playerId, ids.sort().join('|')]));
+  };
+  const was = contractsOf(before);
+  const now = contractsOf(after);
+  const outside = [...new Set([...was.keys(), ...now.keys()])]
+    .filter((playerId) => was.get(playerId) !== now.get(playerId) && !rebuiltPlayers.has(playerId))
+    .sort();
+  if (outside.length) throw new Error(`Contract records changed for players not on a rebuilt roster: ${outside.join(', ')}.`);
+}
+
 export type TeamRefreshReport = {
   teamCode: string;
   joined: string[];
@@ -291,14 +314,6 @@ export async function refreshTeams({
     const id = (value: unknown) => String(typeof value === 'string' ? value : (value as Doc)?.id ?? (value as Doc)?.playerId);
     const before = new Set(((current.roster as unknown[]) ?? []).map(id));
     const after = new Set((baseDoc.roster as string[]) ?? []);
-    // A player who left (waived, traded): his old contract record names this
-    // team, so his current page (free agent or new team) is recorded too.
-    for (const playerId of [...before].filter((value) => !after.has(value))) {
-      const leftSlug = index[playerId]?.salarySwishSlug;
-      if (!leftSlug) throw new Error(`${teamCode}: ${playerId} left but has no salary-site page on record.`);
-      await collectPlayer(playerId, 'FREE', `${SALARY_SITE}/players/${leftSlug}`);
-      pages += 1;
-    }
     const deadBefore = new Set(((current.deadCap as Doc[]) ?? []).map((entry) => String(entry.playerId)));
     rebuilt[teamCode] = built.team as unknown as Json;
     reports.push({
@@ -332,6 +347,8 @@ export async function refreshTeams({
     .digest('hex')}`;
   const next = buildContractSourceRelease({ ...input, releaseDigest });
   await verifyContractSourceRelease(next, next);
+  const rebuiltPlayers = new Set(Object.values(rebuilt).flatMap((team) => ((team.roster as unknown[]) ?? []).map((value) => String(typeof value === 'string' ? value : (value as Doc)?.id ?? (value as Doc)?.playerId))));
+  assertOnlyRebuiltPlayersChanged(base.records, next.records, rebuiltPlayers);
 
   // Untouched teams: the move list is the check that their data still holds.
   const restamped: Record<string, Json> = {};
