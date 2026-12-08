@@ -87,6 +87,14 @@ function carriedHardCapCorrection(team: Json) {
 
 export const STALE_HOLD_PREFIX = 'tmp_stale_hold_';
 
+/** Last name and the first name's first three letters (Zach/Zack), for "First Last" or "Last, First"; suffixes ignored. */
+function nameKey(name: string): string | null {
+  const [last, first] = name.includes(',') ? name.split(',').map((part) => part.trim()) : [name.trim().split(/\s+/).slice(1).join(' '), name.trim().split(/\s+/)[0]];
+  const words = (last ?? '').toLowerCase().replace(/[^a-z\s-]/g, '').split(/[\s-]+/).filter((word) => word && !/^(jr|sr|ii|iii|iv|v)$/.test(word));
+  const start = (first ?? '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 3);
+  return words.length && start ? `${words[words.length - 1]}:${start}` : null;
+}
+
 /**
  * A current-Season cap hold on a team page for a player the project has no
  * record of had no contract last Season (every such contract is in the June 5
@@ -104,6 +112,12 @@ export function placeholderStaleHolds(args: { raw: Doc; index: Record<string, un
     } catch (error) {
       if (!/Unresolved team player identity in capHold/.test(String(error)) || (hold.season ?? season) !== season) throw error;
       const playerName = String(hold.displayName);
+      // A known player under another spelling (Zach/Zack, a suffix) must not be
+      // dropped as stale: the same last name and first three letters stop the run.
+      const key = nameKey(playerName);
+      const lookalike = Object.entries(index).find(([, entry]) => nameKey(String((entry as Doc)?.fullName ?? '')) === key);
+      if (key && lookalike)
+        throw new Error(`${playerName}: unidentified cap hold looks like known player ${lookalike[0]}; add a name override instead of dropping it.`);
       holds.push({ playerId: `${STALE_HOLD_PREFIX}${playerName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`, playerName });
     }
   }

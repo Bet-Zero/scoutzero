@@ -88,8 +88,9 @@ export type SnapshotRefresh = (base: {
 
 /** A refresh's placeholder IDs (stale cap holds) must all be gone after the corrections. */
 export function assertNoPlaceholderHolds(financial: Record<string, unknown>) {
-  const leftover = Object.values(financial.teams as Record<string, { capHolds?: { playerId?: unknown }[] }>)
-    .flatMap((team) => team.capHolds ?? [])
+  type Holds = { capHolds?: { playerId?: unknown }[] };
+  const leftover = Object.values(financial.teams as Record<string, Holds & { baseline?: Holds }>)
+    .flatMap((team) => [...(team.capHolds ?? []), ...(team.baseline?.capHolds ?? [])])
     .filter((hold) => String(hold.playerId).startsWith('tmp_stale_hold_'));
   if (leftover.length)
     throw new Error(`Placeholder cap-hold IDs left after corrections: ${leftover.map((hold) => hold.playerId).join(', ')}`);

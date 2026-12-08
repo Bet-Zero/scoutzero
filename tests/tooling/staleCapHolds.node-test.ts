@@ -69,3 +69,25 @@ test('the placeholder survives the rebuild, then the stale-hold rule removes it 
   assert.equal(team.capHolds.length, 1);
   assertNoPlaceholderHolds(corrected);
 });
+
+test('an unidentified hold that looks like a known player (another spelling) stops the run', () => {
+  assert.throws(
+    () =>
+      placeholderStaleHolds({
+        raw: page([hold('Player, Zack')]),
+        index: { known_player: { fullName: 'Zach Player Jr.' } },
+        season,
+        asOf,
+        current: { capHolds: [] },
+      }),
+    /looks like known player known_player/
+  );
+});
+
+test('a placeholder left in the baseline holds also stops the publish', () => {
+  const financial = {
+    seasonId: season,
+    teams: { ATL: { capHolds: [], baseline: { capHolds: [{ playerId: `${STALE_HOLD_PREFIX}x` }] } } },
+  };
+  assert.throws(() => assertNoPlaceholderHolds(financial), /Placeholder cap-hold IDs left/);
+});
