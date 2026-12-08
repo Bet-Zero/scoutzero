@@ -132,7 +132,9 @@ does). After its first failure in a run it is not called again, and a player
 with no committed facts gets null years of service and no extension evidence
 (needs input). The run summary says so (`nbaStatsUnreachable`). To fill them,
 run the refresh from a machine stats.nba.com answers and commit the facts it
-collected (`nbaFacts` in the summary).
+collected (`nbaFacts` in the summary). The next run applies them even with no
+new moves (`factsApplied` in the summary). The facts file's `throughSeason`
+must equal the data's, or the run stops.
 
 Once a refresh has published, the current snapshot is newer than the committed
 data files (years of service, contract history, free-agent pool). A later run

@@ -21,3 +21,15 @@ test('lookups answer while the service is up, and committed facts are kept', asy
   assert.equal(stats.down, false);
   assert.deepEqual(stats.facts.gabe_vincent?.regularSeasons, ['2025-26']);
 });
+
+test('committed facts that complete a player missing NBA history make a run refresh; complete ones do not', async () => {
+  const { playersFactsCanComplete } = await import('../../scripts/architect/startingDataRefresh.ts');
+  const financial = {
+    teams: { ATL: { players: [{ id: 'has_history' }, { id: 'outage_hit' }, { id: 'no_facts' }] } },
+    contractRelease: { artifact: JSON.stringify({ supplements: { playerHistories: [{ playerId: 'has_history' }] } }) },
+  };
+  const full = { nbaId: 1, regularSeasons: [], awards: [], teamSeasons: {} };
+  assert.deepEqual(playersFactsCanComplete(financial, { has_history: full, outage_hit: full }), ['outage_hit']);
+  // Facts without teams by season cannot complete him.
+  assert.deepEqual(playersFactsCanComplete(financial, { outage_hit: { nbaId: 1, awards: [] } }), []);
+});
