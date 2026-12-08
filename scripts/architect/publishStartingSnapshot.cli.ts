@@ -26,7 +26,7 @@ import { createHash } from 'node:crypto';
 import { NBA_PLAYER_MOVEMENT_URL, type MovementRow } from './nbaContractHistory';
 import { NBA_HEADERS } from './nbaYearsOfService';
 import { newMovesSince, teamsTouchedBy } from './nbaNewMoves';
-import { redateDraftPackage, refreshTeams } from './startingDataRefresh';
+import { redateDraftPackage, refreshTeams, yearsOfServiceForNewPlayers } from './startingDataRefresh';
 import type { SnapshotRefresh } from './startingSnapshotPublisher';
 
 const args = process.argv.slice(2);
@@ -108,13 +108,25 @@ const refresh: SnapshotRefresh | undefined = args.includes('--refresh')
         fetchPage,
         unchangedEvidence: `NBA player-movement feed sha256:${feedSha} lists no move for this team from ${since} through ${asOf.slice(0, 10)}`,
       });
+      const yosFile = json(`scripts/architect/data/nba-years-of-service-${dataDate}.json`) as {
+        throughSeason: string;
+        players: { playerId: string }[];
+      };
+      const newYearsOfService = await yearsOfServiceForNewPlayers({
+        financial: result.financial,
+        known: new Set(yosFile.players.map((record) => record.playerId)),
+        knownNbaIds: json('player-scrape/shared/nba_ids_cache.json'),
+        throughSeason: yosFile.throughSeason,
+      });
       return {
+        yearsOfService: newYearsOfService,
         financial: result.financial,
         draftBytes: redateDraftPackage(draftBytes, asOf),
         summary: {
           since,
           moves: moves.length,
           teams: result.reports,
+          newPlayersYearsOfService: newYearsOfService,
           picksNeedingDetails: moves.filter((move) => move.includesPicks).map((move) => `${move.date} ${move.description}`),
         },
       };

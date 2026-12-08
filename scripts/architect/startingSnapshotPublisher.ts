@@ -80,6 +80,8 @@ export type SnapshotRefresh = (base: {
   financial: Record<string, unknown>;
   draftBytes: Buffer;
   summary: Record<string, unknown>;
+  /** Years of service for players new since the years-of-service file. */
+  yearsOfService?: YearsOfServiceRecord[];
 } | null>;
 
 /** Everything a snapshot needs, checked; nothing is written. */
@@ -102,13 +104,19 @@ export async function prepareStartingSnapshot(args: {
     : null;
   const baseFinancialJson = refreshed?.financial ?? currentFinancialJson;
   const draftBytes = refreshed?.draftBytes ?? currentDraftBytes;
+  const yearsOfServiceRecords = [
+    ...args.data.yearsOfService.players,
+    ...(refreshed?.yearsOfService ?? []).filter(
+      (record) => !args.data.yearsOfService.players.some((known) => known.playerId === record.playerId)
+    ),
+  ];
   const corrected = correctWorldFinancialPackage(
     baseFinancialJson,
-    args.data.yearsOfService.players,
+    yearsOfServiceRecords,
     playersWithLastSeasonContract(args.data.june5Release, String(baseFinancialJson.seasonId))
   );
   const yearsOfService = new Map(
-    args.data.yearsOfService.players.map((record) => [record.playerId, record.yearsOfService])
+    yearsOfServiceRecords.map((record) => [record.playerId, record.yearsOfService])
   );
   // Rights history for each current-Season cap hold (startingRights.ts).
   const withRights = args.data.holdRights

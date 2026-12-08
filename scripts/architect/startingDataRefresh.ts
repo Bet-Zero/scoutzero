@@ -27,6 +27,13 @@ import {
 import { verifyContractSourceRelease } from '../../src/features/architect/utils/contractSource/contractSourceRelease';
 import { canonicalStringify } from '../../functions/src/architect/trustedContractBaseline';
 import type { ContractSourceRelease } from '../../src/schemas/contractSourceRelease';
+import {
+  decideYearsOfService,
+  fetchRegularSeasons,
+  loadNbaIndex,
+  matchNbaId,
+} from './nbaYearsOfService';
+import type { YearsOfServiceRecord } from './worldPackageCorrections';
 
 type Json = Record<string, unknown>;
 type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- parser output
@@ -300,4 +307,66 @@ export async function refreshTeams({
 export function redateDraftPackage(draftBytes: Buffer, asOf: string): Buffer {
   const draft = JSON.parse(draftBytes.toString('utf8')) as Json;
   return Buffer.from(canonicalStringify({ ...draft, asOf } as never));
+}
+
+/**
+ * Years of service for rostered players the years-of-service file lacks
+ * (new to the league data since it was built), by the same one rule
+ * (nbaYearsOfService.ts): the NBA's regular seasons through the last
+ * completed season against the salary site's count. Unsettled players get
+ * null with the reason, like every other player.
+ */
+export async function yearsOfServiceForNewPlayers({
+  financial,
+  known,
+  knownNbaIds,
+  throughSeason,
+}: {
+  financial: Json;
+  known: ReadonlySet<string>;
+  knownNbaIds: Readonly<Record<string, string>>;
+  /** The last completed season, e.g. "2025-26" for 2026-27 data. */
+  throughSeason: string;
+}): Promise<(YearsOfServiceRecord & { nbaId: number | null })[]> {
+  const records: (YearsOfServiceRecord & { nbaId: number | null })[] = [];
+  let index: Awaited<ReturnType<typeof loadNbaIndex>> | null = null;
+  const draftSeasonYear = Number(throughSeason.slice(0, 4)) + 1;
+  for (const team of Object.values(financial.teams as Record<string, Json>)) {
+    for (const player of (team.players as Doc[]) ?? []) {
+      const playerId = String(player.id ?? player.playerId);
+      if (known.has(playerId) || records.some((record) => record.playerId === playerId)) continue;
+      const bio = (player.bio ?? {}) as Doc;
+      const salarySiteCount =
+        Number.isInteger(bio.experience) && bio.experience >= 0 ? Number(bio.experience) : null;
+      const draftYear = bio.draftYear == null ? null : String(bio.draftYear);
+      index ??= await loadNbaIndex(throughSeason);
+      const nbaId =
+        Number(knownNbaIds[playerId]) ||
+        matchNbaId({ displayName: String(player.displayName ?? player.name ?? playerId), draftYear }, index, null);
+      if (!nbaId) {
+        records.push({ playerId, nbaId: null, ...decideYearsOfService({ nbaSeasons: null, salarySiteCount, status: 'not-in-nba-index' }) });
+        continue;
+      }
+      let seasons: string[] | null = null;
+      try {
+        seasons = (await fetchRegularSeasons(nbaId)).filter((season) => season <= throughSeason);
+      } catch {
+        seasons = null;
+      }
+      records.push({
+        playerId,
+        nbaId,
+        ...decideYearsOfService(
+          seasons === null
+            ? { nbaSeasons: null, salarySiteCount, status: 'nba-lookup-failed' }
+            : {
+                nbaSeasons: seasons.length,
+                salarySiteCount,
+                draftedThisSeason: Number(String(draftYear ?? '').slice(0, 4)) === draftSeasonYear,
+              }
+        ),
+      });
+    }
+  }
+  return records;
 }
