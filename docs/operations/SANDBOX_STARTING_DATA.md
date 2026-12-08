@@ -105,7 +105,11 @@ default; a manual run can turn it off). Before the checks it:
    (`buildSimulationTeam`), matching players by their salary-site page address.
    Hand-reconciled facts carry forward: unsigned first-round picks, RFA
    tenders and a corrected hard cap. A team whose rebuilt Team Salary differs
-   from the page's own Team Salary total stops the run.
+   from the page's own Team Salary total stops the run. The page can still list
+   a current-Season cap hold for a player the project has no record of (no
+   contract last Season). It gets a placeholder ID, and the publisher's
+   existing stale-hold rule removes it and lowers Team Salary, as it did for
+   the November 14 package. If a placeholder is left after that, the run stops.
 4. Adds the new pages to the next version of the contract release (the newest
    page for a player wins) and moves the packages to the refresh time. Every
    untouched team's dated SIMULATION assumption moves forward too, citing the

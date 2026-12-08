@@ -93,6 +93,8 @@ export type TeamRefreshReport = {
   teamSalaryBefore: number | null;
   teamSalary: number;
   pagesCollected: number;
+  /** Current-Season holds for players with no contract last Season; the publisher removes them. */
+  staleCapHolds: string[];
 };
 
 export type FetchPage = (url: string) => Promise<string>;
@@ -183,7 +185,24 @@ export async function refreshTeams({
       const [last, first] = String(entry.displayName ?? '').split(', ');
       index[newId] = { fullName: first ? `${first} ${last}` : String(entry.displayName ?? newId), salarySwishSlug: pageSlug };
     }
-    const baseDoc = buildMaintenanceTeam(raw as never, index as never, season, asOf, current as never) as Doc;
+    // A current-Season cap hold for a player the project has no record of had
+    // no contract last Season (every such contract is in the June 5 release,
+    // whose players are all in the index). The publisher's existing rule
+    // (withoutStaleCapHolds) removes it and lowers Team Salary by its amount,
+    // as it did for the November 14 package. It gets a placeholder ID until
+    // then; any other unidentified hold stops the run.
+    const staleHolds: { playerId: string; playerName: string }[] = [];
+    for (const hold of (raw.capHolds ?? []) as Doc[]) {
+      try {
+        buildMaintenanceTeam({ ...raw, roster: [], deadCap: [], capHolds: [hold] } as never, index as never, season, asOf, current as never);
+      } catch (error) {
+        if (!/Unresolved team player identity in capHold/.test(String(error)) || (hold.season ?? season) !== season) throw error;
+        const playerName = String(hold.displayName);
+        staleHolds.push({ playerId: `tmp_stale_hold_${playerName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`, playerName });
+      }
+    }
+    const retainedForPage = { ...current, capHolds: [...((current.capHolds as Doc[]) ?? []), ...staleHolds] };
+    const baseDoc = buildMaintenanceTeam(raw as never, index as never, season, asOf, retainedForPage as never) as Doc;
     let pages = 1;
 
     // Every rostered player's page: the team is rebuilt from today's source only.
@@ -268,6 +287,7 @@ export async function refreshTeams({
       teamSalaryBefore: Number((current.totals as Doc)?.totalSalary ?? NaN) || null,
       teamSalary: built.report.teamSalary,
       pagesCollected: pages,
+      staleCapHolds: staleHolds.map((hold) => hold.playerName),
     });
   }
 

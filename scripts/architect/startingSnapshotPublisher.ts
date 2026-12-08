@@ -132,6 +132,11 @@ export async function prepareStartingSnapshot(args: {
     yearsOfServiceRecords,
     playersWithLastSeasonContract(args.data.june5Release, String(baseFinancialJson.seasonId))
   );
+  // A refresh's placeholder IDs (stale cap holds) must all be gone by now.
+  const leftover = Object.values(corrected.financial.teams as Record<string, { capHolds?: { playerId?: unknown }[] }>)
+    .flatMap((team) => team.capHolds ?? [])
+    .filter((hold) => String(hold.playerId).startsWith('tmp_stale_hold_'));
+  if (leftover.length) throw new Error(`Placeholder cap-hold IDs left after corrections: ${leftover.map((hold) => hold.playerId).join(', ')}`);
   const yearsOfService = new Map(
     yearsOfServiceRecords.map((record) => [record.playerId, record.yearsOfService])
   );
