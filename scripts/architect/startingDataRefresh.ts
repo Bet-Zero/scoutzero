@@ -622,6 +622,26 @@ const rostersOf = (package_: Json): RostersByTeam =>
   );
 
 /**
+ * Rostered players the current package has no NBA history for (an earlier
+ * stats.nba.com outage left their awards and teams by season unknown) whose
+ * committed facts now supply them. A run with no new moves still refreshes
+ * for them; once applied, their history is in the package and they no
+ * longer count.
+ */
+export function playersFactsCanComplete(financial: Json, facts: Record<string, Partial<NbaPlayerFacts>>): string[] {
+  const release = JSON.parse((financial.contractRelease as { artifact: string }).artifact) as ContractSourceRelease;
+  const withHistory = new Set((release.supplements?.playerHistories ?? []).map((entry) => entry.playerId));
+  const rostered = new Set(Object.values(rostersOf(financial)).flat().map((player) => player.playerId));
+  return [...rostered]
+    .filter((playerId) => !withHistory.has(playerId))
+    .filter((playerId) => {
+      const known = facts[playerId];
+      return !!(known?.nbaId && known.awards && known.teamSeasons);
+    })
+    .sort();
+}
+
+/**
  * The whole refresh for the publish job (`--refresh`). Reads the move feed a
  * week back from the data's date (a move the NBA posts late is still seen),
  * keeps the moves the current rosters do not show yet, and returns null when
@@ -643,8 +663,14 @@ export async function refreshFromMoves(args: {
   june5Observations: readonly Observation[];
   /** Committed NBA facts for new players (nba-new-player-facts.json); fetched ones are added. */
   nbaFacts?: Record<string, Partial<NbaPlayerFacts>>;
+  /** The facts file's throughSeason; it must equal the data's. */
+  nbaFactsThroughSeason?: string;
 }) {
   const { financial, draftBytes, asOf } = args;
+  if (args.nbaFactsThroughSeason && args.nbaFactsThroughSeason !== args.yearsOfServiceFile.throughSeason)
+    throw new Error(
+      `The NBA facts file is through ${args.nbaFactsThroughSeason}, the data through ${args.yearsOfServiceFile.throughSeason}; refresh the facts first.`
+    );
   const stats = nbaStatsSource(args.nbaFacts);
   const rows = (JSON.parse(args.feedText) as { NBA_Player_Movement?: { rows?: MovementRow[] } }).NBA_Player_Movement?.rows;
   if (!Array.isArray(rows) || rows.length < 1000) throw new Error('The NBA movement feed came back empty or truncated.');
@@ -659,7 +685,8 @@ export async function refreshFromMoves(args: {
   for (const [playerId, nbaId] of Object.entries(args.nbaIdsCache)) if (Number(nbaId)) idByNbaId.set(Number(nbaId), playerId);
 
   const pending = unreflectedMoves({ moves, rosters: rostersOf(financial), idByNbaId, today });
-  if (!pending.length) return null;
+  const factsDue = playersFactsCanComplete(financial, args.nbaFacts ?? {});
+  if (!pending.length && !factsDue.length) return null;
   const pickMoves = newMovesSince(rows, picksCheckedThrough(draftBytes))
     .filter((move: NewMove) => move.includesPicks)
     .map((move: NewMove) => `${move.date} ${move.description}`);
@@ -716,6 +743,8 @@ export async function refreshFromMoves(args: {
       window: { since, through: today },
       movesInWindow: moves.length,
       movesApplied: pending.length,
+      // Players the committed NBA facts now complete (an earlier stats outage).
+      factsApplied: factsDue,
       teams: result.reports,
       newPlayersYearsOfService: yearsOfService,
       picksNeedingDetails: pickMoves,

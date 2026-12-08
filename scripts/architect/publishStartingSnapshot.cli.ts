@@ -100,6 +100,7 @@ const refresh: SnapshotRefresh | undefined = args.includes('--refresh')
         nbaIdsCache: json('player-scrape/shared/nba_ids_cache.json'),
         june5Observations: (json(june5Path) as { observations: never[] }).observations,
         nbaFacts: (json(NBA_FACTS_PATH) as NbaFactsFile).players,
+        nbaFactsThroughSeason: (json(NBA_FACTS_PATH) as NbaFactsFile).throughSeason,
       });
     }
   : undefined;
