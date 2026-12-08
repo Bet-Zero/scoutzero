@@ -341,12 +341,15 @@ export async function yearsOfServiceForNewPlayers({
   known,
   knownNbaIds,
   throughSeason,
+  rows = [],
 }: {
   financial: Json;
   known: ReadonlySet<string>;
   knownNbaIds: Readonly<Record<string, string>>;
   /** The last completed season, e.g. "2025-26" for 2026-27 data. */
   throughSeason: string;
+  /** The move feed: a new player's signing row names his NBA ID. */
+  rows?: readonly MovementRow[];
 }): Promise<(YearsOfServiceRecord & { nbaId: number | null })[]> {
   const records: (YearsOfServiceRecord & { nbaId: number | null })[] = [];
   let index: Awaited<ReturnType<typeof loadNbaIndex>> | null = null;
@@ -360,9 +363,17 @@ export async function yearsOfServiceForNewPlayers({
         Number.isInteger(bio.experience) && bio.experience >= 0 ? Number(bio.experience) : null;
       const draftYear = bio.draftYear == null ? null : String(bio.draftYear);
       index ??= await loadNbaIndex(throughSeason);
+      const displayName = String(player.displayName ?? player.name ?? playerId);
+      // A unique feed row naming him ("... signed guard Zack Austin to ...").
+      const named = new Set(
+        rows
+          .filter((row) => Number(row.PLAYER_ID) > 0 && row.TRANSACTION_DESCRIPTION.includes(` ${displayName} `))
+          .map((row) => Math.round(Number(row.PLAYER_ID)))
+      );
       const nbaId =
         Number(knownNbaIds[playerId]) ||
-        matchNbaId({ displayName: String(player.displayName ?? player.name ?? playerId), draftYear }, index, null);
+        matchNbaId({ displayName, draftYear }, index, null) ||
+        (named.size === 1 ? [...named][0] : null);
       if (!nbaId) {
         records.push({ playerId, nbaId: null, ...decideYearsOfService({ nbaSeasons: null, salarySiteCount, status: 'not-in-nba-index' }) });
         continue;

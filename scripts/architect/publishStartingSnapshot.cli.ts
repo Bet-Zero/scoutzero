@@ -122,6 +122,7 @@ const refresh: SnapshotRefresh | undefined = args.includes('--refresh')
         known: new Set(yosFile.players.map((record) => record.playerId)),
         knownNbaIds: json('player-scrape/shared/nba_ids_cache.json'),
         throughSeason: yosFile.throughSeason,
+        rows,
       });
       const nbaIds = new Map<string, number | null>([
         ...(yosFile.players as { playerId: string; nbaId?: number | null }[]).map(

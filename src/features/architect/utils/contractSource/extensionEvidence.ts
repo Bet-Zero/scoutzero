@@ -170,6 +170,8 @@ export function projectedQualifyingVeteran(
     return contractEndYear - clockStartYear + 1 >= 3;
   // Joined before the records begin: use consecutive seasons with the team.
   if (team === null && !history.transactions.length) {
+    // No NBA season record at all: unknown, not a guess.
+    if (!history.teamSeasons) return null;
     const seasons = Object.keys(history.teamSeasons).sort();
     let streak = 0;
     for (let i = seasons.length - 1; i >= 0; i -= 1) {
