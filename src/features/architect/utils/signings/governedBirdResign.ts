@@ -225,7 +225,7 @@ export function resolveGovernedBirdResign({
   } else if (birdType === 'Early Bird') {
     // (A) 175% of prior Regular Salary. (B) 105% of the prior season's
     // Average Player Salary is not recorded, so above (A) needs that figure.
-    ceiling = Math.min(applicableMaximum, Math.floor(priorRegularSalary * 1.75));
+    ceiling = Math.min(applicableMaximum, Math.floor((priorRegularSalary * 7) / 4));
     if (first > ceiling && first <= applicableMaximum) {
       return {
         status: 'needs-input',
@@ -240,8 +240,8 @@ export function resolveGovernedBirdResign({
     ceiling = Math.min(
       applicableMaximum,
       Math.max(
-        Math.floor(priorRegularSalary * 1.2),
-        Math.floor(applicableMinimum * 1.2)
+        Math.floor((priorRegularSalary * 6) / 5),
+        Math.floor((applicableMinimum * 6) / 5)
       )
     );
     if (projection.freeAgentStatus === 'RFA' && first > ceiling && first <= applicableMaximum) {
@@ -267,7 +267,8 @@ export function resolveGovernedBirdResign({
   // Annual change: each season may rise or fall by at most 8% (5% Non-Bird)
   // of the first-year salary (C14.12/.15/.18).
   const rate = birdType === 'Non-Bird' ? 0.05 : 0.08;
-  const step = Math.floor(first * rate);
+  // Whole-dollar math: 8% = 2/25, 5% = 1/20 (no decimal rounding at the edge).
+  const step = birdType === 'Non-Bird' ? Math.floor(first / 20) : Math.floor((first * 2) / 25);
   exact.slice(1).forEach((salary, index) => {
     if (Math.abs(salary - exact[index]) > step) {
       reasons.push(
