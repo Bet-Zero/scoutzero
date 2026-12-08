@@ -110,8 +110,14 @@ default; a manual run can turn it off). Before the checks it:
    contract last Season). It gets a placeholder ID, and the publisher's
    existing stale-hold rule removes it and lowers Team Salary, as it did for
    the November 14 package. If a placeholder is left after that, the run stops.
-4. Adds the new pages to the next version of the contract release (the newest
-   page for a player wins) and moves the packages to the refresh time. Every
+4. Adds the rebuilt rosters' player pages to the next version of the contract
+   release (the newest page for a player wins) and moves the packages to the
+   refresh time. The release holds contracts for rostered players only, as
+   the November 14 release did: a player now on no roster (waived, released)
+   drops out, and his dead money stays on the team's page. His current page is
+   not read as a contract: a free agent's page shows none, and read as one it
+   gives his oldest deal. The run stops unless every rostered player has a
+   record, no one else does, and only players on a rebuilt roster changed. Every
    untouched team's dated SIMULATION assumption moves forward too, citing the
    move feed (by SHA-256) as the check that it had no moves.
 
