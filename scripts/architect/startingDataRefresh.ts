@@ -227,7 +227,7 @@ export async function refreshTeams({
   /** The refresh instant, ISO UTC. */
   asOf: string;
   fetchPage: FetchPage;
-}): Promise<{ financial: Json; reports: TeamRefreshReport[]; contractsDropped: string[] }> {
+}): Promise<{ financial: Json; reports: TeamRefreshReport[]; contractsDropped: string[]; droppedProfiles: Record<string, Doc> }> {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(asOf)) throw new Error(`Bad refresh time: ${asOf}`);
   const packaged = financial.contractRelease as { descriptor: Json; artifact: string };
   const base = JSON.parse(packaged.artifact) as ContractSourceRelease;
@@ -382,6 +382,10 @@ export async function refreshTeams({
   const leftTheLeague = [...new Set(base.observations.map((observation) => observation.playerId))]
     .filter((playerId) => !rosteredAfter.has(playerId))
     .sort();
+  // Their last page (bio, team) for the free-agent pool.
+  const droppedProfiles: Record<string, Doc> = {};
+  for (const observation of [...base.observations].sort((a, b) => a.observedAt.localeCompare(b.observedAt)))
+    if (!rosteredAfter.has(observation.playerId)) droppedProfiles[observation.playerId] = JSON.parse(observation.artifactContent) as Doc;
 
   // The next contract release: every earlier observation of a rostered player plus today's pages.
   const limitations = [...base.source.limitations];
@@ -437,7 +441,7 @@ export async function refreshTeams({
     ) as never,
     contractRelease: next,
   })) as unknown as Json;
-  return { financial: prepared, reports, contractsDropped: leftTheLeague };
+  return { financial: prepared, reports, contractsDropped: leftTheLeague, droppedProfiles };
 }
 
 /**
@@ -813,7 +817,8 @@ export async function refreshFromMoves(args: {
     Object.values(rostersOf(financial)).flat().map((player) => [player.playerId, titleCase(player.name)] as const)
   );
   for (const record of args.yearsOfServiceFile.players as { playerId: string; displayName?: string }[])
-    if (record.displayName) beforeNames.set(record.playerId, record.displayName);
+    if (record.displayName)
+      beforeNames.set(record.playerId, record.displayName === record.displayName.toUpperCase() ? titleCase(record.displayName) : record.displayName);
   const pool = waivedFreeAgents({
     left: result.reports.flatMap((report) => report.left.map((playerId) => ({ playerId, team: report.teamCode }))),
     rosters: rostersOf(result.financial),
@@ -826,7 +831,7 @@ export async function refreshFromMoves(args: {
     draftBytes: redateDraftPackage(draftBytes, asOf, pickMoves),
     yearsOfService,
     contractHistory,
-    freeAgentsAdded: pool.added,
+    freeAgentsAdded: pool.added.map((player) => ({ ...player, profile: result.droppedProfiles[player.playerId] ?? null })),
     summary: {
       freeAgentsAdded: pool.added.map((player) => player.playerId),
       leftButNotAdded: pool.notAdded,

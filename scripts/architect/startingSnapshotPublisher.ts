@@ -86,15 +86,13 @@ export type SnapshotRefresh = (base: {
   /** The NBA contract history at the refresh date. */
   contractHistory?: NbaContractHistoryFile;
   /** Waived players who left a rebuilt team and join the free-agent pool. */
-  freeAgentsAdded?: { playerId: string; displayName: string; lastTeam?: string }[];
+  freeAgentsAdded?: PoolPlayer[];
 } | null>;
 
 /** One entry per player, first name wins, none on a roster. */
-export function mergePool(
-  players: readonly { playerId: string; displayName: string; lastTeam?: string | null }[],
-  rostered: ReadonlySet<string>
-): { playerId: string; displayName: string; lastTeam?: string | null }[] {
-  const byId = new Map<string, { playerId: string; displayName: string; lastTeam?: string | null }>();
+type PoolPlayer = { playerId: string; displayName: string; lastTeam?: string | null; profile?: Record<string, unknown> | null };
+export function mergePool(players: readonly PoolPlayer[], rostered: ReadonlySet<string>): PoolPlayer[] {
+  const byId = new Map<string, PoolPlayer>();
   for (const player of players) if (!rostered.has(player.playerId) && !byId.has(player.playerId)) byId.set(player.playerId, player);
   return [...byId.values()];
 }
@@ -102,9 +100,15 @@ export function mergePool(
 /** The current snapshot's free-agent pool (player ID and name). */
 async function currentPool(db: Firestore, current: { snapshotId: string; startSha256: string }) {
   const start = JSON.parse(await readPublicStart(db, current)) as {
-    freeAgents?: { playerId: string; displayName: string; lastTeam: string | null }[];
+    freeAgents?: { playerId: string; displayName: string; lastTeam: string | null; bio: Record<string, unknown> }[];
   };
-  return (start.freeAgents ?? []).map((agent) => ({ playerId: agent.playerId, displayName: agent.displayName, lastTeam: agent.lastTeam }));
+  // The published entry is his profile when the June 5 release has none.
+  return (start.freeAgents ?? []).map((agent) => ({
+    playerId: agent.playerId,
+    displayName: agent.displayName,
+    lastTeam: agent.lastTeam,
+    profile: { displayName: agent.displayName, teamCode: agent.lastTeam, bio: agent.bio },
+  }));
 }
 
 /** A refresh's placeholder IDs (stale cap holds) must all be gone after the corrections. */
@@ -216,7 +220,6 @@ export async function prepareStartingSnapshot(args: {
     : args.data.freeAgents.players;
   const freeAgents = await buildSandboxFreeAgents({
     june5Release: args.data.june5Release,
-    laterRelease: refreshed ? JSON.parse(String((extended.financial.contractRelease as { artifact?: unknown })?.artifact ?? 'null')) : undefined,
     players: poolPlayers,
     yearsOfService,
     rosteredPlayerIds,
