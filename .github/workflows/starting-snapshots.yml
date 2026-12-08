@@ -17,6 +17,7 @@ on:
       - scripts/architect/data/league-season-*.json
       - scripts/architect/data/option-decisions-*.json
       - scripts/architect/data/nba-hold-rights-*.json
+      - scripts/architect/data/nba-new-player-facts.json
       - scripts/architect/startingRights.ts
       - scripts/architect/contractExtensionEvidence.ts
       - src/features/architect/utils/contractSource/**
@@ -68,7 +69,7 @@ jobs:
         if: inputs.move-to == ''
         env:
           FIRESTORE_EMULATOR_HOST: ''
-        run: node --import tsx --test --test-reporter=dot tests/tooling/worldPackageCorrections.node-test.ts tests/tooling/nbaYearsOfService.node-test.ts tests/tooling/nbaNewMoves.node-test.ts tests/tooling/staleCapHolds.node-test.ts
+        run: node --import tsx --test --test-reporter=dot tests/tooling/worldPackageCorrections.node-test.ts tests/tooling/nbaYearsOfService.node-test.ts tests/tooling/nbaNewMoves.node-test.ts tests/tooling/staleCapHolds.node-test.ts tests/tooling/nbaStatsSource.node-test.ts
       - name: Obtain Firestore access for starting snapshots
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         with:

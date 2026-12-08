@@ -24,7 +24,7 @@ import { publishNextStartingSnapshot } from './startingSnapshotPublisher';
 import { LEAGUE_SEASON_PATH } from './contractExtensionEvidence';
 import { NBA_PLAYER_MOVEMENT_URL } from './nbaContractHistory';
 import { NBA_HEADERS } from './nbaYearsOfService';
-import { refreshFromMoves } from './startingDataRefresh';
+import { NBA_FACTS_PATH, refreshFromMoves, type NbaFactsFile } from './startingDataRefresh';
 import type { SnapshotRefresh } from './startingSnapshotPublisher';
 
 const args = process.argv.slice(2);
@@ -99,6 +99,7 @@ const refresh: SnapshotRefresh | undefined = args.includes('--refresh')
         contractHistoryFile: json(`scripts/architect/data/nba-contract-history-${dataDate}.json`),
         nbaIdsCache: json('player-scrape/shared/nba_ids_cache.json'),
         june5Observations: (json(june5Path) as { observations: never[] }).observations,
+        nbaFacts: (json(NBA_FACTS_PATH) as NbaFactsFile).players,
       });
     }
   : undefined;

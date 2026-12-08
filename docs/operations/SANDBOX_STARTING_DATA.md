@@ -124,6 +124,16 @@ player cannot be identified also stops it: add his NBA ID to
 `player-scrape/shared/nba_ids_cache.json`. Then every existing check runs and
 the snapshot publishes.
 
+NBA facts for players new to the data (NBA ID, regular seasons played, awards,
+teams by season) come first from the committed
+`scripts/architect/data/nba-new-player-facts.json`, then from stats.nba.com.
+Its stats API does not answer GitHub's servers (the move feed, a static file,
+does). After its first failure in a run it is not called again, and a player
+with no committed facts gets null years of service and no extension evidence
+(needs input). The run summary says so (`nbaStatsUnreachable`). To fill them,
+run the refresh from a machine stats.nba.com answers and commit the facts it
+collected (`nbaFacts` in the summary).
+
 Once a refresh has published, the current snapshot is newer than the committed
 data files (years of service, contract history, free-agent pool). A later run
 with no new moves, or with refresh off, keeps that snapshot as it is instead of
