@@ -147,6 +147,35 @@ export function assertOnlyRebuiltPlayersChanged(
   if (outside.length) throw new Error(`Contract records changed for players not on a rebuilt roster: ${outside.join(', ')}.`);
 }
 
+/**
+ * Players who join the Sandbox free-agent pool at a refresh: they left a
+ * rebuilt team, are on no roster now, and their latest NBA move is a waiver.
+ * Anyone else who left (retired, overseas, unknown) is reported, not added.
+ */
+export function waivedFreeAgents(args: {
+  /** Player and the rebuilt team he left. */
+  left: readonly { playerId: string; team: string }[];
+  rosters: Readonly<Record<string, readonly { playerId: string; name: string }[]>>;
+  moves: readonly NewMove[];
+  nbaIdOf: ReadonlyMap<string, number>;
+  names: ReadonlyMap<string, string>;
+}): { added: { playerId: string; displayName: string; lastTeam: string }[]; notAdded: string[] } {
+  const rostered = new Set(Object.values(args.rosters).flat().map((player) => player.playerId));
+  const latestKind = new Map<number, string>();
+  for (const move of [...args.moves].sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key)))
+    if (move.nbaPlayerId && move.kind !== 'other') latestKind.set(move.nbaPlayerId, move.kind);
+  const added: { playerId: string; displayName: string; lastTeam: string }[] = [];
+  const notAdded: string[] = [];
+  for (const { playerId, team } of [...args.left].sort((a, b) => a.playerId.localeCompare(b.playerId))) {
+    if (rostered.has(playerId) || added.some((player) => player.playerId === playerId)) continue;
+    const nbaId = args.nbaIdOf.get(playerId);
+    if (nbaId && latestKind.get(nbaId) === 'waived')
+      added.push({ playerId, displayName: args.names.get(playerId) ?? playerId, lastTeam: team });
+    else notAdded.push(playerId);
+  }
+  return { added, notAdded };
+}
+
 export type TeamRefreshReport = {
   teamCode: string;
   joined: string[];
@@ -751,12 +780,30 @@ export async function refreshFromMoves(args: {
         )
         .join('; ')}`
     );
+  // Waived players who left a rebuilt team join the Sandbox free-agent pool.
+  // Properly cased names: the years-of-service file's, else the roster's in title case.
+  const titleCase = (name: string) => name.toLowerCase().replace(/\b([a-z])/g, (letter) => letter.toUpperCase());
+  const beforeNames = new Map<string, string>(
+    Object.values(rostersOf(financial)).flat().map((player) => [player.playerId, titleCase(player.name)] as const)
+  );
+  for (const record of args.yearsOfServiceFile.players as { playerId: string; displayName?: string }[])
+    if (record.displayName) beforeNames.set(record.playerId, record.displayName);
+  const pool = waivedFreeAgents({
+    left: result.reports.flatMap((report) => report.left.map((playerId) => ({ playerId, team: report.teamCode }))),
+    rosters: rostersOf(result.financial),
+    moves,
+    nbaIdOf: new Map([...idByNbaId].map(([nbaId, playerId]) => [playerId, nbaId] as const)),
+    names: beforeNames,
+  });
   return {
     financial: result.financial,
     draftBytes: redateDraftPackage(draftBytes, asOf, pickMoves),
     yearsOfService,
     contractHistory,
+    freeAgentsAdded: pool.added,
     summary: {
+      freeAgentsAdded: pool.added.map((player) => player.playerId),
+      leftButNotAdded: pool.notAdded,
       window: { since, through: today },
       movesInWindow: moves.length,
       movesApplied: pending.length,

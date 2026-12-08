@@ -44,10 +44,17 @@ const int = (value: unknown): number | null =>
 /** The free agents, from the verified June 5 release's player records. */
 export async function buildSandboxFreeAgents(args: {
   june5Release: unknown;
-  players: readonly { playerId: string; displayName: string }[];
+  /** lastTeam, when given, is the team he left (a refresh, or the previous pool). */
+  players: readonly { playerId: string; displayName: string; lastTeam?: string | null }[];
   /** playerId → years of service from the years-of-service file. */
   yearsOfService: ReadonlyMap<string, number | null>;
   rosteredPlayerIds: ReadonlySet<string>;
+  /**
+   * The snapshot's own contract release (after a refresh). A player with no
+   * June 5 record (one waived since, signed after June 5) takes his bio from
+   * his newest observation there.
+   */
+  laterRelease?: { observations: { playerId: string; observedAt: string; artifactContent: string }[] } | null;
 }): Promise<SandboxFreeAgent[]> {
   const release = (await verifyContractSourceRelease(
     args.june5Release
@@ -58,14 +65,23 @@ export async function buildSandboxFreeAgents(args: {
       JSON.parse(observation.artifactContent) as JsonObject,
     ])
   );
+  const later = new Map<string, { observedAt: string; doc: JsonObject }>();
+  for (const observation of args.laterRelease?.observations ?? []) {
+    const seen = later.get(observation.playerId);
+    if (!seen || observation.observedAt > seen.observedAt)
+      later.set(observation.playerId, { observedAt: observation.observedAt, doc: JSON.parse(observation.artifactContent) as JsonObject });
+  }
+  const lastTeams = new Map(
+    args.players.filter((player) => player.lastTeam !== undefined).map((player) => [player.playerId, player.lastTeam ?? null] as const)
+  );
   const names = new Map(
     args.players.map((player) => [player.playerId, player.displayName])
   );
   const agents = [...names.keys()].sort().map((playerId) => {
     if (args.rosteredPlayerIds.has(playerId))
       throw new Error(`${playerId} is on a roster in the starting data.`);
-    const record = byPlayer.get(playerId);
-    if (!record) throw new Error(`${playerId} has no June 5 player record.`);
+    const record = byPlayer.get(playerId) ?? later.get(playerId)?.doc;
+    if (!record) throw new Error(`${playerId} has no June 5 or later player record.`);
     const bio = (record.bio ?? {}) as JsonObject;
     const name = text(names.get(playerId)) ?? text(record.displayName) ?? playerId;
     return {
@@ -73,7 +89,7 @@ export async function buildSandboxFreeAgents(args: {
       playerId,
       name,
       displayName: name,
-      lastTeam: text(record.teamCode),
+      lastTeam: lastTeams.has(playerId) ? lastTeams.get(playerId) ?? null : text(record.teamCode),
       bio: {
         position: text(bio.position),
         height: text(bio.height),

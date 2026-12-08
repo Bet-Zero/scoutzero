@@ -24,6 +24,7 @@ import { PRIVATE_PACKAGES_COLLECTION } from '../../functions/src/architect/simul
 import {
   publishStartingSnapshot,
   readCurrentStartingSnapshot,
+  readPublicStart,
 } from '../../functions/src/architect/startingSnapshots';
 import { buildPublicSandboxStart } from './publicSandboxStart';
 import { buildSandboxFreeAgents, withFreeAgents } from './sandboxFreeAgents';
@@ -84,7 +85,27 @@ export type SnapshotRefresh = (base: {
   yearsOfService?: YearsOfServiceRecord[];
   /** The NBA contract history at the refresh date. */
   contractHistory?: NbaContractHistoryFile;
+  /** Waived players who left a rebuilt team and join the free-agent pool. */
+  freeAgentsAdded?: { playerId: string; displayName: string; lastTeam?: string }[];
 } | null>;
+
+/** One entry per player, first name wins, none on a roster. */
+export function mergePool(
+  players: readonly { playerId: string; displayName: string; lastTeam?: string | null }[],
+  rostered: ReadonlySet<string>
+): { playerId: string; displayName: string; lastTeam?: string | null }[] {
+  const byId = new Map<string, { playerId: string; displayName: string; lastTeam?: string | null }>();
+  for (const player of players) if (!rostered.has(player.playerId) && !byId.has(player.playerId)) byId.set(player.playerId, player);
+  return [...byId.values()];
+}
+
+/** The current snapshot's free-agent pool (player ID and name). */
+async function currentPool(db: Firestore, current: { snapshotId: string; startSha256: string }) {
+  const start = JSON.parse(await readPublicStart(db, current)) as {
+    freeAgents?: { playerId: string; displayName: string; lastTeam: string | null }[];
+  };
+  return (start.freeAgents ?? []).map((agent) => ({ playerId: agent.playerId, displayName: agent.displayName, lastTeam: agent.lastTeam }));
+}
 
 /** A refresh's placeholder IDs (stale cap holds) must all be gone after the corrections. */
 export function assertNoPlaceholderHolds(financial: Record<string, unknown>) {
@@ -179,13 +200,23 @@ export async function prepareStartingSnapshot(args: {
   const built = await buildPublicSandboxStart({ financialBytes, draftBytes });
   const parityDocuments = assertStartParity(built);
   const rosteredPlayerIds = new Set(built.start.contracts.records.map((record) => record.playerId));
-  // A refresh signs some pool players; they leave the pool. Without a
-  // refresh a rostered pool player is still a data error (the check below).
+  // With a refresh the pool carries forward: the committed list and the
+  // current snapshot's pool, plus waived players who left a rebuilt team,
+  // minus anyone now on a roster. Without a refresh a rostered pool player is
+  // still a data error (the check below).
   const poolPlayers = refreshed
-    ? args.data.freeAgents.players.filter((player) => !rosteredPlayerIds.has(player.playerId))
+    ? mergePool(
+        [
+          ...args.data.freeAgents.players,
+          ...(current ? await currentPool(args.db, current) : []),
+          ...(refreshed.freeAgentsAdded ?? []),
+        ],
+        rosteredPlayerIds
+      )
     : args.data.freeAgents.players;
   const freeAgents = await buildSandboxFreeAgents({
     june5Release: args.data.june5Release,
+    laterRelease: refreshed ? JSON.parse(String((extended.financial.contractRelease as { artifact?: unknown })?.artifact ?? 'null')) : undefined,
     players: poolPlayers,
     yearsOfService,
     rosteredPlayerIds,
