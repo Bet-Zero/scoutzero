@@ -79,7 +79,7 @@ file from a pair of package files, with the same checks, for inspection.
 The data refresh (owner, December 8) checks nightly and refreshes only when the
 NBA made a move. Step 1 is the check: the `nba-moves-check` GitHub job
 (`.github/workflows/nba-moves-check.yml`) runs every night at 10:41 UTC. It
-reads the current starting snapshot's date (read only), lists the NBA's moves
+reads the current starting snapshot's date from the site's public Sandbox endpoint (no credentials), lists the NBA's moves
 dated after it from the player-movement feed (`scripts/architect/nbaNewMoves.ts`),
 and comments the new ones on the open issue "Data refresh: new NBA moves". Each
 move is listed once; a move that includes draft picks is flagged, because the

@@ -2,7 +2,8 @@ name: NBA moves check
 # Step 1 of the data refresh (owner, December 8): each night, list the NBA's
 # moves since the current starting snapshot's date and comment them on one
 # open issue ("Data refresh: new NBA moves"). Each move is reported once.
-# Reads Firestore only to learn the snapshot's date; changes no data.
+# Reads the snapshot's date from the site's public endpoint; no Google
+# credentials, and it changes no data.
 on:
   schedule:
     - cron: '41 10 * * *'
@@ -16,10 +17,8 @@ jobs:
     if: github.repository_id == '997820257' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    environment: starting-snapshots
     permissions:
       contents: read
-      id-token: write
       issues: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -32,13 +31,6 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Test the move list
         run: node --import tsx --test --test-reporter=dot tests/tooling/nbaNewMoves.node-test.ts
-      - name: Read the starting snapshot's date (read only)
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
-        with:
-          workload_identity_provider: ${{ vars.SCOUTZERO_GOOGLE_WIF_PROVIDER }}
-          service_account: ${{ vars.SCOUTZERO_GOOGLE_SERVICE_ACCOUNT }}
-          create_credentials_file: true
-          export_environment_variables: true
       - name: List new moves and comment them
         env:
           GH_TOKEN: ${{ github.token }}
@@ -46,7 +38,10 @@ jobs:
           TITLE: 'Data refresh: new NBA moves'
         run: |
           set -euo pipefail
-          issue=$(gh api "repos/$REPO/issues?state=open&per_page=100" \
+          # Only this job's own issue and comments count (anyone can comment on a
+          # public repository; a lookalike issue or marker must not hide moves).
+          BOT='github-actions[bot]'
+          issue=$(gh api "repos/$REPO/issues?state=open&creator=$BOT&per_page=100" \
             --jq "[.[] | select(.pull_request == null and .title == \"$TITLE\")][0].number // empty")
           if [[ -z "$issue" ]]; then
             issue=$(gh api "repos/$REPO/issues" -f title="$TITLE" \
@@ -55,7 +50,7 @@ jobs:
           fi
           # Each report's hidden marker lists every move reported so far.
           gh api --paginate "repos/$REPO/issues/$issue/comments?per_page=100" \
-            --jq '.[].body | select(contains("nba-moves-reported")) | @json' \
+            --jq '.[] | select(.user.login == "github-actions[bot]") | .body | select(contains("nba-moves-reported")) | @json' \
             | jq -s . > "$RUNNER_TEMP/previous.json"
           npx tsx scripts/architect/checkNewNbaMoves.cli.ts --target=production \
             --previous="$RUNNER_TEMP/previous.json" --out="$RUNNER_TEMP/report.md" | tee "$RUNNER_TEMP/summary.json"
