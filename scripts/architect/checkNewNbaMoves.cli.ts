@@ -5,8 +5,8 @@
  *     (--since=YYYY-MM-DD | --target=production) \
  *     [--previous=<comments.json>] [--out=<report.md>]
  *
- * --target=production reads the date from the current starting snapshot
- * (Google Application Default Credentials, read only). --previous is a JSON
+ * --target=production reads the date of the current starting snapshot from
+ * the site's public Sandbox endpoint (no credentials). --previous is a JSON
  * array of earlier report texts; moves they list are not reported again.
  * Writes the report to --out (or stdout) only when there are new moves, and
  * prints a one-line JSON summary either way. Changes no data.
@@ -21,6 +21,9 @@ const args = process.argv.slice(2);
 const option = (name: string) =>
   args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 
+/** The site's public Sandbox endpoint names the current snapshot (server/sandboxStart.ts). */
+const SITE_START = 'https://scoutzero.vercel.app/api/architect/sandbox-start';
+
 async function dataDate(): Promise<string> {
   const since = option('since');
   if (since) return since;
@@ -28,17 +31,13 @@ async function dataDate(): Promise<string> {
     console.error('Usage: checkNewNbaMoves.cli.ts (--since=YYYY-MM-DD | --target=production) [--previous=<file>] [--out=<file>]');
     process.exit(2);
   }
-  const [{ applicationDefault, initializeApp }, { getFirestore }, { readCurrentStartingSnapshot }] =
-    await Promise.all([
-      import('firebase-admin/app'),
-      import('firebase-admin/firestore'),
-      import('../../functions/src/architect/startingSnapshots'),
-    ]);
-  const app = initializeApp({ projectId: 'scoutzero-bf1ae', credential: applicationDefault() }, 'nba-moves');
-  const current = await readCurrentStartingSnapshot(getFirestore(app));
-  if (!current) throw new Error('No current starting snapshot.');
+  const response = await fetch(SITE_START, { signal: AbortSignal.timeout(30_000) });
+  if (!response.ok) throw new Error(`Current snapshot: HTTP ${response.status}`);
+  const current = (await response.json()) as { snapshotId?: unknown };
   // Snapshot IDs start with the data date (startingSnapshotPublisher.ts).
-  return current.snapshotId.slice(0, 10);
+  const id = typeof current.snapshotId === 'string' ? current.snapshotId : '';
+  if (!/^\d{4}-\d{2}-\d{2}-[0-9a-f]{8,64}$/.test(id)) throw new Error('The site named no current snapshot.');
+  return id.slice(0, 10);
 }
 
 const since = await dataDate();
