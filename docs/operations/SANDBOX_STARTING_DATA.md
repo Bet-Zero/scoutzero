@@ -74,6 +74,25 @@ World's 8 MB first write.
 `scripts/architect/buildPublicSandboxStart.cli.ts` still builds a public start
 file from a pair of package files, with the same checks, for inspection.
 
+## New NBA moves (nightly check)
+
+The data refresh (owner, December 8) checks nightly and refreshes only when the
+NBA made a move. Step 1 is the check: the `nba-moves-check` GitHub job
+(`.github/workflows/nba-moves-check.yml`) runs every night at 10:41 UTC. It
+reads the current starting snapshot's date (read only), lists the NBA's moves
+dated after it from the player-movement feed (`scripts/architect/nbaNewMoves.ts`),
+and comments the new ones on the open issue "Data refresh: new NBA moves". Each
+move is listed once; a move that includes draft picks is flagged, because the
+feed does not say which picks. It changes no data. Run it by hand from the
+Actions tab, or locally:
+
+```bash
+NODE_USE_ENV_PROXY=1 npx tsx scripts/architect/checkNewNbaMoves.cli.ts --since=2026-11-14
+```
+
+Later steps collect the affected teams' pages, rebuild the data and publish a
+new snapshot directly after its checks.
+
 ## The free-agent pool
 
 A start also carries its free-agent pool: players who were under contract on
