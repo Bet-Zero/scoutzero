@@ -53,3 +53,16 @@ test('the pool carries forward: one entry per player, none on a roster', () => {
   );
   assert.deepEqual(pool.map((player) => [player.playerId, player.displayName]), [['a', 'A'], ['b', 'B']]);
 });
+
+test('a later entry updates the team he left, profile and years of service; the first name stays', () => {
+  const [holiday] = mergePool(
+    [
+      // Committed list: no team, June 5 bio.
+      { playerId: 'aaron_holiday', displayName: 'Aaron Holiday' },
+      // Signed, then waived by Utah in a refresh.
+      { playerId: 'aaron_holiday', displayName: 'AARON HOLIDAY', lastTeam: 'UTA', yearsOfService: 8, profile: { teamCode: 'UTA' } },
+    ],
+    new Set()
+  );
+  assert.deepEqual(holiday, { playerId: 'aaron_holiday', displayName: 'Aaron Holiday', lastTeam: 'UTA', yearsOfService: 8, profile: { teamCode: 'UTA' } });
+});

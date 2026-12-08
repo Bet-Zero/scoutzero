@@ -90,10 +90,31 @@ export type SnapshotRefresh = (base: {
 } | null>;
 
 /** One entry per player, first name wins, none on a roster. */
-type PoolPlayer = { playerId: string; displayName: string; lastTeam?: string | null; profile?: Record<string, unknown> | null };
+type PoolPlayer = {
+  playerId: string;
+  displayName: string;
+  lastTeam?: string | null;
+  profile?: Record<string, unknown> | null;
+  yearsOfService?: number | null;
+};
+/**
+ * One entry per player, none on a roster. Entries come oldest source first
+ * (committed list, current pool, this refresh): the first display name is
+ * kept, and the newest last team, profile and years of service win.
+ */
 export function mergePool(players: readonly PoolPlayer[], rostered: ReadonlySet<string>): PoolPlayer[] {
   const byId = new Map<string, PoolPlayer>();
-  for (const player of players) if (!rostered.has(player.playerId) && !byId.has(player.playerId)) byId.set(player.playerId, player);
+  for (const player of players) {
+    if (rostered.has(player.playerId)) continue;
+    const seen = byId.get(player.playerId);
+    if (!seen) {
+      byId.set(player.playerId, { ...player });
+      continue;
+    }
+    if (player.lastTeam !== undefined) seen.lastTeam = player.lastTeam;
+    if (player.profile) seen.profile = player.profile;
+    if (player.yearsOfService !== undefined) seen.yearsOfService = player.yearsOfService;
+  }
   return [...byId.values()];
 }
 
@@ -108,6 +129,7 @@ async function currentPool(db: Firestore, current: { snapshotId: string; startSh
     displayName: agent.displayName,
     lastTeam: agent.lastTeam,
     profile: { displayName: agent.displayName, teamCode: agent.lastTeam, bio: agent.bio },
+    yearsOfService: (agent.bio?.yearsOfService ?? null) as number | null,
   }));
 }
 

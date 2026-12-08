@@ -49,7 +49,14 @@ export async function buildSandboxFreeAgents(args: {
    * pool). profile (bio, teamCode) is used when the June 5 release has no
    * record for him: a player signed after June 5 and waived since.
    */
-  players: readonly { playerId: string; displayName: string; lastTeam?: string | null; profile?: Record<string, unknown> | null }[];
+  players: readonly {
+    playerId: string;
+    displayName: string;
+    lastTeam?: string | null;
+    profile?: Record<string, unknown> | null;
+    /** Verified years of service carried with him, for a player the file lacks. */
+    yearsOfService?: number | null;
+  }[];
   /** playerId → years of service from the years-of-service file. */
   yearsOfService: ReadonlyMap<string, number | null>;
   rosteredPlayerIds: ReadonlySet<string>;
@@ -65,6 +72,9 @@ export async function buildSandboxFreeAgents(args: {
   );
   const profiles = new Map(
     args.players.filter((player) => player.profile).map((player) => [player.playerId, player.profile as JsonObject] as const)
+  );
+  const carriedYears = new Map(
+    args.players.filter((player) => player.yearsOfService !== undefined).map((player) => [player.playerId, player.yearsOfService] as const)
   );
   const lastTeams = new Map(
     args.players.filter((player) => player.lastTeam !== undefined).map((player) => [player.playerId, player.lastTeam ?? null] as const)
@@ -94,7 +104,9 @@ export async function buildSandboxFreeAgents(args: {
         draftRound: int(bio.draftRound),
         draftPick: int(bio.draftPick),
         draftedBy: text(bio.draftedBy),
-        yearsOfService: int(args.yearsOfService.get(playerId)),
+        yearsOfService: args.yearsOfService.has(playerId)
+          ? int(args.yearsOfService.get(playerId))
+          : int(carriedYears.get(playerId)),
       },
     } satisfies SandboxFreeAgent;
   });

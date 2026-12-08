@@ -153,9 +153,11 @@ describe('the Sandbox free-agent pool', { timeout: 120_000 }, () => {
           displayName: 'Late Signing',
           lastTeam: 'UTA',
           profile: { teamCode: 'UTA', bio: { position: 'G', height: '6-3', draftYear: '2025', draftRound: 2 } },
+          // Not in the years-of-service file: his verified value travels with him.
+          yearsOfService: 1,
         },
       ],
-      yearsOfService: new Map([['late_signing', 1]]),
+      yearsOfService: new Map(),
       rosteredPlayerIds: new Set(),
     });
     expect(agents.map((agent) => [agent.playerId, agent.lastTeam])).toEqual([
