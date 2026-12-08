@@ -127,7 +127,9 @@ export function extensionSupplements(args: {
       },
       args.league
     ),
-    playerHistories: histories.map((player) => {
+    // A player whose NBA record could not be found (no seasons or awards)
+    // gets no extension evidence: his extension needs input, never a guess.
+    playerHistories: histories.filter((player) => player.teamSeasons != null && player.awards != null).map((player) => {
       const facts: PlayerHistoryFacts = {
         playerId: player.playerId,
         yearsOfService: args.yearsOfService.get(player.playerId) ?? null,
