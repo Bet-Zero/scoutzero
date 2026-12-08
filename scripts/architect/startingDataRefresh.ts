@@ -158,6 +158,35 @@ export function assertReleaseMatchesRosters(args: {
   if (problems.length) throw new Error(`The contract release does not match the rosters: ${problems.join('; ')}.`);
 }
 
+/**
+ * Players who join the Sandbox free-agent pool at a refresh: they left a
+ * rebuilt team, are on no roster now, and their latest NBA move is a waiver.
+ * Anyone else who left (retired, overseas, unknown) is reported, not added.
+ */
+export function waivedFreeAgents(args: {
+  /** Player and the rebuilt team he left. */
+  left: readonly { playerId: string; team: string }[];
+  rosters: Readonly<Record<string, readonly { playerId: string; name: string }[]>>;
+  moves: readonly NewMove[];
+  nbaIdOf: ReadonlyMap<string, number>;
+  names: ReadonlyMap<string, string>;
+}): { added: { playerId: string; displayName: string; lastTeam: string }[]; notAdded: string[] } {
+  const rostered = new Set(Object.values(args.rosters).flat().map((player) => player.playerId));
+  const latestKind = new Map<number, string>();
+  for (const move of [...args.moves].sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key)))
+    if (move.nbaPlayerId && move.kind !== 'other') latestKind.set(move.nbaPlayerId, move.kind);
+  const added: { playerId: string; displayName: string; lastTeam: string }[] = [];
+  const notAdded: string[] = [];
+  for (const { playerId, team } of [...args.left].sort((a, b) => a.playerId.localeCompare(b.playerId))) {
+    if (rostered.has(playerId) || added.some((player) => player.playerId === playerId)) continue;
+    const nbaId = args.nbaIdOf.get(playerId);
+    if (nbaId && latestKind.get(nbaId) === 'waived')
+      added.push({ playerId, displayName: args.names.get(playerId) ?? playerId, lastTeam: team });
+    else notAdded.push(playerId);
+  }
+  return { added, notAdded };
+}
+
 export type TeamRefreshReport = {
   teamCode: string;
   joined: string[];
@@ -198,7 +227,7 @@ export async function refreshTeams({
   /** The refresh instant, ISO UTC. */
   asOf: string;
   fetchPage: FetchPage;
-}): Promise<{ financial: Json; reports: TeamRefreshReport[]; contractsDropped: string[] }> {
+}): Promise<{ financial: Json; reports: TeamRefreshReport[]; contractsDropped: string[]; droppedProfiles: Record<string, Doc> }> {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(asOf)) throw new Error(`Bad refresh time: ${asOf}`);
   const packaged = financial.contractRelease as { descriptor: Json; artifact: string };
   const base = JSON.parse(packaged.artifact) as ContractSourceRelease;
@@ -353,6 +382,10 @@ export async function refreshTeams({
   const leftTheLeague = [...new Set(base.observations.map((observation) => observation.playerId))]
     .filter((playerId) => !rosteredAfter.has(playerId))
     .sort();
+  // Their last page (bio, team) for the free-agent pool.
+  const droppedProfiles: Record<string, Doc> = {};
+  for (const observation of [...base.observations].sort((a, b) => a.observedAt.localeCompare(b.observedAt)))
+    if (!rosteredAfter.has(observation.playerId)) droppedProfiles[observation.playerId] = JSON.parse(observation.artifactContent) as Doc;
 
   // The next contract release: every earlier observation of a rostered player plus today's pages.
   const limitations = [...base.source.limitations];
@@ -408,7 +441,7 @@ export async function refreshTeams({
     ) as never,
     contractRelease: next,
   })) as unknown as Json;
-  return { financial: prepared, reports, contractsDropped: leftTheLeague };
+  return { financial: prepared, reports, contractsDropped: leftTheLeague, droppedProfiles };
 }
 
 /**
@@ -777,12 +810,63 @@ export async function refreshFromMoves(args: {
         )
         .join('; ')}`
     );
+  const verifiedYears = new Map<string, number | null>();
+  for (const team of Object.values(financial.teams as Record<string, Doc>))
+    for (const contract of (team.activeContracts as Doc[]) ?? [])
+      if (contract.player_id && 'yearsOfService' in contract)
+        verifiedYears.set(String(contract.player_id), Number.isInteger(contract.yearsOfService) ? Number(contract.yearsOfService) : null);
+  // Waived players who left a rebuilt team join the Sandbox free-agent pool.
+  // Properly cased names: the years-of-service file's, else the roster's in title case.
+  const titleCase = (name: string) => name.toLowerCase().replace(/\b([a-z])/g, (letter) => letter.toUpperCase());
+  const beforeNames = new Map<string, string>(
+    Object.values(rostersOf(financial)).flat().map((player) => [player.playerId, titleCase(player.name)] as const)
+  );
+  for (const record of args.yearsOfServiceFile.players as { playerId: string; displayName?: string }[])
+    if (record.displayName)
+      beforeNames.set(record.playerId, record.displayName === record.displayName.toUpperCase() ? titleCase(record.displayName) : record.displayName);
+  // Candidates: players who left a rebuilt team now, and anyone waived in the
+  // window (a waiver the NBA posted after the refresh that dropped him).
+  const waivedInWindow = moves
+    .filter((move) => move.kind === 'waived' && idByNbaId.has(move.nbaPlayerId) && move.team)
+    .map((move) => ({ playerId: idByNbaId.get(move.nbaPlayerId) as string, team: move.team as string }));
+  const june5Profiles = new Map(args.june5Observations.map((observation) => [observation.playerId, observation] as const));
+  for (const observation of args.june5Observations)
+    if (!beforeNames.has(observation.playerId))
+      beforeNames.set(observation.playerId, String((JSON.parse(observation.artifactContent) as Doc).displayName ?? observation.playerId));
+  const candidates = waivedFreeAgents({
+    left: [
+      ...result.reports.flatMap((report) => report.left.map((playerId) => ({ playerId, team: report.teamCode }))),
+      ...waivedInWindow,
+    ],
+    rosters: rostersOf(result.financial),
+    moves,
+    nbaIdOf: new Map([...idByNbaId].map(([nbaId, playerId]) => [playerId, nbaId] as const)),
+    names: beforeNames,
+  });
+  // A bio is needed: his last page dropped now, or his June 5 record.
+  const pool = {
+    added: candidates.added.filter((player) => result.droppedProfiles[player.playerId] || june5Profiles.has(player.playerId)),
+    notAdded: [
+      ...candidates.notAdded,
+      ...candidates.added
+        .filter((player) => !result.droppedProfiles[player.playerId] && !june5Profiles.has(player.playerId))
+        .map((player) => `${player.playerId} (no profile)`),
+    ],
+  };
   return {
     financial: result.financial,
     draftBytes: redateDraftPackage(draftBytes, asOf, pickMoves),
     yearsOfService,
     contractHistory,
+    freeAgentsAdded: pool.added.map((player) => ({
+      ...player,
+      profile: result.droppedProfiles[player.playerId] ?? null,
+      // His verified years of service, from the package he was rostered in.
+      ...(verifiedYears.has(player.playerId) ? { yearsOfService: verifiedYears.get(player.playerId) ?? null } : {}),
+    })),
     summary: {
+      freeAgentsAdded: pool.added.map((player) => player.playerId),
+      leftButNotAdded: pool.notAdded,
       window: { since, through: today },
       movesInWindow: moves.length,
       movesApplied: pending.length,

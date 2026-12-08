@@ -44,7 +44,19 @@ const int = (value: unknown): number | null =>
 /** The free agents, from the verified June 5 release's player records. */
 export async function buildSandboxFreeAgents(args: {
   june5Release: unknown;
-  players: readonly { playerId: string; displayName: string }[];
+  /**
+   * lastTeam, when given, is the team he left (a refresh, or the previous
+   * pool). profile (bio, teamCode) is used when the June 5 release has no
+   * record for him: a player signed after June 5 and waived since.
+   */
+  players: readonly {
+    playerId: string;
+    displayName: string;
+    lastTeam?: string | null;
+    profile?: Record<string, unknown> | null;
+    /** Verified years of service carried with him, for a player the file lacks. */
+    yearsOfService?: number | null;
+  }[];
   /** playerId → years of service from the years-of-service file. */
   yearsOfService: ReadonlyMap<string, number | null>;
   rosteredPlayerIds: ReadonlySet<string>;
@@ -58,14 +70,23 @@ export async function buildSandboxFreeAgents(args: {
       JSON.parse(observation.artifactContent) as JsonObject,
     ])
   );
+  const profiles = new Map(
+    args.players.filter((player) => player.profile).map((player) => [player.playerId, player.profile as JsonObject] as const)
+  );
+  const carriedYears = new Map(
+    args.players.filter((player) => player.yearsOfService !== undefined).map((player) => [player.playerId, player.yearsOfService] as const)
+  );
+  const lastTeams = new Map(
+    args.players.filter((player) => player.lastTeam !== undefined).map((player) => [player.playerId, player.lastTeam ?? null] as const)
+  );
   const names = new Map(
     args.players.map((player) => [player.playerId, player.displayName])
   );
   const agents = [...names.keys()].sort().map((playerId) => {
     if (args.rosteredPlayerIds.has(playerId))
       throw new Error(`${playerId} is on a roster in the starting data.`);
-    const record = byPlayer.get(playerId);
-    if (!record) throw new Error(`${playerId} has no June 5 player record.`);
+    const record = byPlayer.get(playerId) ?? profiles.get(playerId);
+    if (!record) throw new Error(`${playerId} has no June 5 record or profile.`);
     const bio = (record.bio ?? {}) as JsonObject;
     const name = text(names.get(playerId)) ?? text(record.displayName) ?? playerId;
     return {
@@ -73,7 +94,7 @@ export async function buildSandboxFreeAgents(args: {
       playerId,
       name,
       displayName: name,
-      lastTeam: text(record.teamCode),
+      lastTeam: lastTeams.has(playerId) ? lastTeams.get(playerId) ?? null : text(record.teamCode),
       bio: {
         position: text(bio.position),
         height: text(bio.height),
@@ -83,7 +104,9 @@ export async function buildSandboxFreeAgents(args: {
         draftRound: int(bio.draftRound),
         draftPick: int(bio.draftPick),
         draftedBy: text(bio.draftedBy),
-        yearsOfService: int(args.yearsOfService.get(playerId)),
+        yearsOfService: args.yearsOfService.has(playerId)
+          ? int(args.yearsOfService.get(playerId))
+          : int(carriedYears.get(playerId)),
       },
     } satisfies SandboxFreeAgent;
   });

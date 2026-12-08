@@ -150,8 +150,8 @@ re-checking it against the older files. A run with new moves builds on it.
 Draft picks are not in the move feed: a move with picks is flagged on the
 issue, pick ownership stays as it was, and the draft data carries a visible
 SIMULATION assumption (`picks-not-rechecked`) naming the date picks were last
-checked and the moves with picks not applied. A player waived since the pool was built is not
-added to the Sandbox's free-agent pool. Code: `scripts/architect/startingDataRefresh.ts`.
+checked and the moves with picks not applied. Waived players join the
+Sandbox's free-agent pool (see below). Code: `scripts/architect/startingDataRefresh.ts`.
 
 ## The free-agent pool
 
@@ -160,6 +160,18 @@ June 5, 2026, are on no team's roster in the start, and were confirmed
 unsigned. The list (player ID and display name) is committed at
 `scripts/architect/data/sandbox-free-agents-2026-11-14.json`. Each free agent's
 bio comes from the accepted June 5 release.
+
+After a data refresh the pool carries forward. It holds the committed list,
+plus the current snapshot's pool, plus every player who is on no roster and
+whose latest NBA move is a waiver: one who left a rebuilt team now, or one
+waived in the refresh window (a waiver the NBA posted after the refresh that
+dropped him). Anyone now on a roster is removed. A later entry updates a
+player's last team, bio and years of service; years of service travel with
+him when the years-of-service file lacks him. A player who left with any other last move (retired, overseas,
+unknown) is listed in the run summary (`leftButNotAdded`) and not added. A
+waived player's last team is the team that waived him. His bio comes from the
+June 5 release, or else from his last salary-site page or published pool entry;
+a player with neither is listed in the summary and not added.
 
 First build the years-of-service file for every player in the start, rostered
 and free agents, from the NBA's records (needs stats.nba.com; behind a proxy

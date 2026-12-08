@@ -135,6 +135,41 @@ describe('the Sandbox free-agent pool', { timeout: 120_000 }, () => {
     expect(byId.get('alex_antetokounmpo')?.bio.yearsOfService).toBeNull();
   });
 
+  it('takes a refresh-added player from his profile and keeps the team he left', async () => {
+    const june5Release = JSON.parse(
+      readFileSync(
+        join(__dirname, '../../../server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'),
+        'utf8'
+      )
+    );
+    const agents = await buildSandboxFreeAgents({
+      june5Release,
+      players: [
+        // Has a June 5 record; the refresh names the team that waived him.
+        { playerId: 'mason_plumlee', displayName: 'Mason Plumlee', lastTeam: 'SAC' },
+        // Signed after June 5 and waived since: no June 5 record, so his profile.
+        {
+          playerId: 'late_signing',
+          displayName: 'Late Signing',
+          lastTeam: 'UTA',
+          profile: { teamCode: 'UTA', bio: { position: 'G', height: '6-3', draftYear: '2025', draftRound: 2 } },
+          // Not in the years-of-service file: his verified value travels with him.
+          yearsOfService: 1,
+        },
+      ],
+      yearsOfService: new Map(),
+      rosteredPlayerIds: new Set(),
+    });
+    expect(agents.map((agent) => [agent.playerId, agent.lastTeam])).toEqual([
+      ['late_signing', 'UTA'],
+      ['mason_plumlee', 'SAC'],
+    ]);
+    expect(agents[0].bio).toMatchObject({ position: 'G', height: '6-3', draftYear: '2025', draftRound: 2, yearsOfService: 1 });
+    await expect(
+      buildSandboxFreeAgents({ june5Release, players: [{ playerId: 'nobody', displayName: 'Nobody' }], yearsOfService: new Map(), rosteredPlayerIds: new Set() })
+    ).rejects.toThrow(/no June 5 record or profile/);
+  });
+
   it('is stored in a new Sandbox, apart from every roster', async () => {
     const store = await openReal();
     const pool = await store.list('freeAgents');
