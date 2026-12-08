@@ -22,16 +22,9 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { moveCurrentStartingSnapshot } from '../../functions/src/architect/startingSnapshots';
 import { publishNextStartingSnapshot } from './startingSnapshotPublisher';
 import { LEAGUE_SEASON_PATH } from './contractExtensionEvidence';
-import { createHash } from 'node:crypto';
-import { NBA_PLAYER_MOVEMENT_URL, type MovementRow } from './nbaContractHistory';
+import { NBA_PLAYER_MOVEMENT_URL } from './nbaContractHistory';
 import { NBA_HEADERS } from './nbaYearsOfService';
-import { newMovesSince, teamsTouchedBy } from './nbaNewMoves';
-import {
-  redateDraftPackage,
-  refreshContractHistory,
-  refreshTeams,
-  yearsOfServiceForNewPlayers,
-} from './startingDataRefresh';
+import { refreshFromMoves } from './startingDataRefresh';
 import type { SnapshotRefresh } from './startingSnapshotPublisher';
 
 const args = process.argv.slice(2);
@@ -94,62 +87,19 @@ const fetchPage = async (url: string) => {
 };
 const refresh: SnapshotRefresh | undefined = args.includes('--refresh')
   ? async ({ financial, draftBytes }) => {
-      const since = String(financial.asOf).slice(0, 10);
       const response = await fetch(NBA_PLAYER_MOVEMENT_URL, { headers: NBA_HEADERS, signal: AbortSignal.timeout(90_000) });
       if (!response.ok) throw new Error(`NBA movement feed: HTTP ${response.status}`);
-      const text = await response.text();
-      const rows = (JSON.parse(text) as { NBA_Player_Movement?: { rows?: MovementRow[] } }).NBA_Player_Movement?.rows;
-      if (!Array.isArray(rows) || rows.length < 1000) throw new Error('The NBA movement feed came back empty or truncated.');
-      const moves = newMovesSince(rows, since);
-      if (!moves.length) return null;
-      const asOf = now();
-      const teams = teamsTouchedBy(moves);
-      const feedSha = createHash('sha256').update(text).digest('hex');
-      const result = await refreshTeams({
+      return refreshFromMoves({
         financial,
-        priorObservations: (json(june5Path) as { observations: never[] }).observations,
-        teams,
-        asOf,
+        draftBytes,
+        feedText: await response.text(),
+        asOf: now(),
         fetchPage,
-        unchangedEvidence: `NBA player-movement feed sha256:${feedSha} lists no move for this team from ${since} through ${asOf.slice(0, 10)}`,
+        yearsOfServiceFile: json(`scripts/architect/data/nba-years-of-service-${dataDate}.json`),
+        contractHistoryFile: json(`scripts/architect/data/nba-contract-history-${dataDate}.json`),
+        nbaIdsCache: json('player-scrape/shared/nba_ids_cache.json'),
+        june5Observations: (json(june5Path) as { observations: never[] }).observations,
       });
-      const yosFile = json(`scripts/architect/data/nba-years-of-service-${dataDate}.json`) as {
-        throughSeason: string;
-        players: { playerId: string }[];
-      };
-      const newYearsOfService = await yearsOfServiceForNewPlayers({
-        financial: result.financial,
-        known: new Set(yosFile.players.map((record) => record.playerId)),
-        knownNbaIds: json('player-scrape/shared/nba_ids_cache.json'),
-        throughSeason: yosFile.throughSeason,
-        rows,
-      });
-      const nbaIds = new Map<string, number | null>([
-        ...(yosFile.players as { playerId: string; nbaId?: number | null }[]).map(
-          (record) => [record.playerId, record.nbaId ?? null] as const
-        ),
-        ...newYearsOfService.map((record) => [record.playerId, record.nbaId] as const),
-      ]);
-      const contractHistory = await refreshContractHistory({
-        history: json(`scripts/architect/data/nba-contract-history-${dataDate}.json`),
-        financial: result.financial,
-        rows,
-        throughDate: asOf.slice(0, 10),
-        nbaIds,
-      });
-      return {
-        contractHistory,
-        yearsOfService: newYearsOfService,
-        financial: result.financial,
-        draftBytes: redateDraftPackage(draftBytes, asOf),
-        summary: {
-          since,
-          moves: moves.length,
-          teams: result.reports,
-          newPlayersYearsOfService: newYearsOfService,
-          picksNeedingDetails: moves.filter((move) => move.includesPicks).map((move) => `${move.date} ${move.description}`),
-        },
-      };
     }
   : undefined;
 

@@ -41,6 +41,7 @@ import {
   type MovementRow,
 } from './nbaContractHistory';
 import type { NbaContractHistoryFile } from './contractExtensionEvidence';
+import { newMovesSince, teamsTouchedBy, unreflectedMoves, type NewMove } from './nbaNewMoves';
 import type { YearsOfServiceRecord } from './worldPackageCorrections';
 
 type Json = Record<string, unknown>;
@@ -323,10 +324,41 @@ export async function refreshTeams({
   return { financial: prepared, reports };
 }
 
-/** The draft package at the refresh date; its picks are unchanged. */
-export function redateDraftPackage(draftBytes: Buffer, asOf: string): Buffer {
+/**
+ * The draft package at the refresh date. Picks are unchanged: the move feed
+ * does not name them. A visible SIMULATION assumption says so and lists the
+ * moves with picks that are not applied, so the new date never implies the
+ * picks were re-checked.
+ */
+/** The date pick ownership was last checked (the draft package's own label, else its date). */
+export function picksCheckedThrough(draftBytes: Buffer): string {
   const draft = JSON.parse(draftBytes.toString('utf8')) as Json;
-  return Buffer.from(canonicalStringify({ ...draft, asOf } as never));
+  return String(
+    (draft.assumptions as { id: string; statement: string }[])
+      .find((entry) => entry.id === 'picks-not-rechecked')
+      ?.statement.match(/as of (\d{4}-\d{2}-\d{2})/)?.[1] ?? String(draft.asOf).slice(0, 10)
+  );
+}
+
+export function redateDraftPackage(
+  draftBytes: Buffer,
+  asOf: string,
+  pickMovesNotApplied: readonly string[] = []
+): Buffer {
+  const draft = JSON.parse(draftBytes.toString('utf8')) as Json;
+  const checkedThrough = picksCheckedThrough(draftBytes);
+  const assumptions = (draft.assumptions as { id: string; statement: string }[]).filter(
+    (entry) => entry.id !== 'picks-not-rechecked'
+  );
+  assumptions.push({
+    id: 'picks-not-rechecked',
+    statement: `Pick ownership and protections are as of ${checkedThrough}; the data refresh does not re-check picks. ${
+      pickMovesNotApplied.length
+        ? `Moves with picks not applied: ${pickMovesNotApplied.join('; ')}.`
+        : 'No move with picks is known since then.'
+    }`,
+  });
+  return Buffer.from(canonicalStringify({ ...draft, asOf, assumptions } as never));
 }
 
 /**
@@ -480,5 +512,114 @@ export async function refreshContractHistory({
     throughDate,
     checkedAt: throughDate,
     players: players as NbaContractHistoryFile['players'],
+  };
+}
+
+type RostersByTeam = Record<string, { playerId: string; name: string }[]>;
+const rostersOf = (package_: Json): RostersByTeam =>
+  Object.fromEntries(
+    Object.entries(package_.teams as Record<string, Doc>).map(([code, team]) => [
+      code,
+      ((team.players ?? []) as Doc[]).map((player) => ({
+        playerId: String(player.id ?? player.playerId),
+        name: String(player.displayName ?? player.name ?? ''),
+      })),
+    ])
+  );
+
+/**
+ * The whole refresh for the publish job (`--refresh`). Reads the move feed a
+ * week back from the data's date (a move the NBA posts late is still seen),
+ * keeps the moves the current rosters do not show yet, and returns null when
+ * there are none. Otherwise rebuilds the touched teams, adds new players'
+ * years of service and the contract history at the refresh date, and then
+ * requires every move in the window to show on the rebuilt rosters: if the
+ * salary site has not caught up, it throws and nothing is published.
+ */
+export async function refreshFromMoves(args: {
+  financial: Json;
+  draftBytes: Buffer;
+  feedText: string;
+  /** The refresh instant, ISO UTC. */
+  asOf: string;
+  fetchPage: FetchPage;
+  yearsOfServiceFile: { throughSeason: string; players: { playerId: string; nbaId?: number | null }[] };
+  contractHistoryFile: NbaContractHistoryFile & { throughSeason?: string };
+  nbaIdsCache: Record<string, string>;
+  june5Observations: readonly Observation[];
+}) {
+  const { financial, draftBytes, asOf } = args;
+  const rows = (JSON.parse(args.feedText) as { NBA_Player_Movement?: { rows?: MovementRow[] } }).NBA_Player_Movement?.rows;
+  if (!Array.isArray(rows) || rows.length < 1000) throw new Error('The NBA movement feed came back empty or truncated.');
+  const dataDay = String(financial.asOf).slice(0, 10);
+  const since = new Date(Date.parse(`${dataDay}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
+  const today = asOf.slice(0, 10);
+  const moves = newMovesSince(rows, since);
+  const idByNbaId = new Map<number, string>();
+  for (const record of args.yearsOfServiceFile.players) if (record.nbaId) idByNbaId.set(record.nbaId, record.playerId);
+  for (const player of args.contractHistoryFile.players as { playerId: string; nbaId?: number | null }[])
+    if (player.nbaId) idByNbaId.set(player.nbaId, player.playerId);
+  for (const [playerId, nbaId] of Object.entries(args.nbaIdsCache)) if (Number(nbaId)) idByNbaId.set(Number(nbaId), playerId);
+
+  const pending = unreflectedMoves({ moves, rosters: rostersOf(financial), idByNbaId, today });
+  if (!pending.length) return null;
+  const pickMoves = newMovesSince(rows, picksCheckedThrough(draftBytes))
+    .filter((move: NewMove) => move.includesPicks)
+    .map((move: NewMove) => `${move.date} ${move.description}`);
+  const feedSha = createHash('sha256').update(args.feedText).digest('hex');
+  const result = await refreshTeams({
+    financial,
+    priorObservations: args.june5Observations,
+    teams: teamsTouchedBy(pending.map((problem) => problem.move)),
+    asOf,
+    fetchPage: args.fetchPage,
+    unchangedEvidence: `NBA player-movement feed sha256:${feedSha}: every move for this team from ${since} through ${today} is already on its roster`,
+  });
+  const yearsOfService = await yearsOfServiceForNewPlayers({
+    financial: result.financial,
+    known: new Set(args.yearsOfServiceFile.players.map((record) => record.playerId)),
+    knownNbaIds: args.nbaIdsCache,
+    throughSeason: args.yearsOfServiceFile.throughSeason,
+    rows,
+  });
+  for (const record of yearsOfService) if (record.nbaId) idByNbaId.set(record.nbaId, record.playerId);
+  const contractHistory = await refreshContractHistory({
+    history: args.contractHistoryFile,
+    financial: result.financial,
+    rows,
+    throughDate: today,
+    nbaIds: new Map<string, number | null>([
+      ...args.yearsOfServiceFile.players.map((record) => [record.playerId, record.nbaId ?? null] as const),
+      ...yearsOfService.map((record) => [record.playerId, record.nbaId] as const),
+    ]),
+  });
+  // Every move in the window must now show on the rebuilt rosters.
+  const missing = unreflectedMoves({ moves, rosters: rostersOf(result.financial), idByNbaId, today });
+  if (missing.length)
+    throw new Error(
+      `The salary site does not show these NBA moves yet; nothing is published: ${missing
+        .map(
+          (problem) =>
+            `${problem.move.date} ${problem.move.description}${
+              problem.reason === 'not-identified'
+                ? ' (player not identified; add his NBA ID to player-scrape/shared/nba_ids_cache.json)'
+                : ''
+            }`
+        )
+        .join('; ')}`
+    );
+  return {
+    financial: result.financial,
+    draftBytes: redateDraftPackage(draftBytes, asOf, pickMoves),
+    yearsOfService,
+    contractHistory,
+    summary: {
+      window: { since, through: today },
+      movesInWindow: moves.length,
+      movesApplied: pending.length,
+      teams: result.reports,
+      newPlayersYearsOfService: yearsOfService,
+      picksNeedingDetails: pickMoves,
+    },
   };
 }
