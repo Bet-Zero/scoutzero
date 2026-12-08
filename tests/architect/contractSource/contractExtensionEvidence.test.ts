@@ -14,7 +14,7 @@ const salaryRow = (season: string, salary: number) => ({
   incentives: { likely: 0, unlikely: 0 },
 });
 
-async function basePackage() {
+async function basePackage(lastRow: Record<string, unknown> = {}) {
   const artifactContent = JSON.stringify({
     playerId: 'player_one',
     teamCode: 'LAL',
@@ -24,7 +24,7 @@ async function basePackage() {
       signingExecutive: null, signedByCurrentTeam: true,
       startSeason: '2024-25', endSeason: '2026-27', contractLength: 3,
       totalValue: 33000000, averageAnnualValue: 11000000, guaranteedValue: 33000000, guaranteedYears: 3,
-      salariesByYear: [salaryRow('2024-25', 10000000), salaryRow('2025-26', 11000000), salaryRow('2026-27', 12000000)],
+      salariesByYear: [salaryRow('2024-25', 10000000), salaryRow('2025-26', 11000000), { ...salaryRow('2026-27', 12000000), ...lastRow }],
       noTradeClause: false, tradeKicker: null, tradeRestrictions: [], birdRights: null, freeAgency: null, tradeEligibility: null,
     },
     source: { provider: 'SalarySwish', playerPageUrl: 'https://salaryswish.com/players/player_one', scrapedAt: '2026-11-14T09:00:00Z' },
@@ -111,3 +111,42 @@ describe('the publisher keeps the contract release in step with the rules', () =
     expect(rebuilt.supersedes).toMatchObject({ releaseVersion: 2, releaseDigest: earlier.releaseDigest });
   });
 });
+
+describe('option decisions and missing NBA records at a refresh', () => {
+  const decision = {
+    throughDate: '2026-11-14',
+    recordedAt: '2026-12-07T12:00:00Z',
+    decisions: [{ playerId: 'player_one', season: '2026-27', option: 'TO', exercised: false, decidedBy: '2026-06-29', source: 'owner, 2026-12-07' }],
+  };
+  const supplementsOf = (financial: Record<string, unknown>) => releaseOf(financial).supplements;
+
+  it('keeps a recorded decision while the pages leave the option open', async () => {
+    const result = await withExtensionEvidence(await basePackage({ option: 'TO' }), { ...data, optionDecisions: decision as never });
+    expect(supplementsOf(result.financial).optionDecisions).toBeDefined();
+  });
+
+  it('drops a recorded decision once the pages show the same decision', async () => {
+    const result = await withExtensionEvidence(
+      await basePackage({ option: 'TO', optionUsed: false, optionDecisionDate: 'Jun 29, 2026' }),
+      { ...data, optionDecisions: decision as never }
+    );
+    expect(supplementsOf(result.financial).optionDecisions).toBeUndefined();
+  });
+
+  it('stops when the pages show the opposite decision', async () => {
+    await expect(
+      withExtensionEvidence(
+        await basePackage({ option: 'TO', optionUsed: true, optionDecisionDate: 'Jun 29, 2026' }),
+        { ...data, optionDecisions: decision as never }
+      )
+    ).rejects.toThrow(/conflicts with the contract pages/);
+  });
+
+  it('gives no evidence to a player with no NBA record, instead of guessing', async () => {
+    const unknown = { ...data, history: { ...data.history, players: [{ ...data.history.players[0], awards: null, teamSeasons: null }] } };
+    const result = await withExtensionEvidence(await basePackage(), unknown as never);
+    expect(supplementsOf(result.financial).playerHistories).toEqual([]);
+    expect(result.contractsWithEvidence).toBe(0);
+  });
+});
+
