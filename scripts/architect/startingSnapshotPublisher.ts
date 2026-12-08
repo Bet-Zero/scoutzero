@@ -69,20 +69,39 @@ async function readPackage(db: Firestore, kind: 'financial' | 'draft', digest: s
   return bytes;
 }
 
+/**
+ * Brings the current packages up to date before the checks run (the data
+ * refresh, startingDataRefresh.ts). Returns null when nothing changed.
+ */
+export type SnapshotRefresh = (base: {
+  financial: Record<string, unknown>;
+  draftBytes: Buffer;
+}) => Promise<{
+  financial: Record<string, unknown>;
+  draftBytes: Buffer;
+  summary: Record<string, unknown>;
+} | null>;
+
 /** Everything a snapshot needs, checked; nothing is written. */
 export async function prepareStartingSnapshot(args: {
   db: Firestore;
   data: SnapshotData;
   /** Used only before the first snapshot: the deployment's current pins. */
   bootstrap?: { financialSha256: string; draftSha256: string };
+  refresh?: SnapshotRefresh;
 }) {
   const current = await readCurrentStartingSnapshot(args.db);
   const base = current ?? (args.bootstrap ? { ...args.bootstrap, snapshotId: null } : null);
   if (!base) throw new Error('No current snapshot, and no bootstrap pins were given.');
   const baseFinancial = await readPackage(args.db, 'financial', base.financialSha256);
-  const draftBytes = await readPackage(args.db, 'draft', base.draftSha256);
+  const currentDraftBytes = await readPackage(args.db, 'draft', base.draftSha256);
 
-  const baseFinancialJson = JSON.parse(baseFinancial.toString('utf8'));
+  const currentFinancialJson = JSON.parse(baseFinancial.toString('utf8'));
+  const refreshed = args.refresh
+    ? await args.refresh({ financial: currentFinancialJson, draftBytes: currentDraftBytes })
+    : null;
+  const baseFinancialJson = refreshed?.financial ?? currentFinancialJson;
+  const draftBytes = refreshed?.draftBytes ?? currentDraftBytes;
   const corrected = correctWorldFinancialPackage(
     baseFinancialJson,
     args.data.yearsOfService.players,
@@ -165,6 +184,7 @@ export async function prepareStartingSnapshot(args: {
       freeAgentsWithYearsOfService: freeAgents.filter((agent) => agent.bio.yearsOfService != null)
         .length,
       parityDocuments,
+      refresh: refreshed?.summary ?? null,
     },
   };
 }
@@ -174,6 +194,7 @@ export async function publishNextStartingSnapshot(args: {
   db: Firestore;
   data: SnapshotData;
   bootstrap?: { financialSha256: string; draftSha256: string };
+  refresh?: SnapshotRefresh;
   publishedBy: string;
   now: () => string;
   dryRun?: boolean;

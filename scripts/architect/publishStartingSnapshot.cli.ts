@@ -3,7 +3,7 @@
  * (startingSnapshotPublisher.ts), or moves the current reference back.
  *
  *   npx tsx scripts/architect/publishStartingSnapshot.cli.ts \
- *     --target=emulator|production [--dry-run] [--data-date=2026-11-14] \
+ *     --target=emulator|production [--dry-run] [--refresh] [--data-date=2026-11-14] \
  *     [--bootstrap-financial=<sha256> --bootstrap-draft=<sha256>] \
  *     [--move-to=<snapshotId>]
  *
@@ -11,6 +11,10 @@
  * production: Google Application Default Credentials for scoutzero-bf1ae (the
  * starting-snapshots GitHub job). The bootstrap pins are read only before the
  * first snapshot exists; the job passes the deployment's current pins.
+ *
+ * --refresh: before the checks, rebuild the teams the NBA's moves touched
+ * since the current data's date from the salary site's pages
+ * (startingDataRefresh.ts). Nothing is published when there are no moves.
  */
 import { readFileSync } from 'node:fs';
 import { applicationDefault, initializeApp } from 'firebase-admin/app';
@@ -18,6 +22,12 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { moveCurrentStartingSnapshot } from '../../functions/src/architect/startingSnapshots';
 import { publishNextStartingSnapshot } from './startingSnapshotPublisher';
 import { LEAGUE_SEASON_PATH } from './contractExtensionEvidence';
+import { createHash } from 'node:crypto';
+import { NBA_PLAYER_MOVEMENT_URL, type MovementRow } from './nbaContractHistory';
+import { NBA_HEADERS } from './nbaYearsOfService';
+import { newMovesSince, teamsTouchedBy } from './nbaNewMoves';
+import { redateDraftPackage, refreshTeams } from './startingDataRefresh';
+import type { SnapshotRefresh } from './startingSnapshotPublisher';
 
 const args = process.argv.slice(2);
 const option = (name: string) =>
@@ -65,12 +75,59 @@ if ((bootstrapFinancial || bootstrapDraft) && !(SHA.test(bootstrapFinancial ?? '
   process.exit(2);
 }
 const json = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+const june5Path = 'server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json';
+
+// The data refresh: pages are collected one at a time with a pause, and any
+// refusal or unexpected page stops the run (nothing is published).
+const BROWSER_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+const fetchPage = async (url: string) => {
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+  const response = await fetch(url, { headers: { 'User-Agent': BROWSER_UA }, signal: AbortSignal.timeout(30_000) });
+  if (!response.ok) throw new Error(`Salary site ${url}: HTTP ${response.status}; stopping (no retry).`);
+  return response.text();
+};
+const refresh: SnapshotRefresh | undefined = args.includes('--refresh')
+  ? async ({ financial, draftBytes }) => {
+      const since = String(financial.asOf).slice(0, 10);
+      const response = await fetch(NBA_PLAYER_MOVEMENT_URL, { headers: NBA_HEADERS, signal: AbortSignal.timeout(90_000) });
+      if (!response.ok) throw new Error(`NBA movement feed: HTTP ${response.status}`);
+      const text = await response.text();
+      const rows = (JSON.parse(text) as { NBA_Player_Movement?: { rows?: MovementRow[] } }).NBA_Player_Movement?.rows;
+      if (!Array.isArray(rows) || rows.length < 1000) throw new Error('The NBA movement feed came back empty or truncated.');
+      const moves = newMovesSince(rows, since);
+      if (!moves.length) return null;
+      const asOf = now();
+      const teams = teamsTouchedBy(moves);
+      const feedSha = createHash('sha256').update(text).digest('hex');
+      const result = await refreshTeams({
+        financial,
+        priorObservations: (json(june5Path) as { observations: never[] }).observations,
+        teams,
+        asOf,
+        fetchPage,
+        unchangedEvidence: `NBA player-movement feed sha256:${feedSha} lists no move for this team from ${since} through ${asOf.slice(0, 10)}`,
+      });
+      return {
+        financial: result.financial,
+        draftBytes: redateDraftPackage(draftBytes, asOf),
+        summary: {
+          since,
+          moves: moves.length,
+          teams: result.reports,
+          picksNeedingDetails: moves.filter((move) => move.includesPicks).map((move) => `${move.date} ${move.description}`),
+        },
+      };
+    }
+  : undefined;
+
 const result = await publishNextStartingSnapshot({
+  refresh,
   db,
   data: {
     yearsOfService: json(`scripts/architect/data/nba-years-of-service-${dataDate}.json`),
     freeAgents: json(`scripts/architect/data/sandbox-free-agents-${dataDate}.json`),
-    june5Release: json('server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json'),
+    june5Release: json(june5Path),
     contractHistory: json(`scripts/architect/data/nba-contract-history-${dataDate}.json`),
     leagueSeason: json(LEAGUE_SEASON_PATH),
     optionDecisions: json(`scripts/architect/data/option-decisions-${dataDate}.json`),

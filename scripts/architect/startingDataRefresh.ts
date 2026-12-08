@@ -1,0 +1,303 @@
+/**
+ * Step 2 of the data refresh (owner, December 8): rebuild the teams the NBA's
+ * new moves touched from the salary site's current pages, so the next starting
+ * snapshot carries those moves.
+ *
+ * For each touched team: its team page and every rostered player's page are
+ * collected and read with the existing parsers; the team is rebuilt with the
+ * same builder as the November 14 package (buildSimulationTeam), carrying
+ * forward the hand-reconciled facts (unsigned first-round picks, RFA tenders,
+ * a corrected hard cap). A team is refused unless its rebuilt Team Salary
+ * equals the page's own Team Salary total. The newly collected player pages
+ * become a new version of the contract release (newest observation wins), and
+ * the package and draft data move to the refresh date. Untouched teams keep
+ * their records. Draft-pick details are not in the move feed: picks stay as
+ * they are and the moves check flags them for input.
+ */
+import { createHash } from 'node:crypto';
+import { parseTeamHtml } from '../../team-scrape/team-data/scripts/parse_team';
+import { buildMaintenanceTeam } from '../../team-scrape/shared/firestore_staging/scripts/stage_team';
+import { parsePlayer } from '../../player-scrape/contracts/scripts/parse_player';
+import { buildSimulationTeam } from '../../src/features/architect/utils/simulationFinancialInputs';
+import { prepareSimulationFinancialBaseline } from '../../src/features/architect/utils/prepareSimulationFinancialBaseline';
+import {
+  buildContractSourceRelease,
+  contractSourceReleaseDigestMaterial,
+} from '../../src/features/architect/utils/contractSource/contractSourceReleaseBuilder';
+import { verifyContractSourceRelease } from '../../src/features/architect/utils/contractSource/contractSourceRelease';
+import { canonicalStringify } from '../../functions/src/architect/trustedContractBaseline';
+import type { ContractSourceRelease } from '../../src/schemas/contractSourceRelease';
+
+type Json = Record<string, unknown>;
+type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- parser output
+
+export const SALARY_SITE = 'https://www.salaryswish.com';
+export const SALARY_TEAM_SLUGS: Readonly<Record<string, string>> = Object.freeze({
+  ATL: 'hawks', BOS: 'celtics', BKN: 'nets', CHA: 'hornets', CHI: 'bulls',
+  CLE: 'cavaliers', DAL: 'mavericks', DEN: 'nuggets', DET: 'pistons', GSW: 'warriors',
+  HOU: 'rockets', IND: 'pacers', LAC: 'clippers', LAL: 'lakers', MEM: 'grizzlies',
+  MIA: 'heat', MIL: 'bucks', MIN: 'timberwolves', NOP: 'pelicans', NYK: 'knicks',
+  OKC: 'thunder', ORL: 'magic', PHI: 'sixers', PHX: 'suns', POR: 'trailblazers',
+  SAC: 'kings', SAS: 'spurs', TOR: 'raptors', UTA: 'jazz', WAS: 'wizards',
+});
+
+const sha = (text: string) => `sha256:${createHash('sha256').update(text).digest('hex')}`;
+const slugOf = (url: unknown) => String(url ?? '').match(/\/players\/([a-z0-9-]+)/)?.[1];
+
+type Observation = ContractSourceRelease['observations'][number];
+
+/** Every player the project knows, by ID, with his salary-site page (exact matching). */
+export function playerIdentityIndex(observationSets: readonly (readonly Observation[])[]) {
+  const index: Record<string, { fullName: string; salarySwishSlug?: string }> = {};
+  for (const observations of observationSets)
+    for (const observation of observations) {
+      const doc = JSON.parse(observation.artifactContent) as Doc;
+      index[observation.playerId] = {
+        fullName: String(doc.displayName ?? observation.playerId),
+        ...(slugOf(doc.source?.playerPageUrl) ? { salarySwishSlug: slugOf(doc.source.playerPageUrl) } : {}),
+      };
+    }
+  return index;
+}
+
+/** A corrected hard cap the November 14 build reconciled, carried forward. */
+function carriedHardCapCorrection(team: Json) {
+  const triggeredBy = String(team.hardCapTriggeredBy ?? '');
+  const level = team.hardCapLevel as 'firstApron' | 'secondApron' | undefined;
+  if (!level || !triggeredBy || triggeredBy.startsWith('SIMULATION: source snapshot hard-cap label'))
+    return undefined;
+  return { level, evidence: triggeredBy.replace(/^SIMULATION:\s*/, '') };
+}
+
+export type TeamRefreshReport = {
+  teamCode: string;
+  joined: string[];
+  left: string[];
+  deadMoneyAdded: string[];
+  teamSalaryBefore: number | null;
+  teamSalary: number;
+  pagesCollected: number;
+};
+
+export type FetchPage = (url: string) => Promise<string>;
+
+/**
+ * Rebuilds `teams` in the financial package from today's pages. Returns the
+ * new package (contract release version +1, dated `asOf`) and per-team reports.
+ */
+export async function refreshTeams({
+  financial,
+  priorObservations,
+  teams,
+  asOf,
+  fetchPage,
+  unchangedEvidence,
+}: {
+  /**
+   * Why every other team is still current, e.g. "NBA player-movement feed
+   * sha256:… lists no move for this team from 2026-11-14 through 2026-12-08".
+   * Their dated SIMULATION assumption moves to the refresh date citing it.
+   */
+  unchangedEvidence: string;
+  /** The current published financial package. */
+  financial: Json;
+  /** Older releases' observations (e.g. June 5), used only to match players. */
+  priorObservations: readonly Observation[];
+  teams: readonly string[];
+  /** The refresh instant, ISO UTC. */
+  asOf: string;
+  fetchPage: FetchPage;
+}): Promise<{ financial: Json; reports: TeamRefreshReport[] }> {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(asOf)) throw new Error(`Bad refresh time: ${asOf}`);
+  const packaged = financial.contractRelease as { descriptor: Json; artifact: string };
+  const base = JSON.parse(packaged.artifact) as ContractSourceRelease;
+  if (asOf <= base.effectiveAt) throw new Error('The refresh must be later than the current data.');
+  const season = String(financial.seasonId);
+  const index = playerIdentityIndex([priorObservations, base.observations]);
+  const newest = new Map<string, Doc>();
+  for (const observation of [...base.observations].sort((a, b) => a.observedAt.localeCompare(b.observedAt)))
+    newest.set(observation.playerId, JSON.parse(observation.artifactContent));
+  const currentTeams = financial.teams as Record<string, Json>;
+  const added: Observation[] = [];
+  const rebuilt: Record<string, Json> = {};
+  const reports: TeamRefreshReport[] = [];
+
+  const collectPlayer = async (playerId: string, teamCode: string, url: string) => {
+    const html = await fetchPage(url);
+    const capturedAt = new Date();
+    const doc = (await parsePlayer(html, {
+      playerId,
+      sourceUrl: url,
+      ...(teamCode === 'FREE' ? {} : { teamCode }),
+      asOf: new Date(asOf),
+      capturedAt,
+    })) as Doc;
+    const artifactContent = JSON.stringify(doc);
+    const artifactSha256 = sha(artifactContent);
+    added.push({
+      observationId: `salaryswish:${playerId}:${artifactSha256.slice(-20)}`,
+      artifactPath: `refresh-${asOf.slice(0, 10)}/players/${playerId}.json`,
+      artifactSha256,
+      sourceProvider: 'SalarySwish',
+      sourceRecordVersion: String(doc.version ?? '1.0'),
+      observedAt: capturedAt.toISOString(),
+      playerId,
+      teamId: String(doc.teamCode ?? teamCode ?? 'FREE'),
+      artifactContent,
+    });
+    return doc;
+  };
+
+  for (const teamCode of [...new Set(teams)].sort()) {
+    const slug = SALARY_TEAM_SLUGS[teamCode];
+    const current = currentTeams[teamCode];
+    if (!slug || !current) throw new Error(`Unknown team: ${teamCode}`);
+    const url = `${SALARY_SITE}/teams/${slug}`;
+    const raw = (await parseTeamHtml(await fetchPage(url), { team: teamCode, season, asOf, url })) as Doc;
+    // A player new to the project gets his ID from his page address, as the
+    // existing IDs were made; an ID already held by another page stops the run.
+    for (const entry of [...(raw.roster ?? []), ...(raw.deadCap ?? [])] as Doc[]) {
+      const pageSlug = slugOf(entry.sourceUrl);
+      if (!pageSlug || Object.values(index).some((value) => value.salarySwishSlug === pageSlug)) continue;
+      const newId = pageSlug.replace(/-/g, '_');
+      if (index[newId]) throw new Error(`${teamCode}: new player ${pageSlug} collides with existing ID ${newId}.`);
+      const [last, first] = String(entry.displayName ?? '').split(', ');
+      index[newId] = { fullName: first ? `${first} ${last}` : String(entry.displayName ?? newId), salarySwishSlug: pageSlug };
+    }
+    const baseDoc = buildMaintenanceTeam(raw as never, index as never, season, asOf, current as never) as Doc;
+    let pages = 1;
+
+    // Every rostered player's page: the team is rebuilt from today's source only.
+    const urlById = new Map<string, string>();
+    for (const entry of raw.roster ?? []) {
+      const matched = Object.entries(index).find(([, value]) => value.salarySwishSlug && value.salarySwishSlug === slugOf(entry.sourceUrl));
+      if (matched) urlById.set(matched[0], String(entry.sourceUrl));
+    }
+    const releaseDocs: Record<string, Doc> = {};
+    for (const playerId of baseDoc.roster as string[]) {
+      const playerUrl =
+        urlById.get(playerId) ??
+        `${SALARY_SITE}/players/${index[playerId]?.salarySwishSlug ?? playerId.replace(/_/g, '-')}`;
+      releaseDocs[playerId] = await collectPlayer(playerId, teamCode, playerUrl);
+      pages += 1;
+    }
+    // Dead money: the retained record when there is one, else today's page.
+    const deadMoneyDocs: Record<string, Doc> = {};
+    for (const entry of (baseDoc.deadCap ?? []) as Doc[]) {
+      const playerId = String(entry.playerId);
+      const retained = newest.get(playerId);
+      if (retained) deadMoneyDocs[playerId] = retained;
+      else if (index[playerId]?.salarySwishSlug) {
+        deadMoneyDocs[playerId] = await collectPlayer(
+          playerId,
+          'FREE',
+          `${SALARY_SITE}/players/${index[playerId].salarySwishSlug}`
+        );
+        pages += 1;
+      }
+    }
+
+    const inputs = current.salaryBookInputs as Doc;
+    const tender = (inputs.apronAdjustments?.lineItems ?? []).find((item: Doc) =>
+      /restricted-free-agent-tenders/.test(String(item.id))
+    );
+    if (!tender) throw new Error(`${teamCode}: no reconciled RFA tender line to carry forward.`);
+    const built = await buildSimulationTeam({
+      teamCode,
+      asOf,
+      salaryCapYear: Number(season.slice(0, 4)) + 1,
+      baseDoc: baseDoc as never,
+      releaseDocs,
+      baseOnlyDocs: {},
+      deadMoneyDocs,
+      currentSeasonState: {
+        unsignedFirstRoundPickState: inputs.unsignedFirstRoundPickState,
+        restrictedFreeAgentTender: { amount: tender.amount, evidenceReference: tender.source.reference },
+        hardCapCorrection: carriedHardCapCorrection(current),
+      },
+      assumption: {
+        checkedAt: asOf,
+        evidenceReferences: [`salary-site team and player pages collected ${asOf}`],
+      },
+    });
+    const pageTeamSalary = Number(raw.totals?.totalSalary);
+    if (built.report.teamSalary !== pageTeamSalary)
+      throw new Error(
+        `${teamCode}: rebuilt Team Salary ${built.report.teamSalary} does not match the page's ${pageTeamSalary}.`
+      );
+    const id = (value: unknown) => String(typeof value === 'string' ? value : (value as Doc)?.id ?? (value as Doc)?.playerId);
+    const before = new Set(((current.roster as unknown[]) ?? []).map(id));
+    const after = new Set((baseDoc.roster as string[]) ?? []);
+    const deadBefore = new Set(((current.deadCap as Doc[]) ?? []).map((entry) => String(entry.playerId)));
+    rebuilt[teamCode] = built.team as unknown as Json;
+    reports.push({
+      teamCode,
+      joined: [...after].filter((playerId) => !before.has(playerId)).sort(),
+      left: [...before].filter((playerId) => !after.has(playerId)).sort(),
+      deadMoneyAdded: ((baseDoc.deadCap ?? []) as Doc[])
+        .map((entry) => String(entry.playerId))
+        .filter((playerId) => !deadBefore.has(playerId)),
+      teamSalaryBefore: Number((current.totals as Doc)?.totalSalary ?? NaN) || null,
+      teamSalary: built.report.teamSalary,
+      pagesCollected: pages,
+    });
+  }
+
+  // The next contract release: every earlier observation plus today's pages.
+  const limitations = [...base.source.limitations];
+  const input = {
+    releaseId: base.releaseId,
+    releaseVersion: base.releaseVersion + 1,
+    supersedes: { releaseId: base.releaseId, releaseVersion: base.releaseVersion, releaseDigest: base.releaseDigest },
+    effectiveAt: asOf,
+    salaryCapYear: base.salaryCapYear,
+    observations: [...base.observations, ...added],
+    ...(base.supplements ? { supplements: base.supplements } : {}),
+    sourceDescription: { retainedCorpus: base.source.retainedCorpus, limitations },
+  };
+  const releaseDigest = `sha256:${createHash('sha256')
+    .update(canonicalStringify(contractSourceReleaseDigestMaterial(input) as never))
+    .digest('hex')}`;
+  const next = buildContractSourceRelease({ ...input, releaseDigest });
+  await verifyContractSourceRelease(next, next);
+
+  // Untouched teams: the move list is the check that their data still holds.
+  const restamped: Record<string, Json> = {};
+  for (const [code, team] of Object.entries(currentTeams)) {
+    if (rebuilt[code]) continue;
+    const inputs = team.salaryBookInputs as Doc;
+    const assumption = inputs.simulationAssumptions as Doc;
+    restamped[code] = {
+      ...team,
+      salaryBookInputs: {
+        ...inputs,
+        simulationAssumptions: {
+          ...assumption,
+          asOfDate: asOf.slice(0, 10),
+          checkedAt: asOf,
+          evidenceReferences: [
+            ...(assumption.evidenceReferences as string[]),
+            unchangedEvidence.replace('this team', code),
+          ],
+        },
+      },
+    };
+  }
+  const teamsAfter = { ...restamped, ...rebuilt };
+  const prepared = (await prepareSimulationFinancialBaseline({
+    asOf,
+    seasonId: season,
+    teams: teamsAfter as never,
+    financialInputs: Object.fromEntries(
+      Object.entries(teamsAfter).map(([code, team]) => [code, (team as Json).salaryBookInputs])
+    ) as never,
+    contractRelease: next,
+  })) as unknown as Json;
+  return { financial: prepared, reports };
+}
+
+/** The draft package at the refresh date; its picks are unchanged. */
+export function redateDraftPackage(draftBytes: Buffer, asOf: string): Buffer {
+  const draft = JSON.parse(draftBytes.toString('utf8')) as Json;
+  return Buffer.from(canonicalStringify({ ...draft, asOf } as never));
+}

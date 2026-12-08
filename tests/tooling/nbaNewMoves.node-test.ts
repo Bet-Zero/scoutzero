@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import type { MovementRow } from '../../scripts/architect/nbaContractHistory.ts';
-import { movesReport, newMovesSince, reportedKeys } from '../../scripts/architect/nbaNewMoves.ts';
+import { movesReport, newMovesSince, reportedKeys, teamsTouchedBy } from '../../scripts/architect/nbaNewMoves.ts';
 
 const PHX = 1610612756;
 const NOP = 1610612740;
@@ -16,7 +16,7 @@ const row = (over: Partial<MovementRow>): MovementRow => ({
   ...over,
 });
 const rows: MovementRow[] = [
-  row({ TRANSACTION_DATE: '2026-11-14T00:00:00', PLAYER_ID: 1 }),
+  row({ TRANSACTION_DATE: '2026-11-13T00:00:00', PLAYER_ID: 1 }),
   row({}),
   row({
     Transaction_Type: 'Trade',
@@ -35,7 +35,16 @@ const rows: MovementRow[] = [
 ];
 const digest = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16);
 
-test('lists only moves after the data date, newest first, and flags picks', () => {
+test('includes the data date itself: a move later that day is not in data built that morning', () => {
+  const sameDay = newMovesSince([row({ TRANSACTION_DATE: '2026-11-14T00:00:00' })], '2026-11-14');
+  assert.equal(sameDay.length, 1);
+});
+
+test('a trade touches both teams', () => {
+  assert.deepEqual(teamsTouchedBy(newMovesSince(rows, '2026-11-14')), ['NOP', 'PHX', 'SAC']);
+});
+
+test('lists only moves from the data date on, newest first, and flags picks', () => {
   const moves = newMovesSince(rows, '2026-11-14');
   assert.deepEqual(
     moves.map((move) => [move.date, move.type, move.team, move.includesPicks]),

@@ -90,8 +90,30 @@ Actions tab, or locally:
 NODE_USE_ENV_PROXY=1 npx tsx scripts/architect/checkNewNbaMoves.cli.ts --since=2026-11-14
 ```
 
-Later steps collect the affected teams' pages, rebuild the data and publish a
-new snapshot directly after its checks.
+## Refreshing the data from new moves
+
+Step 2 runs inside the daily `starting-snapshots` job (`--refresh`, on by
+default; a manual run can turn it off). Before the checks it:
+
+1. Reads the NBA's moves dated on or after the current data's date. With none,
+   nothing is rebuilt.
+2. For every team a move touched (both sides of a trade), collects the salary
+   site's team page and every rostered player's page, one page every three
+   seconds. A refused or failed page stops the run; nothing is published.
+3. Rebuilds each touched team with the same builder as the November 14 package
+   (`buildSimulationTeam`), matching players by their salary-site page address.
+   Hand-reconciled facts carry forward: unsigned first-round picks, RFA
+   tenders and a corrected hard cap. A team whose rebuilt Team Salary differs
+   from the page's own Team Salary total stops the run.
+4. Adds the new pages to the next version of the contract release (the newest
+   page for a player wins) and moves the packages to the refresh time. Every
+   untouched team's dated SIMULATION assumption moves forward too, citing the
+   move feed (by SHA-256) as the check that it had no moves.
+
+Then every existing check runs and the snapshot publishes. Draft picks are not
+in the move feed: a move with picks is flagged on the issue, and pick ownership
+stays as it was until entered. A player waived since the pool was built is not
+added to the Sandbox's free-agent pool. Code: `scripts/architect/startingDataRefresh.ts`.
 
 ## The free-agent pool
 

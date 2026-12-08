@@ -16,6 +16,8 @@ export type NewMove = {
   date: string;
   type: string;
   team: string | null;
+  /** Trades only: the team that sent the player or pick. */
+  fromTeam: string | null;
   description: string;
   /** The move includes draft picks or "draft consideration" (pick details are not in the feed). */
   includesPicks: boolean;
@@ -23,20 +25,26 @@ export type NewMove = {
 
 const PICKS = /\bdraft (?:pick|consideration|rights)\b|\b(?:first|second)[- ]round pick\b/i;
 
-/** Moves dated after `since` (YYYY-MM-DD), newest first. */
+/**
+ * Moves dated on or after `since` (YYYY-MM-DD), newest first. The feed dates
+ * moves by calendar day, so the data's own day is included: a move made later
+ * that day is not yet in data built that morning.
+ */
 export function newMovesSince(rows: readonly MovementRow[], since: string): NewMove[] {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) throw new Error(`Bad date: ${since}`);
   return rows
-    .filter((row) => String(row.TRANSACTION_DATE).slice(0, 10) > since)
+    .filter((row) => String(row.TRANSACTION_DATE).slice(0, 10) >= since)
     .map((row) => {
       const date = String(row.TRANSACTION_DATE).slice(0, 10);
-      const team = classifyMovement(row).team ?? NBA_TEAM_CODES[Math.round(Number(row.TEAM_ID))] ?? null;
+      const fact = classifyMovement(row);
+      const team = fact.team ?? NBA_TEAM_CODES[Math.round(Number(row.TEAM_ID))] ?? null;
       const description = String(row.TRANSACTION_DESCRIPTION ?? '').trim();
       return {
         key: [date, row.Transaction_Type, team ?? '-', row.PLAYER_ID ?? 0, description].join('|'),
         date,
         type: row.Transaction_Type,
         team,
+        fromTeam: fact.fromTeam ?? null,
         description,
         includesPicks: PICKS.test(description),
       };
@@ -86,8 +94,18 @@ export function movesReport({
     '',
     ...lines,
     '',
-    `${moves.length} move${moves.length === 1 ? '' : 's'} in total since ${since}. New Worlds and the Sandbox do not include them yet.`,
+    `${moves.length} move${moves.length === 1 ? '' : 's'} in total since ${since}. New Worlds and the Sandbox include them after the next refresh.`,
     '',
     `<!-- nba-moves-reported: ${all.join(',')} -->`,
   ].join('\n');
+}
+
+/** Every team a move touched: the acting team, and for trades the other side. */
+export function teamsTouchedBy(moves: readonly NewMove[]): string[] {
+  const teams = new Set<string>();
+  for (const move of moves) {
+    if (move.team) teams.add(move.team);
+    if (move.fromTeam) teams.add(move.fromTeam);
+  }
+  return [...teams].sort();
 }
