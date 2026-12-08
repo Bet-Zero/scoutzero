@@ -149,4 +149,3 @@ describe('option decisions and missing NBA records at a refresh', () => {
     expect(result.contractsWithEvidence).toBe(0);
   });
 });
-
