@@ -33,3 +33,28 @@ test('committed facts that complete a player missing NBA history make a run refr
   // Facts without teams by season cannot complete him.
   assert.deepEqual(playersFactsCanComplete(financial, { outage_hit: { nbaId: 1, awards: [] } }), []);
 });
+
+test('with stats.nba.com down, a new player is still identified from his move-feed row, whatever the name case', async () => {
+  const { yearsOfServiceForNewPlayers } = await import('../../scripts/architect/startingDataRefresh.ts');
+  const stats = nbaStatsSource();
+  await stats.attempt(async () => {
+    throw new Error('timeout');
+  });
+  const [record] = await yearsOfServiceForNewPlayers({
+    financial: { teams: { WAS: { players: [{ id: 'john_ukomadu', displayName: 'JOHN UKOMADU', bio: {} }] } } },
+    known: new Set(),
+    knownNbaIds: {},
+    throughSeason: '2025-26',
+    rows: [
+      {
+        Transaction_Type: 'Signing',
+        TRANSACTION_DATE: '2026-12-08T00:00:00',
+        TRANSACTION_DESCRIPTION: 'Washington Wizards signed forward John Ukomadu to a Two-Way Contract.',
+        TEAM_ID: 1610612764,
+        PLAYER_ID: 1642578,
+      },
+    ],
+    stats,
+  });
+  assert.equal(record.nbaId, 1642578);
+});

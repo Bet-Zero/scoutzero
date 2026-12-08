@@ -557,7 +557,12 @@ export async function yearsOfServiceForNewPlayers({
       // A unique feed row naming him ("... signed guard Zack Austin to ...").
       const named = new Set(
         rows
-          .filter((row) => Number(row.PLAYER_ID) > 0 && row.TRANSACTION_DESCRIPTION.includes(` ${displayName} `))
+          .filter(
+            (row) =>
+              Number(row.PLAYER_ID) > 0 &&
+              // Roster names can be all capitals ("JOHN UKOMADU"); the feed's are not.
+              ` ${row.TRANSACTION_DESCRIPTION.toLowerCase()} `.includes(` ${displayName.toLowerCase()} `)
+          )
           .map((row) => Math.round(Number(row.PLAYER_ID)))
       );
       const listed = Number(knownNbaIds[playerId]) || Number(stats.facts[playerId]?.nbaId) || null;
