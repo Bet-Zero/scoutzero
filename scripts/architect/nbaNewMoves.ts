@@ -8,6 +8,7 @@ import {
   NBA_TEAM_CODES,
   classifyMovement,
   type MovementRow,
+  type PlayerTransaction,
 } from './nbaContractHistory';
 
 export type NewMove = {
@@ -16,6 +17,12 @@ export type NewMove = {
   date: string;
   type: string;
   team: string | null;
+  /** Trades only: the team that sent the player or pick. */
+  fromTeam: string | null;
+  /** The NBA's player ID; 0 for a move with no player (e.g. draft consideration). */
+  nbaPlayerId: number;
+  kind: PlayerTransaction['kind'];
+  contract: PlayerTransaction['contract'] | null;
   description: string;
   /** The move includes draft picks or "draft consideration" (pick details are not in the feed). */
   includesPicks: boolean;
@@ -23,20 +30,29 @@ export type NewMove = {
 
 const PICKS = /\bdraft (?:pick|consideration|rights)\b|\b(?:first|second)[- ]round pick\b/i;
 
-/** Moves dated after `since` (YYYY-MM-DD), newest first. */
+/**
+ * Moves dated on or after `since` (YYYY-MM-DD), newest first. The feed dates
+ * moves by calendar day, so the data's own day is included: a move made later
+ * that day is not yet in data built that morning.
+ */
 export function newMovesSince(rows: readonly MovementRow[], since: string): NewMove[] {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) throw new Error(`Bad date: ${since}`);
   return rows
-    .filter((row) => String(row.TRANSACTION_DATE).slice(0, 10) > since)
+    .filter((row) => String(row.TRANSACTION_DATE).slice(0, 10) >= since)
     .map((row) => {
       const date = String(row.TRANSACTION_DATE).slice(0, 10);
-      const team = classifyMovement(row).team ?? NBA_TEAM_CODES[Math.round(Number(row.TEAM_ID))] ?? null;
+      const fact = classifyMovement(row);
+      const team = fact.team ?? NBA_TEAM_CODES[Math.round(Number(row.TEAM_ID))] ?? null;
       const description = String(row.TRANSACTION_DESCRIPTION ?? '').trim();
       return {
         key: [date, row.Transaction_Type, team ?? '-', row.PLAYER_ID ?? 0, description].join('|'),
         date,
         type: row.Transaction_Type,
         team,
+        fromTeam: fact.fromTeam ?? null,
+        nbaPlayerId: Math.round(Number(row.PLAYER_ID)) || 0,
+        kind: fact.kind,
+        contract: fact.contract ?? null,
         description,
         includesPicks: PICKS.test(description),
       };
@@ -86,8 +102,79 @@ export function movesReport({
     '',
     ...lines,
     '',
-    `${moves.length} move${moves.length === 1 ? '' : 's'} in total since ${since}. New Worlds and the Sandbox do not include them yet.`,
+    `${moves.length} move${moves.length === 1 ? '' : 's'} in total since ${since}. New Worlds and the Sandbox include them after the next refresh.`,
     '',
     `<!-- nba-moves-reported: ${all.join(',')} -->`,
   ].join('\n');
+}
+
+/** Every team a move touched: the acting team, and for trades the other side. */
+export function teamsTouchedBy(moves: readonly NewMove[]): string[] {
+  const teams = new Set<string>();
+  for (const move of moves) {
+    if (move.team) teams.add(move.team);
+    if (move.fromTeam) teams.add(move.fromTeam);
+  }
+  return [...teams].sort();
+}
+
+const normalized = (text: string) =>
+  text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ');
+
+/**
+ * Moves the rosters do not show yet. For each player,
+ * his latest roster move in the window decides where he should be: signed,
+ * re-signed, claimed, converted or traded to a team means on it (and, for a
+ * trade, off the sending team); waived means off the waiving team. A 10-day
+ * contract counts only for its ten days. A move whose player cannot be
+ * identified (NBA ID first, then a unique name on some roster) is listed as
+ * not identified, so it is never silently passed.
+ */
+export function unreflectedMoves({
+  moves,
+  rosters,
+  idByNbaId,
+  today,
+}: {
+  moves: readonly NewMove[];
+  /** Team code to its rostered players. */
+  rosters: Readonly<Record<string, readonly { playerId: string; name: string }[]>>;
+  idByNbaId: ReadonlyMap<number, string>;
+  /** YYYY-MM-DD */
+  today: string;
+}): { move: NewMove; reason: 'not-reflected' | 'not-identified' }[] {
+  const everyone = Object.values(rosters).flat();
+  const identify = (move: NewMove): string | null => {
+    const known = idByNbaId.get(move.nbaPlayerId);
+    if (known) return known;
+    const text = ` ${normalized(move.description)} `;
+    const named = [...new Set(everyone.filter((player) => text.includes(` ${normalized(player.name)} `)).map((player) => player.playerId))];
+    return named.length === 1 ? named[0] : null;
+  };
+  const daysAfter = (date: string, days: number) =>
+    new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  // The latest move per player decides.
+  const latest = new Map<number, NewMove>();
+  for (const move of [...moves].sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key))) {
+    if (!move.nbaPlayerId || move.kind === 'other') continue;
+    latest.set(move.nbaPlayerId, move);
+  }
+  const problems: { move: NewMove; reason: 'not-reflected' | 'not-identified' }[] = [];
+  for (const move of latest.values()) {
+    // A 10-day contract that has ended asks nothing of the rosters.
+    if (move.kind !== 'waived' && move.kind !== 'traded' && move.contract === '10-day' && daysAfter(move.date, 10) < today)
+      continue;
+    const playerId = identify(move);
+    if (!playerId) {
+      problems.push({ move, reason: 'not-identified' });
+      continue;
+    }
+    const on = (team: string | null) => !!team && (rosters[team] ?? []).some((player) => player.playerId === playerId);
+    let reflected: boolean;
+    if (move.kind === 'waived') reflected = !on(move.team);
+    else if (move.kind === 'traded') reflected = on(move.team) && !on(move.fromTeam);
+    else reflected = on(move.team);
+    if (!reflected) problems.push({ move, reason: 'not-reflected' });
+  }
+  return problems;
 }

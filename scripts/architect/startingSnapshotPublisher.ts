@@ -69,27 +69,71 @@ async function readPackage(db: Firestore, kind: 'financial' | 'draft', digest: s
   return bytes;
 }
 
+/**
+ * Brings the current packages up to date before the checks run (the data
+ * refresh, startingDataRefresh.ts). Returns null when nothing changed.
+ */
+export type SnapshotRefresh = (base: {
+  financial: Record<string, unknown>;
+  draftBytes: Buffer;
+}) => Promise<{
+  financial: Record<string, unknown>;
+  draftBytes: Buffer;
+  summary: Record<string, unknown>;
+  /** Years of service for players new since the years-of-service file. */
+  yearsOfService?: YearsOfServiceRecord[];
+  /** The NBA contract history at the refresh date. */
+  contractHistory?: NbaContractHistoryFile;
+} | null>;
+
 /** Everything a snapshot needs, checked; nothing is written. */
 export async function prepareStartingSnapshot(args: {
   db: Firestore;
   data: SnapshotData;
   /** Used only before the first snapshot: the deployment's current pins. */
   bootstrap?: { financialSha256: string; draftSha256: string };
+  refresh?: SnapshotRefresh;
 }) {
   const current = await readCurrentStartingSnapshot(args.db);
   const base = current ?? (args.bootstrap ? { ...args.bootstrap, snapshotId: null } : null);
   if (!base) throw new Error('No current snapshot, and no bootstrap pins were given.');
   const baseFinancial = await readPackage(args.db, 'financial', base.financialSha256);
-  const draftBytes = await readPackage(args.db, 'draft', base.draftSha256);
+  const currentDraftBytes = await readPackage(args.db, 'draft', base.draftSha256);
 
-  const baseFinancialJson = JSON.parse(baseFinancial.toString('utf8'));
+  const currentFinancialJson = JSON.parse(baseFinancial.toString('utf8'));
+  const refreshed = args.refresh
+    ? await args.refresh({ financial: currentFinancialJson, draftBytes: currentDraftBytes })
+    : null;
+  // A snapshot made by a refresh has players and dates newer than the data
+  // files (years of service, contract history, free agents). With nothing new
+  // to refresh, those files cannot check it again: it stands as published.
+  if (!refreshed && current && String(currentFinancialJson.asOf).slice(0, 10) > args.data.contractHistory.throughDate)
+    return {
+      current,
+      unchanged: true,
+      input: null,
+      summary: {
+        snapshotId: current.snapshotId,
+        previousSnapshotId: current.snapshotId,
+        kept: `The current snapshot is from a refresh (${String(currentFinancialJson.asOf).slice(0, 10)}), newer than the data files (${args.data.contractHistory.throughDate}); no new moves, so it stays.`,
+        refresh: null,
+      },
+    } as const;
+  const baseFinancialJson = refreshed?.financial ?? currentFinancialJson;
+  const draftBytes = refreshed?.draftBytes ?? currentDraftBytes;
+  const yearsOfServiceRecords = [
+    ...args.data.yearsOfService.players,
+    ...(refreshed?.yearsOfService ?? []).filter(
+      (record) => !args.data.yearsOfService.players.some((known) => known.playerId === record.playerId)
+    ),
+  ];
   const corrected = correctWorldFinancialPackage(
     baseFinancialJson,
-    args.data.yearsOfService.players,
+    yearsOfServiceRecords,
     playersWithLastSeasonContract(args.data.june5Release, String(baseFinancialJson.seasonId))
   );
   const yearsOfService = new Map(
-    args.data.yearsOfService.players.map((record) => [record.playerId, record.yearsOfService])
+    yearsOfServiceRecords.map((record) => [record.playerId, record.yearsOfService])
   );
   // Rights history for each current-Season cap hold (startingRights.ts).
   const withRights = args.data.holdRights
@@ -103,7 +147,7 @@ export async function prepareStartingSnapshot(args: {
       })
     : corrected.financial;
   const extended = await withExtensionEvidence(withRights, {
-    history: args.data.contractHistory,
+    history: refreshed?.contractHistory ?? args.data.contractHistory,
     yearsOfService,
     league: args.data.leagueSeason,
     optionDecisions: args.data.optionDecisions,
@@ -123,11 +167,17 @@ export async function prepareStartingSnapshot(args: {
   // Source check, scrub and parity, then the free-agent pool.
   const built = await buildPublicSandboxStart({ financialBytes, draftBytes });
   const parityDocuments = assertStartParity(built);
+  const rosteredPlayerIds = new Set(built.start.contracts.records.map((record) => record.playerId));
+  // A refresh signs some pool players; they leave the pool. Without a
+  // refresh a rostered pool player is still a data error (the check below).
+  const poolPlayers = refreshed
+    ? args.data.freeAgents.players.filter((player) => !rosteredPlayerIds.has(player.playerId))
+    : args.data.freeAgents.players;
   const freeAgents = await buildSandboxFreeAgents({
     june5Release: args.data.june5Release,
-    players: args.data.freeAgents.players,
+    players: poolPlayers,
     yearsOfService,
-    rosteredPlayerIds: new Set(built.start.contracts.records.map((record) => record.playerId)),
+    rosteredPlayerIds,
   });
 
   // The snapshot's name comes from its contents.
@@ -165,6 +215,7 @@ export async function prepareStartingSnapshot(args: {
       freeAgentsWithYearsOfService: freeAgents.filter((agent) => agent.bio.yearsOfService != null)
         .length,
       parityDocuments,
+      refresh: refreshed?.summary ?? null,
     },
   };
 }
@@ -174,12 +225,13 @@ export async function publishNextStartingSnapshot(args: {
   db: Firestore;
   data: SnapshotData;
   bootstrap?: { financialSha256: string; draftSha256: string };
+  refresh?: SnapshotRefresh;
   publishedBy: string;
   now: () => string;
   dryRun?: boolean;
 }) {
   const prepared = await prepareStartingSnapshot(args);
-  if (prepared.unchanged || args.dryRun)
+  if (!prepared.input || prepared.unchanged || args.dryRun)
     return { published: false, unchanged: prepared.unchanged, ...prepared.summary };
   const result = await publishStartingSnapshot(args.db, {
     ...prepared.input,

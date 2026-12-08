@@ -1,7 +1,9 @@
 name: Architect starting snapshots
 # Publishes the next starting snapshot (new Worlds and fresh Sandboxes) to
 # Firestore and moves the current reference to it. It runs after changes to
-# the collected starting data reach main, daily, or on demand. Every check in
+# the collected starting data reach main, daily, or on demand. First it
+# rebuilds the teams the NBA's moves touched since the current data's date
+# from the salary site's pages (startingDataRefresh.ts). Every check in
 # scripts/architect/startingSnapshotPublisher.ts must pass first; when nothing
 # changed, nothing is written. Earlier snapshots are never changed, so saved
 # Worlds are unaffected. Roll back with the move-to input.
@@ -21,6 +23,8 @@ on:
       - scripts/architect/worldPackageCorrections.ts
       - scripts/architect/sandboxMleSlots.ts
       - scripts/architect/startingSnapshotPublisher.ts
+      - scripts/architect/startingDataRefresh.ts
+      - scripts/architect/nbaNewMoves.ts
       - functions/src/architect/startingSnapshots.ts
   schedule:
     - cron: '17 11 * * *'
@@ -34,6 +38,10 @@ on:
         description: Roll back - make this existing snapshot current (optional)
         type: string
         default: ''
+      refresh:
+        description: First rebuild the teams with new NBA moves from the salary site
+        type: boolean
+        default: true
 permissions: {}
 concurrency:
   group: architect-starting-snapshots
@@ -42,7 +50,7 @@ jobs:
   publish:
     if: github.repository_id == '997820257' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 45
     environment: starting-snapshots
     permissions:
       contents: read
@@ -60,7 +68,7 @@ jobs:
         if: inputs.move-to == ''
         env:
           FIRESTORE_EMULATOR_HOST: ''
-        run: node --import tsx --test --test-reporter=dot tests/tooling/worldPackageCorrections.node-test.ts tests/tooling/nbaYearsOfService.node-test.ts
+        run: node --import tsx --test --test-reporter=dot tests/tooling/worldPackageCorrections.node-test.ts tests/tooling/nbaYearsOfService.node-test.ts tests/tooling/nbaNewMoves.node-test.ts
       - name: Obtain Firestore access for starting snapshots
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         with:
@@ -71,6 +79,8 @@ jobs:
       - name: Publish (or check, or roll back)
         env:
           DRY_RUN: ${{ inputs.dry-run && '--dry-run' || '' }}
+          # Scheduled runs and pushes refresh; a manual run can turn it off.
+          REFRESH: ${{ (github.event_name != 'workflow_dispatch' || inputs.refresh) && '--refresh' || '' }}
           MOVE_TO: ${{ inputs.move-to }}
         run: |
           set -euo pipefail
@@ -80,7 +90,7 @@ jobs:
             exit 0
           fi
           # The pins live before the first snapshot; ignored once one exists.
-          npx tsx scripts/architect/publishStartingSnapshot.cli.ts --target=production $DRY_RUN \
+          npx tsx scripts/architect/publishStartingSnapshot.cli.ts --target=production $DRY_RUN $REFRESH \
             --bootstrap-financial=577df3452b1c54cfcd80d14d96f7b1adb35dff2c967bf386c7171190eee05419 \
             --bootstrap-draft=43d725448133c416b93af0d82529cb3f6c6021a01be07a6030b493987ffbf331 \
             | tee "$RUNNER_TEMP/result.json"
