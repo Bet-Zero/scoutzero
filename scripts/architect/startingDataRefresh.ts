@@ -85,6 +85,45 @@ function carriedHardCapCorrection(team: Json) {
   return { level, evidence: triggeredBy.replace(/^SIMULATION:\s*/, '') };
 }
 
+export const STALE_HOLD_PREFIX = 'tmp_stale_hold_';
+
+/** Last name and the first name's first three letters (Zach/Zack), for "First Last" or "Last, First"; suffixes ignored. */
+function nameKey(name: string): string | null {
+  const [last, first] = name.includes(',') ? name.split(',').map((part) => part.trim()) : [name.trim().split(/\s+/).slice(1).join(' '), name.trim().split(/\s+/)[0]];
+  const words = (last ?? '').toLowerCase().replace(/[^a-z\s-]/g, '').split(/[\s-]+/).filter((word) => word && !/^(jr|sr|ii|iii|iv|v)$/.test(word));
+  const start = (first ?? '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 3);
+  return words.length && start ? `${words[words.length - 1]}:${start}` : null;
+}
+
+/**
+ * A current-Season cap hold on a team page for a player the project has no
+ * record of had no contract last Season (every such contract is in the June 5
+ * release, whose players are all in the index). The publisher's existing rule
+ * (withoutStaleCapHolds) removes it and lowers Team Salary by its amount, as
+ * it did for the November 14 package; until then it gets a placeholder ID.
+ * Any other unidentified hold, or a hold for another Season, stops the run.
+ */
+export function placeholderStaleHolds(args: { raw: Doc; index: Record<string, unknown>; season: string; asOf: string; current: Doc }) {
+  const { raw, index, season, asOf, current } = args;
+  const holds: { playerId: string; playerName: string }[] = [];
+  for (const hold of (raw.capHolds ?? []) as Doc[]) {
+    try {
+      buildMaintenanceTeam({ ...raw, roster: [], deadCap: [], capHolds: [hold] } as never, index as never, season, asOf, current as never);
+    } catch (error) {
+      if (!/Unresolved team player identity in capHold/.test(String(error)) || (hold.season ?? season) !== season) throw error;
+      const playerName = String(hold.displayName);
+      // A known player under another spelling (Zach/Zack, a suffix) must not be
+      // dropped as stale: the same last name and first three letters stop the run.
+      const key = nameKey(playerName);
+      const lookalike = Object.entries(index).find(([, entry]) => nameKey(String((entry as Doc)?.fullName ?? '')) === key);
+      if (key && lookalike)
+        throw new Error(`${playerName}: unidentified cap hold looks like known player ${lookalike[0]}; add a name override instead of dropping it.`);
+      holds.push({ playerId: `${STALE_HOLD_PREFIX}${playerName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`, playerName });
+    }
+  }
+  return holds;
+}
+
 export type TeamRefreshReport = {
   teamCode: string;
   joined: string[];
@@ -93,6 +132,8 @@ export type TeamRefreshReport = {
   teamSalaryBefore: number | null;
   teamSalary: number;
   pagesCollected: number;
+  /** Current-Season holds for players with no contract last Season; the publisher removes them. */
+  staleCapHolds: string[];
 };
 
 export type FetchPage = (url: string) => Promise<string>;
@@ -183,7 +224,9 @@ export async function refreshTeams({
       const [last, first] = String(entry.displayName ?? '').split(', ');
       index[newId] = { fullName: first ? `${first} ${last}` : String(entry.displayName ?? newId), salarySwishSlug: pageSlug };
     }
-    const baseDoc = buildMaintenanceTeam(raw as never, index as never, season, asOf, current as never) as Doc;
+    const staleHolds = placeholderStaleHolds({ raw, index, season, asOf, current });
+    const retainedForPage = { ...current, capHolds: [...((current.capHolds as Doc[]) ?? []), ...staleHolds] };
+    const baseDoc = buildMaintenanceTeam(raw as never, index as never, season, asOf, retainedForPage as never) as Doc;
     let pages = 1;
 
     // Every rostered player's page: the team is rebuilt from today's source only.
@@ -268,6 +311,7 @@ export async function refreshTeams({
       teamSalaryBefore: Number((current.totals as Doc)?.totalSalary ?? NaN) || null,
       teamSalary: built.report.teamSalary,
       pagesCollected: pages,
+      staleCapHolds: staleHolds.map((hold) => hold.playerName),
     });
   }
 
