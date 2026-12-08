@@ -70,6 +70,8 @@ export type MutationPlayerBioLike = {
   height?: number | string | null;
   weight?: number | string | null;
   dob?: string | null;
+  /** A Sandbox free agent's birthdate, e.g. "Aug 28, 1986" (Over-38 rule). */
+  birthdate?: string | null;
   birthplace?: string | null;
   nationality?: string | null;
   shoots?: string | null;

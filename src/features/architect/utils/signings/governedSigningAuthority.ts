@@ -36,6 +36,8 @@ const GOVERNED_SIGNING_BASE_CANON_LEAVES = Object.freeze([
 const METHOD_CANON_LEAVES: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
     CAP_SPACE_OR_RIGHTS: Object.freeze([]),
+    // Its rules are checked by governedBirdResign.ts from the rights history.
+    BIRD_RIGHTS: Object.freeze([]),
     MINIMUM: Object.freeze([
       'CBA2-C13.4',
       'CBA2-C13.6',

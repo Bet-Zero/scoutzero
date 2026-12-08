@@ -102,6 +102,8 @@ export function normalizeCurrentStatePlayerBio(
   const height = toOptionalNumberish(record.height);
   const weight = toOptionalNumberish(record.weight);
   const dob = toOptionalTrimmedString(record.dob);
+  // A Sandbox free agent's birthdate (sandboxFreeAgents); the Over-38 rule reads it.
+  const birthdate = toOptionalTrimmedString(record.birthdate);
   const birthplace = toOptionalTrimmedString(record.birthplace);
   const nationality = toOptionalTrimmedString(record.nationality);
   const shoots = toOptionalTrimmedString(record.shoots);
@@ -143,6 +145,9 @@ export function normalizeCurrentStatePlayerBio(
   }
   if (dob !== undefined) {
     normalized.dob = dob;
+  }
+  if (birthdate !== undefined) {
+    normalized.birthdate = birthdate;
   }
   if (birthplace !== undefined) {
     normalized.birthplace = birthplace;

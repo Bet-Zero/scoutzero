@@ -230,6 +230,14 @@ export const buildSigningGuardrails = (
       raisePct: 0.05,
       maxYears: 2,
     },
+    // The widest Bird limits (Full Bird); the saved re-sign is checked
+    // against the player's own Bird type (governedBirdResign.ts).
+    'Bird Rights': {
+      source: 'Bird Rights',
+      maxFirstYear: null,
+      raisePct: 0.08,
+      maxYears: 5,
+    },
     Minimum: {
       source: 'Minimum',
       maxFirstYear: minFirstYear || capSettings.minimumSalary || null,
