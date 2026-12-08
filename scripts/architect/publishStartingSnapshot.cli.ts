@@ -26,7 +26,12 @@ import { createHash } from 'node:crypto';
 import { NBA_PLAYER_MOVEMENT_URL, type MovementRow } from './nbaContractHistory';
 import { NBA_HEADERS } from './nbaYearsOfService';
 import { newMovesSince, teamsTouchedBy } from './nbaNewMoves';
-import { redateDraftPackage, refreshTeams, yearsOfServiceForNewPlayers } from './startingDataRefresh';
+import {
+  redateDraftPackage,
+  refreshContractHistory,
+  refreshTeams,
+  yearsOfServiceForNewPlayers,
+} from './startingDataRefresh';
 import type { SnapshotRefresh } from './startingSnapshotPublisher';
 
 const args = process.argv.slice(2);
@@ -118,7 +123,21 @@ const refresh: SnapshotRefresh | undefined = args.includes('--refresh')
         knownNbaIds: json('player-scrape/shared/nba_ids_cache.json'),
         throughSeason: yosFile.throughSeason,
       });
+      const nbaIds = new Map<string, number | null>([
+        ...(yosFile.players as { playerId: string; nbaId?: number | null }[]).map(
+          (record) => [record.playerId, record.nbaId ?? null] as const
+        ),
+        ...newYearsOfService.map((record) => [record.playerId, record.nbaId] as const),
+      ]);
+      const contractHistory = await refreshContractHistory({
+        history: json(`scripts/architect/data/nba-contract-history-${dataDate}.json`),
+        financial: result.financial,
+        rows,
+        throughDate: asOf.slice(0, 10),
+        nbaIds,
+      });
       return {
+        contractHistory,
         yearsOfService: newYearsOfService,
         financial: result.financial,
         draftBytes: redateDraftPackage(draftBytes, asOf),

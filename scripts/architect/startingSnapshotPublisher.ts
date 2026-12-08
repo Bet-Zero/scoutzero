@@ -82,6 +82,8 @@ export type SnapshotRefresh = (base: {
   summary: Record<string, unknown>;
   /** Years of service for players new since the years-of-service file. */
   yearsOfService?: YearsOfServiceRecord[];
+  /** The NBA contract history at the refresh date. */
+  contractHistory?: NbaContractHistoryFile;
 } | null>;
 
 /** Everything a snapshot needs, checked; nothing is written. */
@@ -130,7 +132,7 @@ export async function prepareStartingSnapshot(args: {
       })
     : corrected.financial;
   const extended = await withExtensionEvidence(withRights, {
-    history: args.data.contractHistory,
+    history: refreshed?.contractHistory ?? args.data.contractHistory,
     yearsOfService,
     league: args.data.leagueSeason,
     optionDecisions: args.data.optionDecisions,

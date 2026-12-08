@@ -33,6 +33,14 @@ import {
   loadNbaIndex,
   matchNbaId,
 } from './nbaYearsOfService';
+import {
+  fetchExtensionAwards,
+  fetchTeamSeasons,
+  matchingSigning,
+  transactionsByPlayer,
+  type MovementRow,
+} from './nbaContractHistory';
+import type { NbaContractHistoryFile } from './contractExtensionEvidence';
 import type { YearsOfServiceRecord } from './worldPackageCorrections';
 
 type Json = Record<string, unknown>;
@@ -129,7 +137,9 @@ export async function refreshTeams({
   const rebuilt: Record<string, Json> = {};
   const reports: TeamRefreshReport[] = [];
 
-  const collectPlayer = async (playerId: string, teamCode: string, url: string) => {
+  // `record`: a rostered player's page becomes a contract record; a page read
+  // only for dead money does not (he may now be under contract elsewhere).
+  const collectPlayer = async (playerId: string, teamCode: string, url: string, record = true) => {
     const html = await fetchPage(url);
     const capturedAt = new Date();
     const doc = (await parsePlayer(html, {
@@ -139,6 +149,7 @@ export async function refreshTeams({
       asOf: new Date(asOf),
       capturedAt,
     })) as Doc;
+    if (!record) return doc;
     const artifactContent = JSON.stringify(doc);
     const artifactSha256 = sha(artifactContent);
     added.push({
@@ -198,7 +209,8 @@ export async function refreshTeams({
         deadMoneyDocs[playerId] = await collectPlayer(
           playerId,
           'FREE',
-          `${SALARY_SITE}/players/${index[playerId].salarySwishSlug}`
+          `${SALARY_SITE}/players/${index[playerId].salarySwishSlug}`,
+          false
         );
         pages += 1;
       }
@@ -235,6 +247,14 @@ export async function refreshTeams({
     const id = (value: unknown) => String(typeof value === 'string' ? value : (value as Doc)?.id ?? (value as Doc)?.playerId);
     const before = new Set(((current.roster as unknown[]) ?? []).map(id));
     const after = new Set((baseDoc.roster as string[]) ?? []);
+    // A player who left (waived, traded): his old contract record names this
+    // team, so his current page (free agent or new team) is recorded too.
+    for (const playerId of [...before].filter((value) => !after.has(value))) {
+      const leftSlug = index[playerId]?.salarySwishSlug;
+      if (!leftSlug) throw new Error(`${teamCode}: ${playerId} left but has no salary-site page on record.`);
+      await collectPlayer(playerId, 'FREE', `${SALARY_SITE}/players/${leftSlug}`);
+      pages += 1;
+    }
     const deadBefore = new Set(((current.deadCap as Doc[]) ?? []).map((entry) => String(entry.playerId)));
     rebuilt[teamCode] = built.team as unknown as Json;
     reports.push({
@@ -369,4 +389,85 @@ export async function yearsOfServiceForNewPlayers({
     }
   }
   return records;
+}
+
+/**
+ * The NBA contract history at the refresh date, for every rostered player.
+ * Transactions come from the move feed through `throughDate` for everyone
+ * (one download); awards and teams by season are season facts, fetched only
+ * for players the earlier file lacks. Each contract is cross-checked against
+ * the NBA signings as in buildNbaContractHistory.cli.ts.
+ */
+export async function refreshContractHistory({
+  history,
+  financial,
+  rows,
+  throughDate,
+  nbaIds,
+}: {
+  history: NbaContractHistoryFile & { throughSeason?: string };
+  financial: Json;
+  rows: readonly MovementRow[];
+  throughDate: string;
+  /** NBA IDs by player (history, years-of-service file, new players). */
+  nbaIds: ReadonlyMap<string, number | null>;
+}): Promise<NbaContractHistoryFile & { throughSeason?: string }> {
+  const throughSeason = String(history.throughSeason ?? '');
+  if (!/^\d{4}-\d{2}$/.test(throughSeason)) throw new Error('The contract history file has no throughSeason.');
+  const byPlayer = transactionsByPlayer(rows, throughDate);
+  const release = JSON.parse((financial.contractRelease as { artifact: string }).artifact) as ContractSourceRelease;
+  const contractsByPlayer = new Map<string, ContractSourceRelease['records']>();
+  for (const record of release.records)
+    contractsByPlayer.set(record.playerId, [...(contractsByPlayer.get(record.playerId) ?? []), record]);
+  const earlier = new Map(history.players.map((player) => [player.playerId, player as Doc]));
+  const players: Doc[] = [];
+  for (const playerId of [...contractsByPlayer.keys()].sort()) {
+    const before = earlier.get(playerId);
+    const nbaId = (before?.nbaId as number | null | undefined) ?? nbaIds.get(playerId) ?? null;
+    let awards = before?.awards ?? null;
+    let teamSeasons = before?.teamSeasons ?? null;
+    if (!before && nbaId) {
+      try {
+        awards = await fetchExtensionAwards(nbaId, throughSeason);
+        teamSeasons = await fetchTeamSeasons(nbaId, throughSeason);
+      } catch {
+        awards = null;
+        teamSeasons = null;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 700));
+    }
+    const transactions = nbaId ? byPlayer.get(nbaId) ?? [] : [];
+    const contracts = (contractsByPlayer.get(playerId) ?? []).map((record) => {
+      const terms = record.resultingState.terms as Doc;
+      const signingDate = (terms.signingDate?.value as string | undefined) ?? null;
+      const signing = matchingSigning(transactions, signingDate);
+      const nbaExtension = signing?.contract === 'veteran-extension' || signing?.contract === 'rookie-scale-extension';
+      return {
+        contractId: record.contractId,
+        signingDate,
+        salarySiteExtension: Boolean(terms.isExtension),
+        nbaSigning: signing ? { date: signing.date, team: signing.team, contract: signing.contract } : null,
+        check: !signingDate
+          ? 'no-signing-date'
+          : !signing
+            ? 'no-nba-signing'
+            : Boolean(terms.isExtension) === nbaExtension
+              ? 'agree'
+              : 'kind-differs',
+      };
+    });
+    const displayName =
+      before?.displayName ??
+      Object.values(financial.teams as Record<string, Json>)
+        .flatMap((team) => (team.players as Doc[]) ?? [])
+        .find((player) => String(player.id ?? player.playerId) === playerId)?.displayName ??
+      playerId;
+    players.push({ playerId, displayName, nbaId, transactions, awards, teamSeasons, contracts });
+  }
+  return {
+    ...history,
+    throughDate,
+    checkedAt: throughDate,
+    players: players as NbaContractHistoryFile['players'],
+  };
 }
