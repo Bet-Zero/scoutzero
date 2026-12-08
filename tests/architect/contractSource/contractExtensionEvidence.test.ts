@@ -125,12 +125,15 @@ describe('option decisions and missing NBA records at a refresh', () => {
     expect(supplementsOf(result.financial).optionDecisions).toBeDefined();
   });
 
-  it('drops a recorded decision once the pages show the same decision', async () => {
+  it('drops a recorded decision once the pages show the same decision, keeping the option rules on', async () => {
     const result = await withExtensionEvidence(
       await basePackage({ option: 'TO', optionUsed: false, optionDecisionDate: 'Jun 29, 2026' }),
       { ...data, optionDecisions: decision as never }
     );
-    expect(supplementsOf(result.financial).optionDecisions).toBeUndefined();
+    // The supplement stays (it turns on the CBA option deadlines and terms), with no decisions left.
+    const kept = supplementsOf(result.financial).optionDecisions;
+    expect(kept).toBeDefined();
+    expect(JSON.parse(kept.artifactContent)).toEqual({ decisions: [] });
   });
 
   it('stops when the pages show the opposite decision', async () => {

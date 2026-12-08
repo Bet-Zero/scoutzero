@@ -97,7 +97,7 @@ export function extensionSupplements(args: {
     );
   });
   return {
-    ...(args.optionDecisions && pendingDecisions.length
+    ...(args.optionDecisions
       ? {
           optionDecisions: observation(
             {

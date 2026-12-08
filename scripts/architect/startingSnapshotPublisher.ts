@@ -104,6 +104,21 @@ export async function prepareStartingSnapshot(args: {
   const refreshed = args.refresh
     ? await args.refresh({ financial: currentFinancialJson, draftBytes: currentDraftBytes })
     : null;
+  // A snapshot made by a refresh has players and dates newer than the data
+  // files (years of service, contract history, free agents). With nothing new
+  // to refresh, those files cannot check it again: it stands as published.
+  if (!refreshed && current && String(currentFinancialJson.asOf).slice(0, 10) > args.data.contractHistory.throughDate)
+    return {
+      current,
+      unchanged: true,
+      input: null,
+      summary: {
+        snapshotId: current.snapshotId,
+        previousSnapshotId: current.snapshotId,
+        kept: `The current snapshot is from a refresh (${String(currentFinancialJson.asOf).slice(0, 10)}), newer than the data files (${args.data.contractHistory.throughDate}); no new moves, so it stays.`,
+        refresh: null,
+      },
+    } as const;
   const baseFinancialJson = refreshed?.financial ?? currentFinancialJson;
   const draftBytes = refreshed?.draftBytes ?? currentDraftBytes;
   const yearsOfServiceRecords = [
@@ -216,7 +231,7 @@ export async function publishNextStartingSnapshot(args: {
   dryRun?: boolean;
 }) {
   const prepared = await prepareStartingSnapshot(args);
-  if (prepared.unchanged || args.dryRun)
+  if (!prepared.input || prepared.unchanged || args.dryRun)
     return { published: false, unchanged: prepared.unchanged, ...prepared.summary };
   const result = await publishStartingSnapshot(args.db, {
     ...prepared.input,

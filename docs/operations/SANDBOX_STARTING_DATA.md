@@ -113,11 +113,17 @@ default; a manual run can turn it off). Before the checks it:
 
 Then every move in that window must show on the rebuilt rosters: signed,
 claimed or traded players on their new team, waived players off theirs (a
-10-day deal only during its ten days). If the salary site has not caught up,
+10-day deal only during its ten days; a player whose last move is an ended
+10-day deal needs nothing). If the salary site has not caught up,
 the run stops and nothing is published; the next run tries again. A move whose
 player cannot be identified also stops it: add his NBA ID to
 `player-scrape/shared/nba_ids_cache.json`. Then every existing check runs and
 the snapshot publishes.
+
+Once a refresh has published, the current snapshot is newer than the committed
+data files (years of service, contract history, free-agent pool). A later run
+with no new moves, or with refresh off, keeps that snapshot as it is instead of
+re-checking it against the older files. A run with new moves builds on it.
 
 Draft picks are not in the move feed: a move with picks is flagged on the
 issue, pick ownership stays as it was, and the draft data carries a visible

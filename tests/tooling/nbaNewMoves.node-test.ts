@@ -110,3 +110,17 @@ test('roster check: a stale page (move not shown yet) is caught; a current one p
   const unknown = unreflectedMoves({ moves, rosters: { PHX: [], NOP: [], SAC: [] }, idByNbaId: new Map(), today: '2026-12-08' });
   assert.ok(unknown.some((problem) => problem.reason === 'not-identified'));
 });
+
+test('roster check: a player whose last move is an ended 10-day deal needs nothing, even unidentified', async () => {
+  const { unreflectedMoves } = await import('../../scripts/architect/nbaNewMoves.ts');
+  const moves = newMovesSince(
+    [
+      row({ Transaction_Type: 'Waive', TRANSACTION_DATE: '2026-11-10T00:00:00', TRANSACTION_DESCRIPTION: 'Los Angeles Lakers waived center Lawson Lovering.', TEAM_ID: 1610612747, PLAYER_ID: 4 }),
+      row({ TRANSACTION_DATE: '2026-11-27T00:00:00', TRANSACTION_DESCRIPTION: 'Memphis Grizzlies signed center Lawson Lovering to a 10-Day Contract.', TEAM_ID: 1610612763, PLAYER_ID: 4 }),
+    ],
+    '2026-11-07'
+  );
+  assert.deepEqual(unreflectedMoves({ moves, rosters: { LAL: [], MEM: [] }, idByNbaId: new Map(), today: '2026-12-08' }), []);
+  // While the deal runs, he must be identified and on the roster.
+  assert.equal(unreflectedMoves({ moves, rosters: { LAL: [], MEM: [] }, idByNbaId: new Map(), today: '2026-12-01' })[0]?.reason, 'not-identified');
+});

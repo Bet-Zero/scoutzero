@@ -151,25 +151,28 @@ export function unreflectedMoves({
     const named = [...new Set(everyone.filter((player) => text.includes(` ${normalized(player.name)} `)).map((player) => player.playerId))];
     return named.length === 1 ? named[0] : null;
   };
-  const latest = new Map<string, NewMove>();
-  const problems: { move: NewMove; reason: 'not-reflected' | 'not-identified' }[] = [];
+  const daysAfter = (date: string, days: number) =>
+    new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  // The latest move per player decides.
+  const latest = new Map<number, NewMove>();
   for (const move of [...moves].sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key))) {
     if (!move.nbaPlayerId || move.kind === 'other') continue;
+    latest.set(move.nbaPlayerId, move);
+  }
+  const problems: { move: NewMove; reason: 'not-reflected' | 'not-identified' }[] = [];
+  for (const move of latest.values()) {
+    // A 10-day contract that has ended asks nothing of the rosters.
+    if (move.kind !== 'waived' && move.kind !== 'traded' && move.contract === '10-day' && daysAfter(move.date, 10) < today)
+      continue;
     const playerId = identify(move);
     if (!playerId) {
       problems.push({ move, reason: 'not-identified' });
       continue;
     }
-    latest.set(playerId, move);
-  }
-  const daysAfter = (date: string, days: number) =>
-    new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-  for (const [playerId, move] of latest) {
     const on = (team: string | null) => !!team && (rosters[team] ?? []).some((player) => player.playerId === playerId);
     let reflected: boolean;
     if (move.kind === 'waived') reflected = !on(move.team);
     else if (move.kind === 'traded') reflected = on(move.team) && !on(move.fromTeam);
-    else if (move.contract === '10-day' && daysAfter(move.date, 10) < today) continue;
     else reflected = on(move.team);
     if (!reflected) problems.push({ move, reason: 'not-reflected' });
   }
