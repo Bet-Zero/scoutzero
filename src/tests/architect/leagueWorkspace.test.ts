@@ -10,7 +10,9 @@ vi.mock('@/features/architect/GMDashboard/hooks/useArchitectState.helpers', () =
   readPersistedActiveWorldId: vi.fn(),
   resolveUsableActiveWorldId: vi.fn(),
 }));
-vi.mock('@/features/architect/utils/teamLoader', () => ({ getTeam: vi.fn() }));
+vi.mock('@/features/architect/utils/worldTeamData', () => ({
+  loadWorldTeamData: vi.fn(),
+}));
 vi.mock('@/features/architect/utils/worldManager', () => ({
   getWorldMetadata: vi.fn(),
 }));
@@ -23,6 +25,7 @@ vi.mock('@/features/architect/workspace/sandboxStore', () => ({
 }));
 
 import { openLeagueWorkspace } from '@/features/architect/shared/LeagueView/leagueWorkspace';
+import { resolveLeagueViewSeason } from '@/features/architect/shared/LeagueView/leagueViewModel';
 
 const makeDeps = (storedWorldId: string | null, usable: boolean) => {
   const readTeam = vi.fn(async (scopeId: string, code: string) => ({
@@ -37,8 +40,9 @@ const makeDeps = (storedWorldId: string | null, usable: boolean) => {
       openSandbox: vi.fn(async () => ({ scopeId: 'sandbox:browser-1' })),
       readMetadata: vi.fn(async (scopeId: string) =>
         scopeId.startsWith('sandbox:')
-          ? { worldName: 'Sandbox', asOfDate: '2026-12-08' }
-          : { worldName: 'My World', asOfDate: '2026-11-01' }
+          ? { worldName: 'Sandbox', asOfDate: '2026-12-08', currentSeason: '2026-27' }
+          : // A World still in an earlier season than the calendar.
+            { worldName: 'My World', asOfDate: '2026-03-01', currentSeason: '2025-26' }
       ),
       readTeam,
     },
@@ -54,6 +58,7 @@ describe('openLeagueWorkspace', () => {
       kind: 'sandbox',
       scopeId: 'sandbox:browser-1',
       asOfDate: '2026-12-08',
+      seasonEndYear: 2027,
     });
     await workspace.readTeam('ATL');
     expect(readTeam).toHaveBeenCalledWith('sandbox:browser-1', 'ATL');
@@ -67,7 +72,8 @@ describe('openLeagueWorkspace', () => {
       kind: 'world',
       scopeId: 'world-7',
       worldName: 'My World',
-      asOfDate: '2026-11-01',
+      asOfDate: '2026-03-01',
+      seasonEndYear: 2026,
     });
     expect(deps.openSandbox).not.toHaveBeenCalled();
     await workspace.readTeam('BOS');
@@ -89,5 +95,35 @@ describe('openLeagueWorkspace', () => {
     expect(deps.resolveUsableWorldId).not.toHaveBeenCalled();
     expect(workspace.kind).toBe('sandbox');
     expect(workspace.scopeId).toBe('sandbox:browser-1');
+  });
+
+  it("shows a saved World in its own season, not the calendar's", async () => {
+    const { deps } = makeDeps('world-7', true);
+    const workspace = await openLeagueWorkspace('user-1', deps);
+    const season = resolveLeagueViewSeason(workspace);
+
+    // The calendar default on 2026-12-09 would be 2026-27 (2027).
+    expect(season.endYear).toBe(2026);
+    expect(season.seasonCode).toBe('2025-26');
+    expect(season.asOfDate).toBe('2026-03-01');
+    expect(season.seasonSourceLabel).toBe("Saved World's current season");
+    expect(season.sourceBoundaryLabel).toBe(
+      'Saved World: My World, data through 2026-03-01'
+    );
+  });
+
+  it('uses the calendar season only when the workspace names none', async () => {
+    const { deps } = makeDeps(null, false);
+    deps.readMetadata.mockResolvedValueOnce({
+      worldName: 'Sandbox',
+      asOfDate: '2026-12-08',
+      currentSeason: null as unknown as string,
+    });
+    const workspace = await openLeagueWorkspace('user-1', deps);
+
+    expect(workspace.seasonEndYear).toBeNull();
+    expect(resolveLeagueViewSeason(workspace).seasonSourceLabel).toBe(
+      'Default current season'
+    );
   });
 });

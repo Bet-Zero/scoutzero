@@ -157,6 +157,7 @@ describe('LeagueView loading-boundary behavior', () => {
       scopeId: 'sandbox:test',
       worldName: null,
       asOfDate: '2026-12-08',
+      seasonEndYear: null,
       readTeam: workspaceMocks.readTeam,
     });
     workspaceMocks.readTeam.mockImplementation(
@@ -526,6 +527,7 @@ describe('LeagueView Step 2 closeout guardrails', () => {
       scopeId: 'sandbox:test',
       worldName: null,
       asOfDate: '2026-12-08',
+      seasonEndYear: null,
       readTeam: workspaceMocks.readTeam,
     });
     workspaceMocks.readTeam.mockImplementation(

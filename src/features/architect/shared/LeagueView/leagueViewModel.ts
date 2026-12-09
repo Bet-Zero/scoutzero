@@ -28,7 +28,7 @@ const LEAGUE_VIEW_OPENING_SOURCE_LABEL = 'Opening your Sandbox or saved World';
 
 type LeagueWorkspaceLabelSource = Pick<
   LeagueWorkspace,
-  'kind' | 'worldName' | 'asOfDate'
+  'kind' | 'worldName' | 'asOfDate' | 'seasonEndYear'
 >;
 
 const describeLeagueWorkspace = (workspace: LeagueWorkspaceLabelSource) => {
@@ -78,13 +78,21 @@ export const LEAGUE_VIEW_TOTAL_TEAMS = teamsList.length;
 export const resolveLeagueViewSeason = (
   workspace: LeagueWorkspaceLabelSource | null = null
 ): LeagueViewSeason => {
-  const endYear = getDefaultSeasonEndYear();
+  // A saved World or Sandbox is shown in its own current season, as the
+  // desk opens it; the calendar default applies only before one is open.
+  const workspaceEndYear = workspace?.seasonEndYear ?? null;
+  const endYear = workspaceEndYear ?? getDefaultSeasonEndYear();
 
   return {
     endYear,
     asOfDate: workspace?.asOfDate ?? null,
     seasonCode: toSeasonCode(endYear),
-    seasonSourceLabel: 'Default current season',
+    seasonSourceLabel:
+      workspaceEndYear === null
+        ? 'Default current season'
+        : workspace?.kind === 'world'
+          ? "Saved World's current season"
+          : "Sandbox's current season",
     sourceBoundaryLabel: workspace
       ? describeLeagueWorkspace(workspace)
       : LEAGUE_VIEW_OPENING_SOURCE_LABEL,

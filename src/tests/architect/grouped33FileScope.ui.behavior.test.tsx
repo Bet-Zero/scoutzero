@@ -168,6 +168,7 @@ vi.mock('@/features/architect/shared/LeagueView/leagueWorkspace', () => ({
     scopeId: 'sandbox:test',
     worldName: null,
     asOfDate: null,
+    seasonEndYear: null,
     readTeam: firebaseTeamPlanHelperMocks.loadTeamCapSheet,
   }),
 }));

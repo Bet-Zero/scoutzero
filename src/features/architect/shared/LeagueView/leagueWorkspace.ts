@@ -9,7 +9,7 @@ import {
   readPersistedActiveWorldId,
   resolveUsableActiveWorldId,
 } from '@/features/architect/GMDashboard/hooks/useArchitectState.helpers';
-import { getTeam } from '@/features/architect/utils/teamLoader';
+import { loadWorldTeamData } from '@/features/architect/utils/worldTeamData';
 import { getWorldMetadata } from '@/features/architect/utils/worldManager';
 import { openBrowserSandbox } from '@/features/architect/workspace/browserSandbox';
 import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
@@ -19,6 +19,8 @@ export type LeagueWorkspace = {
   scopeId: string;
   worldName: string | null;
   asOfDate: string | null;
+  /** The workspace's own current season (end year), as the desk opens it. */
+  seasonEndYear: number | null;
   readTeam: (teamCode: string) => Promise<unknown>;
 };
 
@@ -31,9 +33,19 @@ export type LeagueWorkspaceDeps = {
   openSandbox?: () => Promise<{ scopeId: string }>;
   readMetadata?: (
     scopeId: string
-  ) => Promise<{ worldName?: string | null; asOfDate?: string | null }>;
+  ) => Promise<{
+    worldName?: string | null;
+    asOfDate?: string | null;
+    currentSeason?: string | null;
+  }>;
   readTeam?: (scopeId: string, teamCode: string) => Promise<unknown>;
 };
+
+/** "2026-27" -> 2027, the same reading the desk uses for a World's season. */
+const seasonEndYearOf = (season: string | null | undefined): number | null =>
+  typeof season === 'string' && /^\d{4}-\d{2}$/.test(season)
+    ? Number(season.slice(0, 4)) + 1
+    : null;
 
 const readStoredWorldIdSafely = (userId: string): string | null => {
   try {
@@ -52,7 +64,8 @@ export const openLeagueWorkspace = async (
     deps.resolveUsableWorldId ?? resolveUsableActiveWorldId;
   const openSandbox = deps.openSandbox ?? openBrowserSandbox;
   const readMetadata = deps.readMetadata ?? getWorldMetadata;
-  const readTeam = deps.readTeam ?? getTeam;
+  // The team desk's own loader, so totals match the desk header exactly.
+  const readTeam = deps.readTeam ?? loadWorldTeamData;
 
   const storedWorldId = readStoredWorldId(userId);
   const worldId =
@@ -69,6 +82,7 @@ export const openLeagueWorkspace = async (
     scopeId,
     worldName: metadata?.worldName || null,
     asOfDate: metadata?.asOfDate || null,
+    seasonEndYear: seasonEndYearOf(metadata?.currentSeason),
     readTeam: (teamCode) => readTeam(scopeId, teamCode),
   };
 };
