@@ -124,6 +124,78 @@ export function placeholderStaleHolds(args: { raw: Doc; index: Record<string, un
   return holds;
 }
 
+/**
+ * The release after a refresh holds a contract record for every rostered
+ * player and for no one else. Only players on a rebuilt roster may get a
+ * different record: a player who left a team and is on no roster drops out
+ * (a free agent's page shows no current contract, and read as one it gives
+ * his oldest deal), and an untouched player's record is unchanged.
+ */
+export function assertReleaseMatchesRosters(args: {
+  before: readonly { playerId: string; contractId: string }[];
+  after: readonly { playerId: string; contractId: string }[];
+  rostered: ReadonlySet<string>;
+  rebuiltPlayers: ReadonlySet<string>;
+}) {
+  const contractsOf = (records: readonly { playerId: string; contractId: string }[]) => {
+    const byPlayer = new Map<string, string[]>();
+    for (const record of records) byPlayer.set(record.playerId, [...(byPlayer.get(record.playerId) ?? []), record.contractId]);
+    return new Map([...byPlayer].map(([playerId, ids]) => [playerId, ids.sort().join('|')]));
+  };
+  const was = contractsOf(args.before);
+  const now = contractsOf(args.after);
+  const withoutRecord = [...args.rostered].filter((playerId) => !now.has(playerId)).sort();
+  const notRostered = [...now.keys()].filter((playerId) => !args.rostered.has(playerId)).sort();
+  const changed = [...now]
+    .filter(([playerId, ids]) => was.get(playerId) !== ids && !args.rebuiltPlayers.has(playerId))
+    .map(([playerId]) => playerId)
+    .sort();
+  const problems = [
+    withoutRecord.length ? `rostered with no contract record: ${withoutRecord.join(', ')}` : '',
+    notRostered.length ? `contract records for players on no roster: ${notRostered.join(', ')}` : '',
+    changed.length ? `records changed for players not on a rebuilt roster: ${changed.join(', ')}` : '',
+  ].filter(Boolean);
+  if (problems.length) throw new Error(`The contract release does not match the rosters: ${problems.join('; ')}.`);
+}
+
+/**
+ * Players who join the Sandbox free-agent pool at a refresh: they left a
+ * rebuilt team, are on no roster now, and their latest NBA move is a waiver.
+ * Anyone else who left (retired, overseas, unknown) is reported, not added.
+ */
+export function waivedFreeAgents(args: {
+  /** Player and the rebuilt team he left. */
+  left: readonly { playerId: string; team: string }[];
+  rosters: Readonly<Record<string, readonly { playerId: string; name: string }[]>>;
+  moves: readonly NewMove[];
+  nbaIdOf: ReadonlyMap<string, number>;
+  names: ReadonlyMap<string, string>;
+}): { added: { playerId: string; displayName: string; lastTeam: string }[]; notAdded: string[] } {
+  const rostered = new Set(Object.values(args.rosters).flat().map((player) => player.playerId));
+  // The latest day's moves decide; a day that holds a waiver and anything else
+  // (signed and waived the same day: the feed has no time) is not a clear waiver.
+  const latestDay = new Map<number, { date: string; kinds: Set<string> }>();
+  for (const move of args.moves) {
+    if (!move.nbaPlayerId || move.kind === 'other') continue;
+    const seen = latestDay.get(move.nbaPlayerId);
+    if (!seen || move.date > seen.date) latestDay.set(move.nbaPlayerId, { date: move.date, kinds: new Set([move.kind]) });
+    else if (move.date === seen.date) seen.kinds.add(move.kind);
+  }
+  const latestKind = new Map(
+    [...latestDay].map(([nbaId, day]) => [nbaId, day.kinds.size === 1 ? [...day.kinds][0] : 'mixed'] as const)
+  );
+  const added: { playerId: string; displayName: string; lastTeam: string }[] = [];
+  const notAdded: string[] = [];
+  for (const { playerId, team } of [...args.left].sort((a, b) => a.playerId.localeCompare(b.playerId))) {
+    if (rostered.has(playerId) || added.some((player) => player.playerId === playerId)) continue;
+    const nbaId = args.nbaIdOf.get(playerId);
+    if (nbaId && latestKind.get(nbaId) === 'waived')
+      added.push({ playerId, displayName: args.names.get(playerId) ?? playerId, lastTeam: team });
+    else notAdded.push(playerId);
+  }
+  return { added, notAdded };
+}
+
 export type TeamRefreshReport = {
   teamCode: string;
   joined: string[];
@@ -164,7 +236,7 @@ export async function refreshTeams({
   /** The refresh instant, ISO UTC. */
   asOf: string;
   fetchPage: FetchPage;
-}): Promise<{ financial: Json; reports: TeamRefreshReport[] }> {
+}): Promise<{ financial: Json; reports: TeamRefreshReport[]; contractsDropped: string[]; droppedProfiles: Record<string, Doc> }> {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(asOf)) throw new Error(`Bad refresh time: ${asOf}`);
   const packaged = financial.contractRelease as { descriptor: Json; artifact: string };
   const base = JSON.parse(packaged.artifact) as ContractSourceRelease;
@@ -291,14 +363,6 @@ export async function refreshTeams({
     const id = (value: unknown) => String(typeof value === 'string' ? value : (value as Doc)?.id ?? (value as Doc)?.playerId);
     const before = new Set(((current.roster as unknown[]) ?? []).map(id));
     const after = new Set((baseDoc.roster as string[]) ?? []);
-    // A player who left (waived, traded): his old contract record names this
-    // team, so his current page (free agent or new team) is recorded too.
-    for (const playerId of [...before].filter((value) => !after.has(value))) {
-      const leftSlug = index[playerId]?.salarySwishSlug;
-      if (!leftSlug) throw new Error(`${teamCode}: ${playerId} left but has no salary-site page on record.`);
-      await collectPlayer(playerId, 'FREE', `${SALARY_SITE}/players/${leftSlug}`);
-      pages += 1;
-    }
     const deadBefore = new Set(((current.deadCap as Doc[]) ?? []).map((entry) => String(entry.playerId)));
     rebuilt[teamCode] = built.team as unknown as Json;
     reports.push({
@@ -315,7 +379,24 @@ export async function refreshTeams({
     });
   }
 
-  // The next contract release: every earlier observation plus today's pages.
+  // The release holds the contracts of rostered players only, as the
+  // November 14 release did: a player now on no roster (waived, released)
+  // has no contract to hold, so his observations drop out. His dead money
+  // stays on the team's page.
+  const rosteredAfter = new Set(
+    Object.entries(currentTeams).flatMap(([code, team]) =>
+      (((rebuilt[code] ?? team).players as Doc[]) ?? []).map((player) => String(player.id ?? player.playerId))
+    )
+  );
+  const leftTheLeague = [...new Set(base.observations.map((observation) => observation.playerId))]
+    .filter((playerId) => !rosteredAfter.has(playerId))
+    .sort();
+  // Their last page (bio, team) for the free-agent pool.
+  const droppedProfiles: Record<string, Doc> = {};
+  for (const observation of [...base.observations].sort((a, b) => a.observedAt.localeCompare(b.observedAt)))
+    if (!rosteredAfter.has(observation.playerId)) droppedProfiles[observation.playerId] = JSON.parse(observation.artifactContent) as Doc;
+
+  // The next contract release: every earlier observation of a rostered player plus today's pages.
   const limitations = [...base.source.limitations];
   const input = {
     releaseId: base.releaseId,
@@ -323,7 +404,7 @@ export async function refreshTeams({
     supersedes: { releaseId: base.releaseId, releaseVersion: base.releaseVersion, releaseDigest: base.releaseDigest },
     effectiveAt: asOf,
     salaryCapYear: base.salaryCapYear,
-    observations: [...base.observations, ...added],
+    observations: [...base.observations.filter((observation) => rosteredAfter.has(observation.playerId)), ...added],
     ...(base.supplements ? { supplements: base.supplements } : {}),
     sourceDescription: { retainedCorpus: base.source.retainedCorpus, limitations },
   };
@@ -332,6 +413,10 @@ export async function refreshTeams({
     .digest('hex')}`;
   const next = buildContractSourceRelease({ ...input, releaseDigest });
   await verifyContractSourceRelease(next, next);
+  const rebuiltPlayers = new Set(
+    Object.values(rebuilt).flatMap((team) => ((team.players as Doc[]) ?? []).map((player) => String(player.id ?? player.playerId)))
+  );
+  assertReleaseMatchesRosters({ before: base.records, after: next.records, rostered: rosteredAfter, rebuiltPlayers });
 
   // Untouched teams: the move list is the check that their data still holds.
   const restamped: Record<string, Json> = {};
@@ -365,7 +450,7 @@ export async function refreshTeams({
     ) as never,
     contractRelease: next,
   })) as unknown as Json;
-  return { financial: prepared, reports };
+  return { financial: prepared, reports, contractsDropped: leftTheLeague, droppedProfiles };
 }
 
 /**
@@ -481,7 +566,12 @@ export async function yearsOfServiceForNewPlayers({
       // A unique feed row naming him ("... signed guard Zack Austin to ...").
       const named = new Set(
         rows
-          .filter((row) => Number(row.PLAYER_ID) > 0 && row.TRANSACTION_DESCRIPTION.includes(` ${displayName} `))
+          .filter(
+            (row) =>
+              Number(row.PLAYER_ID) > 0 &&
+              // Roster names can be all capitals ("JOHN UKOMADU"); the feed's are not.
+              ` ${row.TRANSACTION_DESCRIPTION.toLowerCase()} `.includes(` ${displayName.toLowerCase()} `)
+          )
           .map((row) => Math.round(Number(row.PLAYER_ID)))
       );
       const listed = Number(knownNbaIds[playerId]) || Number(stats.facts[playerId]?.nbaId) || null;
@@ -628,15 +718,25 @@ const rostersOf = (package_: Json): RostersByTeam =>
  * for them; once applied, their history is in the package and they no
  * longer count.
  */
-export function playersFactsCanComplete(financial: Json, facts: Record<string, Partial<NbaPlayerFacts>>): string[] {
+export function playersFactsCanComplete(
+  financial: Json,
+  facts: Record<string, Partial<NbaPlayerFacts>>,
+  /** Facts the history builder would ignore never count, or a run would refresh every night. */
+  ignored: { historyFilePlayers?: ReadonlySet<string>; nbaIdOf?: ReadonlyMap<string, number | null> } = {}
+): string[] {
   const release = JSON.parse((financial.contractRelease as { artifact: string }).artifact) as ContractSourceRelease;
   const withHistory = new Set((release.supplements?.playerHistories ?? []).map((entry) => entry.playerId));
   const rostered = new Set(Object.values(rostersOf(financial)).flat().map((player) => player.playerId));
   return [...rostered]
     .filter((playerId) => !withHistory.has(playerId))
+    // The history builder reuses a committed history entry and never reads facts for him.
+    .filter((playerId) => !ignored.historyFilePlayers?.has(playerId))
     .filter((playerId) => {
       const known = facts[playerId];
-      return !!(known?.nbaId && known.awards && known.teamSeasons);
+      if (!(known?.nbaId && known.awards && known.teamSeasons)) return false;
+      // Facts for a different NBA ID than the one on record are not used either.
+      const onRecord = ignored.nbaIdOf?.get(playerId);
+      return !onRecord || onRecord === known.nbaId;
     })
     .sort();
 }
@@ -685,7 +785,12 @@ export async function refreshFromMoves(args: {
   for (const [playerId, nbaId] of Object.entries(args.nbaIdsCache)) if (Number(nbaId)) idByNbaId.set(Number(nbaId), playerId);
 
   const pending = unreflectedMoves({ moves, rosters: rostersOf(financial), idByNbaId, today });
-  const factsDue = playersFactsCanComplete(financial, args.nbaFacts ?? {});
+  const factsDue = playersFactsCanComplete(financial, args.nbaFacts ?? {}, {
+    historyFilePlayers: new Set(args.contractHistoryFile.players.map((player) => player.playerId)),
+    nbaIdOf: new Map(
+      args.yearsOfServiceFile.players.filter((record) => record.nbaId).map((record) => [record.playerId, Number(record.nbaId)] as const)
+    ),
+  });
   if (!pending.length && !factsDue.length) return null;
   const pickMoves = newMovesSince(rows, picksCheckedThrough(draftBytes))
     .filter((move: NewMove) => move.includesPicks)
@@ -697,7 +802,7 @@ export async function refreshFromMoves(args: {
     teams: teamsTouchedBy(pending.map((problem) => problem.move)),
     asOf,
     fetchPage: args.fetchPage,
-    unchangedEvidence: `NBA player-movement feed sha256:${feedSha}: every move for this team from ${since} through ${today} is already on its roster`,
+    unchangedEvidence: `NBA player-movement feed sha256:${feedSha}: no player move for this team from ${since} through ${today} is missing from its roster (moves naming only picks, and ended 10-day contracts, are not roster moves)`,
   });
   const yearsOfService = await yearsOfServiceForNewPlayers({
     financial: result.financial,
@@ -734,18 +839,71 @@ export async function refreshFromMoves(args: {
         )
         .join('; ')}`
     );
+  const verifiedYears = new Map<string, number | null>();
+  for (const team of Object.values(financial.teams as Record<string, Doc>))
+    for (const contract of (team.activeContracts as Doc[]) ?? [])
+      if (contract.player_id && 'yearsOfService' in contract)
+        verifiedYears.set(String(contract.player_id), Number.isInteger(contract.yearsOfService) ? Number(contract.yearsOfService) : null);
+  // Waived players who left a rebuilt team join the Sandbox free-agent pool.
+  // Properly cased names: the years-of-service file's, else the roster's in title case.
+  const titleCase = (name: string) => name.toLowerCase().replace(/\b([a-z])/g, (letter) => letter.toUpperCase());
+  const beforeNames = new Map<string, string>(
+    Object.values(rostersOf(financial)).flat().map((player) => [player.playerId, titleCase(player.name)] as const)
+  );
+  for (const record of args.yearsOfServiceFile.players as { playerId: string; displayName?: string }[])
+    if (record.displayName)
+      beforeNames.set(record.playerId, record.displayName === record.displayName.toUpperCase() ? titleCase(record.displayName) : record.displayName);
+  // Candidates: players who left a rebuilt team now, and anyone waived in the
+  // window (a waiver the NBA posted after the refresh that dropped him).
+  const waivedInWindow = moves
+    .filter((move) => move.kind === 'waived' && idByNbaId.has(move.nbaPlayerId) && move.team)
+    .map((move) => ({ playerId: idByNbaId.get(move.nbaPlayerId) as string, team: move.team as string }));
+  const june5Profiles = new Map(args.june5Observations.map((observation) => [observation.playerId, observation] as const));
+  for (const observation of args.june5Observations)
+    if (!beforeNames.has(observation.playerId))
+      beforeNames.set(observation.playerId, String((JSON.parse(observation.artifactContent) as Doc).displayName ?? observation.playerId));
+  const candidates = waivedFreeAgents({
+    left: [
+      ...result.reports.flatMap((report) => report.left.map((playerId) => ({ playerId, team: report.teamCode }))),
+      ...waivedInWindow,
+    ],
+    rosters: rostersOf(result.financial),
+    moves,
+    nbaIdOf: new Map([...idByNbaId].map(([nbaId, playerId]) => [playerId, nbaId] as const)),
+    names: beforeNames,
+  });
+  // A bio is needed: his last page dropped now, or his June 5 record.
+  const pool = {
+    added: candidates.added.filter((player) => result.droppedProfiles[player.playerId] || june5Profiles.has(player.playerId)),
+    notAdded: [
+      ...candidates.notAdded,
+      ...candidates.added
+        .filter((player) => !result.droppedProfiles[player.playerId] && !june5Profiles.has(player.playerId))
+        .map((player) => `${player.playerId} (no profile)`),
+    ],
+  };
   return {
     financial: result.financial,
     draftBytes: redateDraftPackage(draftBytes, asOf, pickMoves),
     yearsOfService,
     contractHistory,
+    freeAgentsAdded: pool.added.map((player) => ({
+      ...player,
+      profile: result.droppedProfiles[player.playerId] ?? null,
+      // His verified years of service, from the package he was rostered in.
+      ...(verifiedYears.has(player.playerId) ? { yearsOfService: verifiedYears.get(player.playerId) ?? null } : {}),
+    })),
     summary: {
+      freeAgentsAdded: pool.added.map((player) => player.playerId),
+      leftButNotAdded: pool.notAdded,
       window: { since, through: today },
       movesInWindow: moves.length,
       movesApplied: pending.length,
       // Players the committed NBA facts now complete (an earlier stats outage).
       factsApplied: factsDue,
       teams: result.reports,
+      // Players now on no roster: their contract records left the release.
+      contractsDropped: result.contractsDropped,
       newPlayersYearsOfService: yearsOfService,
       picksNeedingDetails: pickMoves,
       // Players without committed NBA facts when stats.nba.com did not answer:

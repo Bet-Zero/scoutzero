@@ -98,7 +98,7 @@ describe('TEAM_HISTORY_STEP4 fallback-contract guardrails', () => {
     );
 
     expect(screen.getByTestId('team-history-active-source-label')).toHaveTextContent(
-      'Saved season history'
+      'Season history'
     );
     expect(screen.getByText('WORLD_EVENT_STILL_WINS')).toBeInTheDocument();
     expect(screen.queryByText('LOCAL_ROW_SHOULD_NOT_RENDER')).not.toBeInTheDocument();

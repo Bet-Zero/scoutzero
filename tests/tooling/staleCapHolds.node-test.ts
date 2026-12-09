@@ -91,3 +91,27 @@ test('a placeholder left in the baseline holds also stops the publish', () => {
   };
   assert.throws(() => assertNoPlaceholderHolds(financial), /Placeholder cap-hold IDs left/);
 });
+
+test('the release after a refresh holds records for exactly the rostered players', async () => {
+  const { assertReleaseMatchesRosters } = await import('../../scripts/architect/startingDataRefresh.ts');
+  const before = [
+    { playerId: 'waived_player', contractId: 'sac:2026-27' },
+    { playerId: 'traded_player', contractId: 'nop:2025-26' },
+    { playerId: 'untouched_player', contractId: 'bos:2024-25' },
+  ];
+  const rostered = new Set(['traded_player', 'untouched_player']);
+  const rebuiltPlayers = new Set(['traded_player']);
+  // The waived player drops out; the traded player's record may change.
+  assertReleaseMatchesRosters({ before, after: [{ playerId: 'traded_player', contractId: 'phx:2025-26' }, before[2]], rostered, rebuiltPlayers });
+  // A waived player still holding a record (his free-agent page read as his oldest deal) stops the run.
+  assert.throws(
+    () => assertReleaseMatchesRosters({ before, after: [{ playerId: 'waived_player', contractId: 'bkn:2013-14' }, ...before.slice(1)], rostered, rebuiltPlayers }),
+    /players on no roster: waived_player/
+  );
+  // An untouched player's record may not change, and a rostered player needs one.
+  assert.throws(
+    () => assertReleaseMatchesRosters({ before, after: [before[1], { playerId: 'untouched_player', contractId: 'x' }], rostered, rebuiltPlayers }),
+    /not on a rebuilt roster: untouched_player/
+  );
+  assert.throws(() => assertReleaseMatchesRosters({ before, after: [before[1]], rostered, rebuiltPlayers }), /no contract record: untouched_player/);
+});

@@ -188,7 +188,7 @@ describe('TEAM_HISTORY_STEP6 fixture safety guardrails', () => {
     );
 
     expect(screen.getByTestId('team-history-active-source-label')).toHaveTextContent(
-      'Saved season history'
+      'Season history'
     );
     expect(screen.getByText('WORLD_EVENTS_RETURN')).toBeInTheDocument();
     expect(useWorldTeamEventsMock).toHaveBeenCalledTimes(1);
@@ -286,7 +286,7 @@ describe('TEAM_HISTORY_STEP6 fixture safety guardrails', () => {
     rerender(<TeamHistoryTab teamCapSheet={buildEmptyTeam()} worldId="world_lal" />);
 
     expect(screen.getByTestId('team-history-active-source-label')).toHaveTextContent(
-      'Saved season history'
+      'Season history'
     );
     expect(
       screen.queryByTestId('team-history-fixtures-active-note')

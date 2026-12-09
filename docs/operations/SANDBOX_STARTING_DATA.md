@@ -110,15 +110,24 @@ default; a manual run can turn it off). Before the checks it:
    contract last Season). It gets a placeholder ID, and the publisher's
    existing stale-hold rule removes it and lowers Team Salary, as it did for
    the November 14 package. If a placeholder is left after that, the run stops.
-4. Adds the new pages to the next version of the contract release (the newest
-   page for a player wins) and moves the packages to the refresh time. Every
+4. Adds the rebuilt rosters' player pages to the next version of the contract
+   release (the newest page for a player wins) and moves the packages to the
+   refresh time. The release holds contracts for rostered players only, as
+   the November 14 release did: a player now on no roster (waived, released)
+   drops out, and his dead money stays on the team's page. His current page is
+   not read as a contract: a free agent's page shows none, and read as one it
+   gives his oldest deal. The run stops unless every rostered player has a
+   record, no one else does, and only players on a rebuilt roster changed. Every
    untouched team's dated SIMULATION assumption moves forward too, citing the
    move feed (by SHA-256) as the check that it had no moves.
 
 Then every move in that window must show on the rebuilt rosters: signed,
 claimed or traded players on their new team, waived players off theirs (a
 10-day deal only during its ten days; a player whose last move is an ended
-10-day deal needs nothing). If the salary site has not caught up,
+10-day deal needs nothing). The feed dates moves by day with no time, so when a
+player's last day holds several moves (signed and waived the same day), a
+roster matching any of them passes; for the free-agent pool such a day is not a
+clear waiver, and he is listed, not added. If the salary site has not caught up,
 the run stops and nothing is published; the next run tries again. A move whose
 player cannot be identified also stops it: add his NBA ID to
 `player-scrape/shared/nba_ids_cache.json`. Then every existing check runs and
@@ -133,7 +142,9 @@ with no committed facts gets null years of service and no extension evidence
 (needs input). The run summary says so (`nbaStatsUnreachable`). To fill them,
 run the refresh from a machine stats.nba.com answers and commit the facts it
 collected (`nbaFacts` in the summary). The next run applies them even with no
-new moves (`factsApplied` in the summary). The facts file's `throughSeason`
+new moves (`factsApplied` in the summary). Facts the history builder would not
+use (a player already in the committed history file, or facts for another NBA
+ID than the one on record) never count, so a run cannot republish every night. The facts file's `throughSeason`
 must equal the data's, or the run stops.
 
 Once a refresh has published, the current snapshot is newer than the committed
@@ -144,8 +155,8 @@ re-checking it against the older files. A run with new moves builds on it.
 Draft picks are not in the move feed: a move with picks is flagged on the
 issue, pick ownership stays as it was, and the draft data carries a visible
 SIMULATION assumption (`picks-not-rechecked`) naming the date picks were last
-checked and the moves with picks not applied. A player waived since the pool was built is not
-added to the Sandbox's free-agent pool. Code: `scripts/architect/startingDataRefresh.ts`.
+checked and the moves with picks not applied. Waived players join the
+Sandbox's free-agent pool (see below). Code: `scripts/architect/startingDataRefresh.ts`.
 
 ## The free-agent pool
 
@@ -154,6 +165,18 @@ June 5, 2026, are on no team's roster in the start, and were confirmed
 unsigned. The list (player ID and display name) is committed at
 `scripts/architect/data/sandbox-free-agents-2026-11-14.json`. Each free agent's
 bio comes from the accepted June 5 release.
+
+After a data refresh the pool carries forward. It holds the committed list,
+plus the current snapshot's pool, plus every player who is on no roster and
+whose latest NBA move is a waiver: one who left a rebuilt team now, or one
+waived in the refresh window (a waiver the NBA posted after the refresh that
+dropped him). Anyone now on a roster is removed. A later entry updates a
+player's last team, bio and years of service; years of service travel with
+him when the years-of-service file lacks him. A player who left with any other last move (retired, overseas,
+unknown) is listed in the run summary (`leftButNotAdded`) and not added. A
+waived player's last team is the team that waived him. His bio comes from the
+June 5 release, or else from his last salary-site page or published pool entry;
+a player with neither is listed in the summary and not added.
 
 First build the years-of-service file for every player in the start, rostered
 and free agents, from the NBA's records (needs stats.nba.com; behind a proxy

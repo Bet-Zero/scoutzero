@@ -33,3 +33,69 @@ test('committed facts that complete a player missing NBA history make a run refr
   // Facts without teams by season cannot complete him.
   assert.deepEqual(playersFactsCanComplete(financial, { outage_hit: { nbaId: 1, awards: [] } }), []);
 });
+
+test('with stats.nba.com down, a new player is still identified from his move-feed row, whatever the name case', async () => {
+  const { yearsOfServiceForNewPlayers } = await import('../../scripts/architect/startingDataRefresh.ts');
+  const stats = nbaStatsSource();
+  await stats.attempt(async () => {
+    throw new Error('timeout');
+  });
+  const [record] = await yearsOfServiceForNewPlayers({
+    financial: { teams: { WAS: { players: [{ id: 'john_ukomadu', displayName: 'JOHN UKOMADU', bio: {} }] } } },
+    known: new Set(),
+    knownNbaIds: {},
+    throughSeason: '2025-26',
+    rows: [
+      {
+        Transaction_Type: 'Signing',
+        TRANSACTION_DATE: '2026-12-08T00:00:00',
+        TRANSACTION_DESCRIPTION: 'Washington Wizards signed forward John Ukomadu to a Two-Way Contract.',
+        TEAM_ID: 1610612764,
+        PLAYER_ID: 1642578,
+      },
+    ],
+    stats,
+  });
+  assert.equal(record.nbaId, 1642578);
+});
+
+test('two different NBA IDs under one name in the move feed give no match', async () => {
+  const { yearsOfServiceForNewPlayers } = await import('../../scripts/architect/startingDataRefresh.ts');
+  const stats = nbaStatsSource();
+  await stats.attempt(async () => {
+    throw new Error('timeout');
+  });
+  const signing = (id: number) => ({
+    Transaction_Type: 'Signing',
+    TRANSACTION_DATE: '2026-12-08T00:00:00',
+    TRANSACTION_DESCRIPTION: 'Utah Jazz signed guard Jalen Smith to a Two-Way Contract.',
+    TEAM_ID: 1610612762,
+    PLAYER_ID: id,
+  });
+  const [record] = await yearsOfServiceForNewPlayers({
+    financial: { teams: { UTA: { players: [{ id: 'jalen_smith_2', displayName: 'JALEN SMITH', bio: {} }] } } },
+    known: new Set(),
+    knownNbaIds: {},
+    throughSeason: '2025-26',
+    rows: [signing(1), signing(2)],
+    stats,
+  });
+  assert.equal(record.nbaId, null);
+});
+
+test('facts the history builder would ignore never make a run refresh (no nightly republish)', async () => {
+  const { playersFactsCanComplete } = await import('../../scripts/architect/startingDataRefresh.ts');
+  const financial = {
+    teams: { ATL: { players: [{ id: 'in_history_file' }, { id: 'other_id' }, { id: 'due' }] } },
+    contractRelease: { artifact: JSON.stringify({ supplements: { playerHistories: [] } }) },
+  };
+  const full = (nbaId: number) => ({ nbaId, regularSeasons: [], awards: [], teamSeasons: {} });
+  assert.deepEqual(
+    playersFactsCanComplete(
+      financial,
+      { in_history_file: full(1), other_id: full(2), due: full(3) },
+      { historyFilePlayers: new Set(['in_history_file']), nbaIdOf: new Map([['other_id', 99], ['due', 3]]) }
+    ),
+    ['due']
+  );
+});

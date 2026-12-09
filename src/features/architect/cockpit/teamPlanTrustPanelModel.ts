@@ -218,7 +218,7 @@ export function deriveCapPosturePanel(
     return {
       tone: 'muted',
       statusLabel: 'Salary books need input',
-      detail: `${missing.join(', ')} cannot be evaluated from the saved world yet.`,
+      detail: `${missing.join(', ')} cannot be evaluated yet.`,
       rosterLabel: deriveRosterLabel(workspace.roster),
       headlineAmount: null,
       headlineCaption: null,

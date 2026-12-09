@@ -161,10 +161,10 @@ describe('TEAM_HISTORY_STEP1 source-selection guardrails', () => {
     );
 
     expect(screen.getByTestId('team-history-active-source-label')).toHaveTextContent(
-      'Saved season history'
+      'Season history'
     );
     expect(screen.getByTestId('team-history-active-source-detail')).toHaveTextContent(
-      'Everything below happened in this saved season'
+      'Everything below happened this season'
     );
     expect(screen.getByText('WORLD_EVENTS_WIN')).toBeInTheDocument();
     expect(

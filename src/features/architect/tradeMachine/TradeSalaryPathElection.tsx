@@ -97,7 +97,7 @@ export const TradeSalaryPathElection = ({
       <div className="text-xs font-semibold text-cockpit-info">Salary path</div>
       <div className="text-[11px] text-cockpit-text-muted">
         {calculatesSavedAmounts
-          ? 'Choose how this team will match salary. Leave amounts blank to use the saved world’s figures.'
+          ? 'Choose how this team will match salary. Leave amounts blank to use the current figures.'
           : 'Choose how this team will match salary. Complete every required amount before validation.'}
       </div>
     </div>
