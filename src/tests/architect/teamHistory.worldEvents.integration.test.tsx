@@ -791,7 +791,7 @@ describe('Team History world events integration', () => {
     expect(
       screen.getByTestId('team-history-world-events-empty').textContent || ''
     ).toContain(
-      'No history events matched this team in the supported world-event feed.'
+      'No moves recorded for this team yet.'
     );
     expect(
       screen.queryByTestId('team-history-world-events-compatibility-note')

@@ -507,7 +507,7 @@ export const ComparisonSection = ({
       {!hasEvents && (
         <SectionCard testId="comparison-empty-state">
           <p className="text-xs text-cockpit-text-muted italic">
-            No saved moves in this world yet. Salary and roster changes will
+            No saved moves yet. Salary and roster changes will
             appear here after a move is saved.
           </p>
         </SectionCard>
