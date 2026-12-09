@@ -8,13 +8,20 @@ import { ARCHITECT_WORLDS_COLLECTION } from '@/constants/collections';
 import { loadConditionalWorld } from '../../utils/draftReview/conditionalWorld';
 import { swapAssets } from '../../utils/draftReview/swapAssets';
 import type { ArchitectWorkspaceDraftAssetsSummary } from './useArchitectWorkspaceContext';
+import { TeamSlugToCode } from '@/constants/teamList';
 /** Saved draft read projection; never writes legacy draftPicks or source records. */
 export function useSwapAssets(
   worldId: string | null | undefined,
-  team: string | null | undefined,
+  teamIdOrCode: string | null | undefined,
   year: number | null | undefined,
   inventoryKey: string
 ) {
+  // The page URL names a team by slug ("hawks"); draft holders are team
+  // codes ("ATL"). Matching on the slug found no picks at all.
+  const team =
+    (teamIdOrCode &&
+      (TeamSlugToCode as Record<string, string | undefined>)[teamIdOrCode]) ||
+    teamIdOrCode;
   const key = JSON.stringify([worldId, team, year, inventoryKey]);
   const [value, setValue] = useState<{
     key: string;
