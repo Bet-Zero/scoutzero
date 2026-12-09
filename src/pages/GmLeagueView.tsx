@@ -24,7 +24,7 @@ const GmLeagueView = () => {
   return (
     <div className="px-4 pt-4">
       <div className="max-w-[1100px] mx-auto">
-        <LeagueView />
+        <LeagueView userId={userId} />
       </div>
     </div>
   );

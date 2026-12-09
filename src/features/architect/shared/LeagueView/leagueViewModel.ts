@@ -1,7 +1,5 @@
 import { TeamListFull } from '@/constants/teamList';
-import {
-  loadTeamCapSheet,
-} from '@/features/architect/utils/firebaseTeamPlanHelpers';
+import type { LeagueWorkspace } from './leagueWorkspace';
 import {
   createCanonicalTeamTotalsSnapshot,
 } from '@/features/architect/utils/capTotals/computeTeamCapTotals';
@@ -25,7 +23,23 @@ const LEAGUE_VIEW_TOTALS_BOUNDARY_LABEL =
 const LEAGUE_VIEW_PRESENTATION_BOUNDARY_LABEL =
   'Conference grouping and alphabetical order only; totals are not recomputed.';
 const LEAGUE_VIEW_TEAM_HANDOFF_BOUNDARY_LABEL =
-  'Manage Team opens the saved-world launcher for this team; the Sandbox is saved on this browser.';
+  'Manage Team opens this team in the same Sandbox or saved World.';
+const LEAGUE_VIEW_OPENING_SOURCE_LABEL = 'Opening your Sandbox or saved World';
+
+type LeagueWorkspaceLabelSource = Pick<
+  LeagueWorkspace,
+  'kind' | 'worldName' | 'asOfDate'
+>;
+
+const describeLeagueWorkspace = (workspace: LeagueWorkspaceLabelSource) => {
+  const place =
+    workspace.kind === 'world'
+      ? `Saved World${workspace.worldName ? `: ${workspace.worldName}` : ''}`
+      : 'Sandbox (saved on this browser)';
+  return workspace.asOfDate
+    ? `${place}, data through ${workspace.asOfDate}`
+    : place;
+};
 
 export type LeagueViewSeason = {
   endYear: number;
@@ -61,15 +75,19 @@ const teamsList: readonly LeagueViewTeamSource[] = TeamListFull;
 
 export const LEAGUE_VIEW_TOTAL_TEAMS = teamsList.length;
 
-export const resolveLeagueViewSeason = (): LeagueViewSeason => {
+export const resolveLeagueViewSeason = (
+  workspace: LeagueWorkspaceLabelSource | null = null
+): LeagueViewSeason => {
   const endYear = getDefaultSeasonEndYear();
 
   return {
     endYear,
-    asOfDate: null,
+    asOfDate: workspace?.asOfDate ?? null,
     seasonCode: toSeasonCode(endYear),
     seasonSourceLabel: 'Default current season',
-    sourceBoundaryLabel: 'Read-only base team snapshots after sign-in',
+    sourceBoundaryLabel: workspace
+      ? describeLeagueWorkspace(workspace)
+      : LEAGUE_VIEW_OPENING_SOURCE_LABEL,
     totalsDisplayLabel: LEAGUE_VIEW_TOTALS_DISPLAY_LABEL,
     totalsBoundaryLabel: LEAGUE_VIEW_TOTALS_BOUNDARY_LABEL,
     presentationBoundaryLabel: LEAGUE_VIEW_PRESENTATION_BOUNDARY_LABEL,
@@ -95,15 +113,16 @@ const buildUnavailableTeamSummary = (
 
 export const loadLeagueTeamSummary = async (
   team: LeagueViewTeamSource,
-  season: LeagueViewSeason
+  season: LeagueViewSeason,
+  readTeam: LeagueWorkspace['readTeam']
 ): Promise<LeagueViewTeamSummary> => {
   try {
-    const capSheet = await loadTeamCapSheet(team.code || team.id);
+    const capSheet = await readTeam(team.code || team.id);
 
     if (!capSheet) {
       return buildUnavailableTeamSummary(
         team,
-        'Read-only base team cap sheet was not returned.'
+        'Team was not found in this Sandbox or saved World.'
       );
     }
 
@@ -135,10 +154,11 @@ export const loadLeagueTeamSummary = async (
 };
 
 export const loadLeagueTeamSummaries = async (
-  season: LeagueViewSeason
+  season: LeagueViewSeason,
+  readTeam: LeagueWorkspace['readTeam']
 ): Promise<LeagueViewTeamSummary[]> =>
   Promise.all(
-    teamsList.map((team) => loadLeagueTeamSummary(team, season))
+    teamsList.map((team) => loadLeagueTeamSummary(team, season, readTeam))
   );
 
 export const groupLeagueTeamSummaries = (
