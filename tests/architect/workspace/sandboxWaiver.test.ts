@@ -28,6 +28,8 @@ import {
 } from '@/features/architect/workspace/sandboxStart';
 import { createMemorySandboxStorage } from '@/features/architect/workspace/sandboxStore';
 import { registerActiveSandbox } from '@/features/architect/workspace/workspaceRegistry';
+import { createEmptyTradeSalaryMatchingElection } from '@/schemas/tradeSalaryMatchingPath';
+import { loadSandboxStartWithEvidence } from './sandboxStartWithEvidence';
 
 const FILE = join(
   __dirname,
@@ -143,6 +145,61 @@ describe('waivers in the Sandbox', { timeout: 120_000 }, () => {
       waiveDate: RECEIVED_AT,
     });
     expect(store.version.revision).toBe(3);
+  });
+
+  it('survives reload and chains with a trade', async () => {
+    // The published start, with the contract evidence trades check.
+    const published = await loadSandboxStartWithEvidence();
+    const storage = createMemorySandboxStorage();
+    const open = () =>
+      openBrowserSandbox({ storage, sourceVersion: published.startId, loadStart: async () => published, now: () => '2026-11-30T00:00:00.000Z' });
+    let store = await open();
+
+    const waived = await waive(
+      store.scopeId,
+      'BOS',
+      'luka_garza',
+      'sz:luka-garza:july-8-2025:2025-26:2026-27:veteran-contract',
+      'standard'
+    );
+    expect(waived.error ?? null).toBeNull();
+    const deadCap = JSON.stringify(await deadCapFor(store.scopeId, 'BOS', 'luka_garza'));
+
+    // Reload: the waiver and its dead money are saved on this browser.
+    store = await open();
+    expect(store.version.revision).toBe(1);
+    expect(await playerIds(store.scopeId, 'BOS')).not.toContain('luka_garza');
+    expect(JSON.stringify(await deadCapFor(store.scopeId, 'BOS', 'luka_garza'))).toBe(deadCap);
+
+    // Chained trade: Boston trades after the waiver, and the dead money stays.
+    const roster: Record<string, Row[]> = {
+      BOS: (await getTeam(store.scopeId, 'BOS')).players as Row[],
+      CHA: (await getTeam(store.scopeId, 'CHA')).players as Row[],
+    };
+    const send = (code: string, id: string, to: string) => ({
+      teamCode: code,
+      sends: [{ ...(roster[code] ?? []).find((p) => p.id === id), playerId: id, tradeTo: to }],
+      entitlementsOut: [],
+      salaryMatchingElection: createEmptyTradeSalaryMatchingElection('EXPANDED_TPE'),
+    });
+    const traded = await applyWorldMutation({
+      userId: 'anonymous-visitor',
+      worldId: store.scopeId,
+      seasonId: '2026-27',
+      mutationType: 'executeTrade',
+      operationId: 'trade_bos_cha',
+      payload: {
+        asOfDate: '2026-11-14',
+        tradeCtx: { worldId: store.scopeId, seasonId: '2026-27', source: 'tradeMachine', asOfDate: '2026-11-14', yearKey: '2026-27' },
+        teams: [send('BOS', 'baylor_scheierman', 'CHA'), send('CHA', 'ryan_kalkbrenner', 'BOS')],
+      },
+    } as never);
+    expect(traded.error ?? null).toBeNull();
+    store = await open();
+    expect(store.version.revision).toBe(2);
+    expect(await playerIds(store.scopeId, 'BOS')).toContain('ryan_kalkbrenner');
+    expect(await playerIds(store.scopeId, 'CHA')).toContain('baylor_scheierman');
+    expect(JSON.stringify(await deadCapFor(store.scopeId, 'BOS', 'luka_garza'))).toBe(deadCap);
   });
 
   it('stops a waiver that needs an undecided option, with nothing saved', async () => {
