@@ -30,6 +30,8 @@ import {
 import { createMemorySandboxStorage } from '@/features/architect/workspace/sandboxStore';
 import { registerActiveSandbox } from '@/features/architect/workspace/workspaceRegistry';
 import { loadSandboxFreeAgents } from '@/features/architect/workspace/sandboxFreeAgentPool';
+import { createEmptyTradeSalaryMatchingElection } from '@/schemas/tradeSalaryMatchingPath';
+import { loadSandboxStartWithEvidence } from './sandboxStartWithEvidence';
 
 const FILE = join(
   __dirname,
@@ -113,6 +115,68 @@ describe('free-agent signings in the Sandbox', { timeout: 120_000 }, () => {
     const again = await sign(store.scopeId, 'NYK', 'aaron_holiday', 'Full MLE', 1_000_000);
     expect(again.success).toBe(false);
     expect(store.version.revision).toBe(1);
+  });
+
+  it('survives reload and chains with a trade', async () => {
+    // The published start, with the contract evidence trades check.
+    const published = await loadSandboxStartWithEvidence();
+    const storage = createMemorySandboxStorage();
+    const open = () =>
+      openBrowserSandbox({ storage, sourceVersion: published.startId, loadStart: async () => published, now: () => '2026-12-01T00:00:00.000Z' });
+    let store = await open();
+    const team = async (code: string) => (await getTeam(store.scopeId, code)) as Row;
+    const ids = async (code: string) => ((await team(code)).players as Row[]).map((p) => p.id);
+
+    expect((await sign(store.scopeId, 'POR', 'aaron_holiday', 'Full MLE', 5_000_000)).error ?? null).toBeNull();
+    const mleAfter = JSON.stringify(((await team('POR')).exceptions as { mle: Row }).mle);
+
+    // Reload: the signing is saved on this browser, exception use included.
+    store = await open();
+    expect(store.version.revision).toBe(1);
+    expect(await ids('POR')).toContain('aaron_holiday');
+    expect(JSON.stringify(((await team('POR')).exceptions as { mle: Row }).mle)).toBe(mleAfter);
+    expect(await store.get('freeAgents/aaron_holiday')).toBeNull();
+
+    // Chained trade. A newly signed free agent cannot be traded until the
+    // later of three months and December 15 (CBA2-L03.17)...
+    const roster: Record<string, Row[]> = {
+      POR: (await team('POR')).players as Row[],
+      CHA: (await team('CHA')).players as Row[],
+    };
+    const send = (code: string, playerIds: readonly string[], to: string) => ({
+      teamCode: code,
+      sends: playerIds.map((id) => ({ ...(roster[code] ?? []).find((p) => p.id === id), playerId: id, tradeTo: to })),
+      entitlementsOut: [],
+      salaryMatchingElection: createEmptyTradeSalaryMatchingElection('EXPANDED_TPE'),
+    });
+    const trade = (teams: unknown[], op: string) =>
+      applyWorldMutation({
+        userId: 'anonymous-visitor',
+        worldId: store.scopeId,
+        seasonId: '2026-27',
+        mutationType: 'executeTrade',
+        operationId: op,
+        payload: {
+          asOfDate: '2026-11-14',
+          tradeCtx: { worldId: store.scopeId, seasonId: '2026-27', source: 'tradeMachine', asOfDate: '2026-11-14', yearKey: '2026-27' },
+          teams,
+        },
+      } as never);
+    const withHoliday = await trade(
+      [send('POR', ['sidy_cissoko', 'aaron_holiday'], 'CHA'), send('CHA', ['ryan_kalkbrenner'], 'POR')],
+      'trade_with_holiday'
+    );
+    expect(withHoliday.success).toBe(false);
+    expect(JSON.stringify(withHoliday)).toMatch(/L03\.17/);
+    expect(store.version.revision).toBe(1);
+
+    // ...while a trade without him goes through and keeps the signing.
+    const other = await trade([send('POR', ['sidy_cissoko'], 'CHA'), send('CHA', ['ryan_kalkbrenner'], 'POR')], 'trade_por_cha');
+    expect(other.error ?? null).toBeNull();
+    store = await open();
+    expect(store.version.revision).toBe(2);
+    expect(await ids('CHA')).toContain('sidy_cissoko');
+    expect(await ids('POR')).toEqual(expect.arrayContaining(['aaron_holiday', 'ryan_kalkbrenner']));
   });
 
   it('stops a minimum signing that needs years of service, with nothing saved', async () => {
