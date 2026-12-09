@@ -153,28 +153,37 @@ export function unreflectedMoves({
   };
   const daysAfter = (date: string, days: number) =>
     new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-  // The latest move per player decides.
-  const latest = new Map<number, NewMove>();
-  for (const move of [...moves].sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key))) {
+  // The latest day's moves per player decide. The feed dates moves by day with
+  // no time, so when one day holds several (signed and waived the same day),
+  // a roster matching any of them passes.
+  const latestDay = new Map<number, NewMove[]>();
+  for (const move of moves) {
     if (!move.nbaPlayerId || move.kind === 'other') continue;
-    latest.set(move.nbaPlayerId, move);
+    const seen = latestDay.get(move.nbaPlayerId);
+    if (!seen || move.date > seen[0].date) latestDay.set(move.nbaPlayerId, [move]);
+    else if (move.date === seen[0].date) seen.push(move);
   }
   const problems: { move: NewMove; reason: 'not-reflected' | 'not-identified' }[] = [];
-  for (const move of latest.values()) {
+  for (const dayMoves of latestDay.values()) {
+    const ordered = [...dayMoves].sort((a, b) => a.key.localeCompare(b.key));
+    const move = ordered[ordered.length - 1];
     // A 10-day contract that has ended asks nothing of the rosters.
-    if (move.kind !== 'waived' && move.kind !== 'traded' && move.contract === '10-day' && daysAfter(move.date, 10) < today)
-      continue;
+    const ended = (candidate: NewMove) =>
+      candidate.kind !== 'waived' && candidate.kind !== 'traded' && candidate.contract === '10-day' && daysAfter(candidate.date, 10) < today;
+    if (ordered.some(ended)) continue;
     const playerId = identify(move);
     if (!playerId) {
       problems.push({ move, reason: 'not-identified' });
       continue;
     }
     const on = (team: string | null) => !!team && (rosters[team] ?? []).some((player) => player.playerId === playerId);
-    let reflected: boolean;
-    if (move.kind === 'waived') reflected = !on(move.team);
-    else if (move.kind === 'traded') reflected = on(move.team) && !on(move.fromTeam);
-    else reflected = on(move.team);
-    if (!reflected) problems.push({ move, reason: 'not-reflected' });
+    const reflects = (candidate: NewMove) =>
+      candidate.kind === 'waived'
+        ? !on(candidate.team)
+        : candidate.kind === 'traded'
+          ? on(candidate.team) && !on(candidate.fromTeam)
+          : on(candidate.team);
+    if (!ordered.some(reflects)) problems.push({ move, reason: 'not-reflected' });
   }
   return problems;
 }
