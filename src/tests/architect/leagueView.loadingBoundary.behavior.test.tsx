@@ -44,8 +44,9 @@ const teamListMocks = vi.hoisted(() => ({
   ],
 }));
 
-const firebaseTeamPlanHelperMocks = vi.hoisted(() => ({
-  loadTeamCapSheet: vi.fn(),
+const workspaceMocks = vi.hoisted(() => ({
+  readTeam: vi.fn(),
+  openLeagueWorkspace: vi.fn(),
 }));
 
 const capTotalsMocks = vi.hoisted(() => ({
@@ -65,8 +66,8 @@ vi.mock('@/constants/teamList', () => ({
   TeamListFull: teamListMocks.TeamListFull,
 }));
 
-vi.mock('@/features/architect/utils/firebaseTeamPlanHelpers', () => ({
-  loadTeamCapSheet: firebaseTeamPlanHelperMocks.loadTeamCapSheet,
+vi.mock('@/features/architect/shared/LeagueView/leagueWorkspace', () => ({
+  openLeagueWorkspace: workspaceMocks.openLeagueWorkspace,
 }));
 
 vi.mock('@/features/architect/utils/capTotals/computeTeamCapTotals', () => ({
@@ -151,7 +152,15 @@ describe('LeagueView loading-boundary behavior', () => {
     vi.clearAllMocks();
     seasonFormatMocks.getDefaultSeasonEndYear.mockReturnValue(2026);
     seasonFormatMocks.toSeasonCode.mockReturnValue('2025-26');
-    firebaseTeamPlanHelperMocks.loadTeamCapSheet.mockImplementation(
+    workspaceMocks.openLeagueWorkspace.mockResolvedValue({
+      kind: 'sandbox',
+      scopeId: 'sandbox:test',
+      worldName: null,
+      asOfDate: '2026-12-08',
+      seasonEndYear: null,
+      readTeam: workspaceMocks.readTeam,
+    });
+    workspaceMocks.readTeam.mockImplementation(
       async (teamCode: string) => {
         if (teamCode === 'ATL') {
           return null;
@@ -200,7 +209,7 @@ describe('LeagueView loading-boundary behavior', () => {
       /loadTeamCapSheet|computeTeamCapTotals|getDefaultSeasonEndYear|toSeasonCode|TeamListFull/
     );
 
-    expect(modelSource).toContain('loadTeamCapSheet');
+    expect(modelSource).toContain('readTeam');
     expect(modelSource).toContain('createCanonicalTeamTotalsSnapshot');
     expect(modelSource).toContain("@/features/architect/utils/seasonFormat");
     expect(modelSource).toContain('apronTeamSalary');
@@ -237,28 +246,28 @@ describe('LeagueView loading-boundary behavior', () => {
       asOfDate: null,
       seasonCode: '2025-26',
       seasonSourceLabel: 'Default current season',
-      sourceBoundaryLabel: 'Read-only base team snapshots after sign-in',
+      sourceBoundaryLabel: 'Opening your Sandbox or saved World',
       totalsDisplayLabel: 'Independent Salary Books',
       totalsBoundaryLabel: 'Team Salary / Apron Team Salary / Tax Salary',
       presentationBoundaryLabel:
         'Conference grouping and alphabetical order only; totals are not recomputed.',
       teamHandoffBoundaryLabel:
-        'Manage Team opens the saved-world launcher for this team; the Sandbox is saved on this browser.',
+        'Manage Team opens this team in the same Sandbox or saved World.',
     });
   });
 
   it('surfaces season, read-only source, and canonical totals boundaries', async () => {
-    render(<LeagueView />);
+    render(<LeagueView userId="user-1" />);
 
     await waitFor(() => {
-      expect(firebaseTeamPlanHelperMocks.loadTeamCapSheet).toHaveBeenCalledTimes(2);
+      expect(workspaceMocks.readTeam).toHaveBeenCalledTimes(2);
     });
 
     const truthPanel = screen.getByTestId('league-view-truth-panel');
     await waitFor(() => {
       expect(truthPanel).toHaveTextContent('Season: 2025-26');
       expect(truthPanel).toHaveTextContent('Default current season');
-      expect(truthPanel).toHaveTextContent('Read-only base team snapshots after sign-in');
+      expect(truthPanel).toHaveTextContent('Sandbox (saved on this browser), data through 2026-12-08');
       expect(truthPanel).toHaveTextContent('Independent Salary Books');
       expect(truthPanel).toHaveTextContent(
         'Team Salary / Apron Team Salary / Tax Salary'
@@ -267,7 +276,7 @@ describe('LeagueView loading-boundary behavior', () => {
         'Conference grouping and alphabetical order only'
       );
       expect(truthPanel).toHaveTextContent(
-        'saved-world launcher'
+        'same Sandbox or saved World'
       );
       expect(truthPanel).toHaveTextContent('1 of 2 team snapshots loaded');
     });
@@ -282,20 +291,20 @@ describe('LeagueView loading-boundary behavior', () => {
     expect(capTotalsMocks.createCanonicalTeamTotalsSnapshot).toHaveBeenCalledWith(
       expect.objectContaining({ teamCode: 'LAL' }),
       2026,
-      { asOfDate: null }
+      { asOfDate: '2026-12-08' }
     );
   });
 
   it('keeps Manage Team as a team-identity handoff while dashboard owns season state', async () => {
-    render(<LeagueView />);
+    render(<LeagueView userId="user-1" />);
 
     const lakersManageButton = await screen.findByRole('button', {
-      name: /Manage Los Angeles Lakers.*saved-world launcher/i,
+      name: /Manage Los Angeles Lakers.*same Sandbox or saved World/i,
     });
 
     expect(lakersManageButton).toHaveAttribute(
       'title',
-      'Manage Team opens the saved-world launcher for this team; the Sandbox is saved on this browser.'
+      'Manage Team opens this team in the same Sandbox or saved World.'
     );
 
     fireEvent.click(lakersManageButton);
@@ -320,7 +329,7 @@ describe('LeagueView loading-boundary behavior', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     try {
-      firebaseTeamPlanHelperMocks.loadTeamCapSheet.mockResolvedValueOnce({
+      workspaceMocks.readTeam.mockResolvedValueOnce({
         teamCode: 'ATL',
         players: [],
         capHolds: [],
@@ -332,7 +341,7 @@ describe('LeagueView loading-boundary behavior', () => {
         taxSalary: 24_000_001,
       });
 
-      await expect(loadLeagueTeamSummary(team, season)).resolves.toEqual(
+      await expect(loadLeagueTeamSummary(team, season, workspaceMocks.readTeam)).resolves.toEqual(
         expect.objectContaining({
           id: 'hawks',
           teamSalary: 22_000_001,
@@ -343,9 +352,9 @@ describe('LeagueView loading-boundary behavior', () => {
         })
       );
 
-      firebaseTeamPlanHelperMocks.loadTeamCapSheet.mockResolvedValueOnce(null);
+      workspaceMocks.readTeam.mockResolvedValueOnce(null);
 
-      await expect(loadLeagueTeamSummary(team, season)).resolves.toEqual(
+      await expect(loadLeagueTeamSummary(team, season, workspaceMocks.readTeam)).resolves.toEqual(
         expect.objectContaining({
           id: 'hawks',
           teamSalary: null,
@@ -353,15 +362,15 @@ describe('LeagueView loading-boundary behavior', () => {
           taxSalary: null,
           sourceState: 'unavailable',
           sourceLabel: 'Unavailable',
-          failureReason: 'Read-only base team cap sheet was not returned.',
+          failureReason: 'Team was not found in this Sandbox or saved World.',
         })
       );
 
-      firebaseTeamPlanHelperMocks.loadTeamCapSheet.mockRejectedValueOnce(
+      workspaceMocks.readTeam.mockRejectedValueOnce(
         new Error('Permission denied')
       );
 
-      await expect(loadLeagueTeamSummary(team, season)).resolves.toEqual(
+      await expect(loadLeagueTeamSummary(team, season, workspaceMocks.readTeam)).resolves.toEqual(
         expect.objectContaining({
           id: 'hawks',
           teamSalary: null,
@@ -389,7 +398,7 @@ describe('LeagueView loading-boundary behavior', () => {
       conference: 'West',
     };
 
-    await loadLeagueTeamSummary(team, season);
+    await loadLeagueTeamSummary(team, season, workspaceMocks.readTeam);
 
     expect(capTotalsMocks.createCanonicalTeamTotalsSnapshot).toHaveBeenCalledWith(
       expect.objectContaining({ teamCode: 'LAL' }),
@@ -399,7 +408,7 @@ describe('LeagueView loading-boundary behavior', () => {
   });
 
   it('marks failed team reads as unavailable instead of zero-value league truth', async () => {
-    render(<LeagueView />);
+    render(<LeagueView userId="user-1" />);
 
     const hawksRow = await screen.findByTestId('league-view-team-row-hawks');
     expect(within(hawksRow).getByText('Atlanta Hawks')).toBeInTheDocument();
@@ -489,7 +498,7 @@ describe('LeagueView loading-boundary behavior', () => {
 
     const truthPanel = screen.getByTestId('league-view-truth-panel');
     expect(truthPanel).toHaveTextContent('Season: 2025-26');
-    expect(truthPanel).toHaveTextContent('Read-only base team snapshots after sign-in');
+    expect(truthPanel).toHaveTextContent('Opening your Sandbox or saved World');
     expect(truthPanel).toHaveTextContent('0 of 2 team snapshots loaded');
     expect(truthPanel).toHaveTextContent(
       'League read failed: League snapshot query failed.'
@@ -513,7 +522,15 @@ describe('LeagueView Step 2 closeout guardrails', () => {
     vi.clearAllMocks();
     seasonFormatMocks.getDefaultSeasonEndYear.mockReturnValue(2026);
     seasonFormatMocks.toSeasonCode.mockReturnValue('2025-26');
-    firebaseTeamPlanHelperMocks.loadTeamCapSheet.mockImplementation(
+    workspaceMocks.openLeagueWorkspace.mockResolvedValue({
+      kind: 'sandbox',
+      scopeId: 'sandbox:test',
+      worldName: null,
+      asOfDate: '2026-12-08',
+      seasonEndYear: null,
+      readTeam: workspaceMocks.readTeam,
+    });
+    workspaceMocks.readTeam.mockImplementation(
       async (teamCode: string) => {
         if (teamCode === 'ATL') {
           return null;
@@ -557,7 +574,7 @@ describe('LeagueView Step 2 closeout guardrails', () => {
     expect(sources.truthPanel).toContain('season.totalsDisplayLabel');
     expect(sources.truthPanel).toContain('season.totalsBoundaryLabel');
 
-    render(<LeagueView />);
+    render(<LeagueView userId="user-1" />);
 
     const truthPanel = await screen.findByTestId('league-view-truth-panel');
     await waitFor(() => {
@@ -574,7 +591,7 @@ describe('LeagueView Step 2 closeout guardrails', () => {
     expect(capTotalsMocks.createCanonicalTeamTotalsSnapshot).toHaveBeenCalledWith(
       expect.objectContaining({ teamCode: 'LAL' }),
       2026,
-      { asOfDate: null }
+      { asOfDate: '2026-12-08' }
     );
 
     const hawksRow = screen.getByTestId('league-view-team-row-hawks');
@@ -689,10 +706,10 @@ describe('LeagueView Step 2 closeout guardrails', () => {
       /useLocation|location\.state|URLSearchParams|leagueViewSeason|fromLeagueView/
     );
 
-    render(<LeagueView />);
+    render(<LeagueView userId="user-1" />);
 
     const lakersManageButton = await screen.findByRole('button', {
-      name: /Manage Los Angeles Lakers.*saved-world launcher/i,
+      name: /Manage Los Angeles Lakers.*same Sandbox or saved World/i,
     });
 
     fireEvent.click(lakersManageButton);

@@ -9,6 +9,7 @@ import {
   type LeagueViewSeason,
   type LeagueViewTeamSummary,
 } from './leagueViewModel';
+import { openLeagueWorkspace } from './leagueWorkspace';
 
 type LeagueViewLoadState = 'loading' | 'ready' | 'error';
 
@@ -25,8 +26,12 @@ export type LeagueTeamSummaryResult = LeagueTeamSummaryState & {
   unavailableCount: number;
 };
 
-export const useLeagueTeamSummaries = (): LeagueTeamSummaryResult => {
-  const season = useMemo(() => resolveLeagueViewSeason(), []);
+export const useLeagueTeamSummaries = (
+  userId: string
+): LeagueTeamSummaryResult => {
+  const [season, setSeason] = useState<LeagueViewSeason>(() =>
+    resolveLeagueViewSeason()
+  );
   const [state, setState] = useState<LeagueTeamSummaryState>({
     loadState: 'loading',
     summaries: [],
@@ -42,9 +47,17 @@ export const useLeagueTeamSummaries = (): LeagueTeamSummaryResult => {
       loadError: null,
     });
 
-    loadLeagueTeamSummaries(season)
+    // Same workspace as the team pages: the saved World, else this
+    // browser's Sandbox. Account-only base data is never shown here.
+    openLeagueWorkspace(userId)
+      .then((workspace) => {
+        if (!isMounted) return null;
+        const workspaceSeason = resolveLeagueViewSeason(workspace);
+        setSeason(workspaceSeason);
+        return loadLeagueTeamSummaries(workspaceSeason, workspace.readTeam);
+      })
       .then((summaries) => {
-        if (!isMounted) return;
+        if (!isMounted || !summaries) return;
 
         setState({
           loadState: 'ready',
@@ -68,7 +81,7 @@ export const useLeagueTeamSummaries = (): LeagueTeamSummaryResult => {
     return () => {
       isMounted = false;
     };
-  }, [season]);
+  }, [userId]);
 
   const conferences = useMemo(
     () => groupLeagueTeamSummaries(state.summaries),

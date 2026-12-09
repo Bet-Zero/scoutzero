@@ -6,7 +6,7 @@ import { readPersistedViewingSeasonEndYear } from '@/features/architect/GMDashbo
 import { LEAGUE_VIEW_TOTAL_TEAMS } from './leagueViewModel';
 import { useLeagueTeamSummaries } from './useLeagueTeamSummaries';
 
-export const LeagueView = () => {
+export const LeagueView = ({ userId }: { userId: string }) => {
   const navigate = useNavigate();
   const {
     season,
@@ -15,7 +15,7 @@ export const LeagueView = () => {
     loadedCount,
     unavailableCount,
     loadError,
-  } = useLeagueTeamSummaries();
+  } = useLeagueTeamSummaries(userId);
 
   const goToTeam = (teamSlug: string) => {
     const viewingYear =

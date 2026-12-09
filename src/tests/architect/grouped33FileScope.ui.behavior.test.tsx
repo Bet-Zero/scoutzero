@@ -162,6 +162,17 @@ vi.mock('@/features/architect/utils/firebaseTeamPlanHelpers', () => ({
   loadTeamCapSheet: firebaseTeamPlanHelperMocks.loadTeamCapSheet,
 }));
 
+vi.mock('@/features/architect/shared/LeagueView/leagueWorkspace', () => ({
+  openLeagueWorkspace: async () => ({
+    kind: 'sandbox',
+    scopeId: 'sandbox:test',
+    worldName: null,
+    asOfDate: null,
+    seasonEndYear: null,
+    readTeam: firebaseTeamPlanHelperMocks.loadTeamCapSheet,
+  }),
+}));
+
 vi.mock('@/features/architect/utils/capTotals/computeTeamCapTotals', () => ({
   computeTeamCapTotals: capTotalsMocks.computeTeamCapTotals,
   createCanonicalTeamTotalsSnapshot: (...args: unknown[]) => {
@@ -417,7 +428,7 @@ describe('Grouped 33-file scope UI behavior', () => {
   });
 
   it('renders LeagueView from SSOT team totals and routes Manage Team clicks', async () => {
-    render(<LeagueView />);
+    render(<LeagueView userId="user-1" />);
 
     await waitFor(() => {
       expect(screen.getByText('Eastern Conference')).toBeInTheDocument();
