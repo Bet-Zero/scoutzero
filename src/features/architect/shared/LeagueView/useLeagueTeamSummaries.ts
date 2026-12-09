@@ -54,7 +54,11 @@ export const useLeagueTeamSummaries = (
         if (!isMounted) return null;
         const workspaceSeason = resolveLeagueViewSeason(workspace);
         setSeason(workspaceSeason);
-        return loadLeagueTeamSummaries(workspaceSeason, workspace.readTeam);
+        return loadLeagueTeamSummaries(
+          workspaceSeason,
+          workspace.readTeam,
+          workspace
+        );
       })
       .then((summaries) => {
         if (!isMounted || !summaries) return;

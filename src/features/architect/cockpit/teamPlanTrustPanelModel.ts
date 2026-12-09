@@ -218,7 +218,10 @@ export function deriveCapPosturePanel(
     return {
       tone: 'muted',
       statusLabel: 'Salary books need input',
-      detail: `${missing.join(', ')} cannot be evaluated yet.`,
+      detail:
+        cap.teamSalaryNeedsInput && cap.teamSalary === null
+          ? cap.teamSalaryNeedsInput
+          : `${missing.join(', ')} cannot be evaluated yet.`,
       rosterLabel: deriveRosterLabel(workspace.roster),
       headlineAmount: null,
       headlineCaption: null,

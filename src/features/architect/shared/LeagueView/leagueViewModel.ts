@@ -1,5 +1,6 @@
 import { TeamListFull } from '@/constants/teamList';
 import type { LeagueWorkspace } from './leagueWorkspace';
+import { governedCapHoldsNeedingInput } from '@/features/architect/utils/governedCapHoldNeedsInput';
 import {
   createCanonicalTeamTotalsSnapshot,
 } from '@/features/architect/utils/capTotals/computeTeamCapTotals';
@@ -122,7 +123,8 @@ const buildUnavailableTeamSummary = (
 export const loadLeagueTeamSummary = async (
   team: LeagueViewTeamSource,
   season: LeagueViewSeason,
-  readTeam: LeagueWorkspace['readTeam']
+  readTeam: LeagueWorkspace['readTeam'],
+  workspace: Pick<LeagueWorkspace, 'scopeId' | 'rightsLedgerVersion'> | null = null
 ): Promise<LeagueViewTeamSummary> => {
   try {
     const capSheet = await readTeam(team.code || team.id);
@@ -139,12 +141,26 @@ export const loadLeagueTeamSummary = async (
       season.endYear,
       { asOfDate: season.asOfDate }
     );
+    // Same rule as the Full Cap Table and the team header: a cap hold for
+    // this Season with no governed amount leaves Team Salary as Needs input.
+    const holdsNeedingInput = workspace
+      ? governedCapHoldsNeedingInput(
+          capSheet as Parameters<typeof governedCapHoldsNeedingInput>[0],
+          {
+            worldId: workspace.scopeId,
+            teamId: team.code || team.id,
+            asOfDate: season.asOfDate,
+            worldVersion: workspace.rightsLedgerVersion,
+          },
+          season.endYear
+        )
+      : [];
 
     return {
       id: team.id,
       code: team.code,
       teamName: team.teamName,
-      teamSalary: capTotals.teamSalary,
+      teamSalary: holdsNeedingInput.length > 0 ? null : capTotals.teamSalary,
       apronTeamSalary: capTotals.apronTeamSalary,
       taxSalary: capTotals.taxSalary,
       conference: team.conference,
@@ -163,10 +179,13 @@ export const loadLeagueTeamSummary = async (
 
 export const loadLeagueTeamSummaries = async (
   season: LeagueViewSeason,
-  readTeam: LeagueWorkspace['readTeam']
+  readTeam: LeagueWorkspace['readTeam'],
+  workspace: Pick<LeagueWorkspace, 'scopeId' | 'rightsLedgerVersion'> | null = null
 ): Promise<LeagueViewTeamSummary[]> =>
   Promise.all(
-    teamsList.map((team) => loadLeagueTeamSummary(team, season, readTeam))
+    teamsList.map((team) =>
+      loadLeagueTeamSummary(team, season, readTeam, workspace)
+    )
   );
 
 export const groupLeagueTeamSummaries = (

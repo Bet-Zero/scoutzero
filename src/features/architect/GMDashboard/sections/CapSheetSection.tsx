@@ -50,6 +50,8 @@ type CapSheetSectionProps = ForwardedCapSheetProps & {
   containingTeamCode: string;
   worldId?: string | null;
   worldLineage?: readonly string[];
+  /** The World's rights-ledger version, for the governed cap-hold check. */
+  rightsLedgerWorldVersion?: number | null;
   playersMap?: Record<string, unknown>;
   capSheetDevFixtureControls?: CapSheetDevFixtureControls | null;
   onInjectCapSheetFixtures?: DevFixtureAction;
@@ -94,6 +96,7 @@ const CapSheetSection = ({
   containingTeamCode,
   worldId = null,
   worldLineage = [],
+  rightsLedgerWorldVersion = null,
   asOfDate = null,
   onOpenPlayerContractModal,
   manualCapSheetMutationAuthority,
@@ -209,6 +212,16 @@ const CapSheetSection = ({
           teamCapSheet={teamCapSheet}
           currentYear={currentYear}
           asOfDate={asOfDate}
+          governedHoldContext={
+            worldId
+              ? {
+                  worldId,
+                  teamId: containingTeamCode,
+                  asOfDate,
+                  worldVersion: rightsLedgerWorldVersion,
+                }
+              : null
+          }
           selectedYear={selectedYear}
           onSelectedYearChange={setSelectedYear}
           onOpenPlayerContractModal={onOpenPlayerContractModal}

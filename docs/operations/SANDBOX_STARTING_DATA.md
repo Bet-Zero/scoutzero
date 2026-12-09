@@ -398,5 +398,12 @@ Two-Way, players whose last contract does not end with last season, and
 players with unknown years of service. At the first run: 7 of 16 holds
 governed; 3 wait on the average salary; 6 not built.
 
+A Season whose cap hold has no governed amount shows its Team Salary as
+"Needs input" everywhere it appears: the Full Cap Table, the team header, the
+Cap Sheet and the League page, with the player named on hover. One shared
+check decides this (`src/features/architect/utils/governedCapHoldNeedsInput.ts`);
+the salary site's own hold figure is not used in its place. Trade checks still
+read the stored hold amount; that is a separate question.
+
 Rights records name their World: the starting data carries a placeholder
 that World and Sandbox creation replace (`withWorldRightsLedger`).

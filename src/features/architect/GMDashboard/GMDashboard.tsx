@@ -407,6 +407,7 @@ export const GMDashboard = () => {
     activeWorldLabel,
     worldAsOfDate,
     worldCurrentSeason,
+    rightsLedgerWorldVersion,
     worldMetadataLoading,
     isLoading,
     isSaving,
@@ -1079,6 +1080,7 @@ export const GMDashboard = () => {
     containingTeamCode,
     worldId,
     worldLineage,
+    rightsLedgerWorldVersion,
     currentYear,
     asOfDate: worldAsOfDate,
     onOpenPlayerContractModal:

@@ -7,6 +7,10 @@
 import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
 import { useMemo } from 'react';
 import { useSwapAssets } from './useSwapAssets';
+import {
+  describeCapHoldsNeedingInput,
+  governedCapHoldsNeedingInput,
+} from '@/features/architect/utils/governedCapHoldNeedsInput';
 import type {
   ArchitectWorldModeBoundary,
   CapSheet,
@@ -112,6 +116,11 @@ export type ArchitectWorkspaceCapSummary =
        * is shown as "measured <date>", not as missing input.
        */
       taxSalaryMeasuredOn?: string | null;
+      /**
+       * Why Team Salary is null: a cap hold for this Season has no governed
+       * amount yet (the Full Cap Table shows the same "Needs input").
+       */
+      teamSalaryNeedsInput?: string | null;
       salaryCap: number;
       capSpace: number | null;
       luxuryTax: number;
@@ -247,6 +256,8 @@ export interface ArchitectWorkspaceContextInput {
   activeWorldLabel?: string | null;
   worldAsOfDate?: string | null;
   worldCurrentSeason?: string | null;
+  /** The World's rights-ledger version (null when the World predates it). */
+  rightsLedgerWorldVersion?: number | null;
   worldMetadataLoading?: boolean;
   isLoading?: boolean;
   isSaving?: boolean;
@@ -463,11 +474,20 @@ function deriveRosterSummary(
 function deriveCapSummary({
   teamCapSheet,
   currentYear,
+  worldId,
+  teamId,
   worldAsOfDate,
+  rightsLedgerWorldVersion,
   isLoading,
 }: Pick<
   ArchitectWorkspaceContextInput,
-  'teamCapSheet' | 'currentYear' | 'worldAsOfDate' | 'isLoading'
+  | 'teamCapSheet'
+  | 'currentYear'
+  | 'worldId'
+  | 'teamId'
+  | 'worldAsOfDate'
+  | 'rightsLedgerWorldVersion'
+  | 'isLoading'
 >): ArchitectWorkspaceCapSummary {
   if (isLoading && !teamCapSheet) {
     return { status: 'loading', reason: 'Team cap sheet is loading.' };
@@ -493,7 +513,33 @@ function deriveCapSummary({
     });
     const negate = (value: number | null) =>
       value === null ? null : -value;
-    const capSpace = negate(totals.bookDeltas.vsCap);
+    // Same rule as the Full Cap Table: a cap hold for this Season without a
+    // governed amount leaves Team Salary as "Needs input".
+    const holdTeamId = firstUsableString(
+      teamCapSheet.teamCode,
+      teamCapSheet.abbreviation,
+      teamId
+    );
+    const holdsNeedingInput =
+      worldId && holdTeamId
+        ? governedCapHoldsNeedingInput(
+            teamCapSheet,
+            {
+              worldId,
+              teamId: holdTeamId,
+              asOfDate: worldAsOfDate ?? null,
+              worldVersion: rightsLedgerWorldVersion ?? null,
+            },
+            currentYear
+          )
+        : [];
+    const teamSalaryNeedsInput =
+      holdsNeedingInput.length > 0
+        ? describeCapHoldsNeedingInput(holdsNeedingInput)
+        : null;
+    const capSpace = teamSalaryNeedsInput
+      ? null
+      : negate(totals.bookDeltas.vsCap);
     const taxSpace = negate(totals.bookDeltas.vsLuxuryTax);
     const firstApronSpace = negate(totals.bookDeltas.vsFirstApron);
     const secondApronSpace = negate(totals.bookDeltas.vsSecondApron);
@@ -502,11 +548,18 @@ function deriveCapSummary({
       status: 'available',
       season: currentYear,
       seasonLabel: toSeasonKey(currentYear),
-      teamSalary: totals.teamSalary,
+      teamSalary: teamSalaryNeedsInput ? null : totals.teamSalary,
+      teamSalaryNeedsInput,
       apronTeamSalary: totals.apronTeamSalary,
       taxSalary: totals.taxSalary,
       books: {
-        teamSalary: salaryBookSummary(totals.salaryBooks.ledgers.teamSalary),
+        teamSalary: teamSalaryNeedsInput
+          ? {
+              status: 'needs-input',
+              value: null,
+              reason: teamSalaryNeedsInput,
+            }
+          : salaryBookSummary(totals.salaryBooks.ledgers.teamSalary),
         apronTeamSalary: salaryBookSummary(
           totals.salaryBooks.ledgers.apronTeamSalary
         ),
@@ -522,7 +575,7 @@ function deriveCapSummary({
       secondApron: totals.secondApron,
       secondApronSpace,
       isOverCap:
-        totals.bookDeltas.vsCap === null
+        teamSalaryNeedsInput || totals.bookDeltas.vsCap === null
           ? null
           : totals.bookDeltas.vsCap > 0,
       isOverTax:
@@ -738,6 +791,7 @@ export function deriveArchitectWorkspaceContext({
   activeWorldLabel = null,
   worldAsOfDate = null,
   worldCurrentSeason = null,
+  rightsLedgerWorldVersion = null,
   worldMetadataLoading = false,
   isLoading = false,
   isSaving = false,
@@ -795,7 +849,10 @@ export function deriveArchitectWorkspaceContext({
     cap: deriveCapSummary({
       teamCapSheet,
       currentYear,
+      worldId,
+      teamId,
       worldAsOfDate,
+      rightsLedgerWorldVersion,
       isLoading,
     }),
     exceptions: deriveExceptionsSummary(teamCapSheet, isLoading, worldId),
@@ -839,6 +896,7 @@ export function useArchitectWorkspaceContext(
       input.teamId,
       input.worldAsOfDate,
       input.worldCurrentSeason,
+      input.rightsLedgerWorldVersion,
       input.worldId,
       input.worldMetadataLoading,
       input.worldModeBoundary,
