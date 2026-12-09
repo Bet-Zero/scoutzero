@@ -12,6 +12,11 @@
  *  - Latest Chunk: plans/player-rules-architect/chunks/chunk_01.md
  */
 import { projectTaxPosition } from '@/features/architect/utils/capTotals/projectTaxPosition';
+import {
+  describeCapHoldsNeedingInput,
+  governedCapHoldsNeedingInput,
+  type GovernedHoldContext,
+} from '@/features/architect/utils/governedCapHoldNeedsInput';
 import React, {
   useEffect,
   useLayoutEffect,
@@ -174,6 +179,12 @@ type CapSheetProps = {
     | null;
   /** Pinned ids so the row menu can show Pin vs Unpin. */
   pinnedPlayerIds?: string[];
+  /**
+   * Saved World or Sandbox context. With it, a cap hold for the shown Season
+   * that has no governed amount makes Team Salary "Needs input", the same
+   * rule the Full Cap Table applies.
+   */
+  governedHoldContext?: GovernedHoldContext | null;
 };
 
 const CAP_SHEET_SURFACE_LABELS = {
@@ -288,6 +299,7 @@ export const CapSheet = ({
   highlightPlayerIds = [],
   onPlayerAction = null,
   pinnedPlayerIds = [],
+  governedHoldContext = null,
 }: CapSheetProps) => {
   const [internalSelectedYear, setInternalSelectedYear] = useState(currentYear);
   const [showCapHolds, setShowCapHolds] = useState(false);
@@ -390,6 +402,16 @@ export const CapSheet = ({
       { asOfDate }
     ),
     [asOfDate, teamCapSheet, selectedYear]
+  );
+  const holdsNeedingInput = React.useMemo(
+    () =>
+      governedCapHoldsNeedingInput(
+        teamCapSheet as Parameters<typeof governedCapHoldsNeedingInput>[0],
+        governedHoldContext,
+        selectedYear,
+        currentYear
+      ),
+    [currentYear, governedHoldContext, selectedYear, teamCapSheet]
   );
 
   if (!teamCapSheet) {
@@ -834,9 +856,20 @@ export const CapSheet = ({
                   <span className="sr-only">Canonical Totals Consumer</span>
                 </p>
                 <span className="whitespace-nowrap text-sm font-extrabold tracking-tight text-cockpit-text-primary tabular-nums">
-                  {canonicalTotals.teamSalary === null
-                    ? 'Needs input'
-                    : formatCapSheetMoney(canonicalTotals.teamSalary)}
+                  {canonicalTotals.teamSalary === null ||
+                  holdsNeedingInput.length > 0 ? (
+                    <span
+                      title={
+                        holdsNeedingInput.length > 0
+                          ? describeCapHoldsNeedingInput(holdsNeedingInput)
+                          : undefined
+                      }
+                    >
+                      Needs input
+                    </span>
+                  ) : (
+                    formatCapSheetMoney(canonicalTotals.teamSalary)
+                  )}
                 </span>
               </div>
               {/* BZE-242: Cap Tools toggle folded onto the totals line so the

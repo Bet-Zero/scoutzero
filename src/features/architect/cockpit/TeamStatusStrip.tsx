@@ -232,6 +232,7 @@ export const TeamStatusStrip = ({
           <span
             className="text-[17px] font-bold leading-none tabular-nums text-white"
             data-testid="cockpit-status-total-cap-value"
+            title={cap.teamSalaryNeedsInput ?? undefined}
           >
             {bookValue(cap.books.teamSalary)}
           </span>
@@ -280,6 +281,7 @@ export const TeamStatusStrip = ({
         testId="cockpit-status-total-cap"
         label="Team Salary"
         value={bookValue(cap.books.teamSalary)}
+        title={cap.teamSalaryNeedsInput ?? undefined}
         dense
       />
       {capSpaceTile}

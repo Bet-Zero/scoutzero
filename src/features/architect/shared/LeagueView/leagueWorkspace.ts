@@ -21,6 +21,8 @@ export type LeagueWorkspace = {
   asOfDate: string | null;
   /** The workspace's own current season (end year), as the desk opens it. */
   seasonEndYear: number | null;
+  /** Rights-ledger version, for the governed cap-hold check. */
+  rightsLedgerVersion: number | null;
   readTeam: (teamCode: string) => Promise<unknown>;
 };
 
@@ -37,6 +39,7 @@ export type LeagueWorkspaceDeps = {
     worldName?: string | null;
     asOfDate?: string | null;
     currentSeason?: string | null;
+    rightsLedgerVersion?: number | null;
   }>;
   readTeam?: (scopeId: string, teamCode: string) => Promise<unknown>;
 };
@@ -83,6 +86,10 @@ export const openLeagueWorkspace = async (
     worldName: metadata?.worldName || null,
     asOfDate: metadata?.asOfDate || null,
     seasonEndYear: seasonEndYearOf(metadata?.currentSeason),
+    rightsLedgerVersion:
+      typeof metadata?.rightsLedgerVersion === 'number'
+        ? metadata.rightsLedgerVersion
+        : null,
     readTeam: (teamCode) => readTeam(scopeId, teamCode),
   };
 };
