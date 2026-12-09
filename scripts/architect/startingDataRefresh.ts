@@ -172,9 +172,18 @@ export function waivedFreeAgents(args: {
   names: ReadonlyMap<string, string>;
 }): { added: { playerId: string; displayName: string; lastTeam: string }[]; notAdded: string[] } {
   const rostered = new Set(Object.values(args.rosters).flat().map((player) => player.playerId));
-  const latestKind = new Map<number, string>();
-  for (const move of [...args.moves].sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key)))
-    if (move.nbaPlayerId && move.kind !== 'other') latestKind.set(move.nbaPlayerId, move.kind);
+  // The latest day's moves decide; a day that holds a waiver and anything else
+  // (signed and waived the same day: the feed has no time) is not a clear waiver.
+  const latestDay = new Map<number, { date: string; kinds: Set<string> }>();
+  for (const move of args.moves) {
+    if (!move.nbaPlayerId || move.kind === 'other') continue;
+    const seen = latestDay.get(move.nbaPlayerId);
+    if (!seen || move.date > seen.date) latestDay.set(move.nbaPlayerId, { date: move.date, kinds: new Set([move.kind]) });
+    else if (move.date === seen.date) seen.kinds.add(move.kind);
+  }
+  const latestKind = new Map(
+    [...latestDay].map(([nbaId, day]) => [nbaId, day.kinds.size === 1 ? [...day.kinds][0] : 'mixed'] as const)
+  );
   const added: { playerId: string; displayName: string; lastTeam: string }[] = [];
   const notAdded: string[] = [];
   for (const { playerId, team } of [...args.left].sort((a, b) => a.playerId.localeCompare(b.playerId))) {
@@ -709,15 +718,25 @@ const rostersOf = (package_: Json): RostersByTeam =>
  * for them; once applied, their history is in the package and they no
  * longer count.
  */
-export function playersFactsCanComplete(financial: Json, facts: Record<string, Partial<NbaPlayerFacts>>): string[] {
+export function playersFactsCanComplete(
+  financial: Json,
+  facts: Record<string, Partial<NbaPlayerFacts>>,
+  /** Facts the history builder would ignore never count, or a run would refresh every night. */
+  ignored: { historyFilePlayers?: ReadonlySet<string>; nbaIdOf?: ReadonlyMap<string, number | null> } = {}
+): string[] {
   const release = JSON.parse((financial.contractRelease as { artifact: string }).artifact) as ContractSourceRelease;
   const withHistory = new Set((release.supplements?.playerHistories ?? []).map((entry) => entry.playerId));
   const rostered = new Set(Object.values(rostersOf(financial)).flat().map((player) => player.playerId));
   return [...rostered]
     .filter((playerId) => !withHistory.has(playerId))
+    // The history builder reuses a committed history entry and never reads facts for him.
+    .filter((playerId) => !ignored.historyFilePlayers?.has(playerId))
     .filter((playerId) => {
       const known = facts[playerId];
-      return !!(known?.nbaId && known.awards && known.teamSeasons);
+      if (!(known?.nbaId && known.awards && known.teamSeasons)) return false;
+      // Facts for a different NBA ID than the one on record are not used either.
+      const onRecord = ignored.nbaIdOf?.get(playerId);
+      return !onRecord || onRecord === known.nbaId;
     })
     .sort();
 }
@@ -766,7 +785,12 @@ export async function refreshFromMoves(args: {
   for (const [playerId, nbaId] of Object.entries(args.nbaIdsCache)) if (Number(nbaId)) idByNbaId.set(Number(nbaId), playerId);
 
   const pending = unreflectedMoves({ moves, rosters: rostersOf(financial), idByNbaId, today });
-  const factsDue = playersFactsCanComplete(financial, args.nbaFacts ?? {});
+  const factsDue = playersFactsCanComplete(financial, args.nbaFacts ?? {}, {
+    historyFilePlayers: new Set(args.contractHistoryFile.players.map((player) => player.playerId)),
+    nbaIdOf: new Map(
+      args.yearsOfServiceFile.players.filter((record) => record.nbaId).map((record) => [record.playerId, Number(record.nbaId)] as const)
+    ),
+  });
   if (!pending.length && !factsDue.length) return null;
   const pickMoves = newMovesSince(rows, picksCheckedThrough(draftBytes))
     .filter((move: NewMove) => move.includesPicks)
@@ -778,7 +802,7 @@ export async function refreshFromMoves(args: {
     teams: teamsTouchedBy(pending.map((problem) => problem.move)),
     asOf,
     fetchPage: args.fetchPage,
-    unchangedEvidence: `NBA player-movement feed sha256:${feedSha}: every move for this team from ${since} through ${today} is already on its roster`,
+    unchangedEvidence: `NBA player-movement feed sha256:${feedSha}: no player move for this team from ${since} through ${today} is missing from its roster (moves naming only picks, and ended 10-day contracts, are not roster moves)`,
   });
   const yearsOfService = await yearsOfServiceForNewPlayers({
     financial: result.financial,

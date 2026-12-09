@@ -66,3 +66,21 @@ test('a later entry updates the team he left, profile and years of service; the 
   );
   assert.deepEqual(holiday, { playerId: 'aaron_holiday', displayName: 'Aaron Holiday', lastTeam: 'UTA', yearsOfService: 8, profile: { teamCode: 'UTA' } });
 });
+
+test('signed and waived the same day is not a clear waiver: reported, not added', () => {
+  const moves = newMovesSince(
+    [
+      row({ PLAYER_ID: 7, TRANSACTION_DATE: '2026-12-05T00:00:00', TRANSACTION_DESCRIPTION: 'Sacramento Kings waived guard Camp Deal.' }),
+      row({ Transaction_Type: 'Signing', PLAYER_ID: 7, TRANSACTION_DATE: '2026-12-05T00:00:00', TRANSACTION_DESCRIPTION: 'Sacramento Kings signed guard Camp Deal.' }),
+    ],
+    '2026-12-01'
+  );
+  const result = waivedFreeAgents({
+    left: [{ playerId: 'camp_deal', team: 'SAC' }],
+    rosters: {},
+    moves,
+    nbaIdOf: new Map([['camp_deal', 7]]),
+    names: new Map(),
+  });
+  assert.deepEqual(result, { added: [], notAdded: ['camp_deal'] });
+});

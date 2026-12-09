@@ -124,7 +124,10 @@ default; a manual run can turn it off). Before the checks it:
 Then every move in that window must show on the rebuilt rosters: signed,
 claimed or traded players on their new team, waived players off theirs (a
 10-day deal only during its ten days; a player whose last move is an ended
-10-day deal needs nothing). If the salary site has not caught up,
+10-day deal needs nothing). The feed dates moves by day with no time, so when a
+player's last day holds several moves (signed and waived the same day), a
+roster matching any of them passes; for the free-agent pool such a day is not a
+clear waiver, and he is listed, not added. If the salary site has not caught up,
 the run stops and nothing is published; the next run tries again. A move whose
 player cannot be identified also stops it: add his NBA ID to
 `player-scrape/shared/nba_ids_cache.json`. Then every existing check runs and
@@ -139,7 +142,9 @@ with no committed facts gets null years of service and no extension evidence
 (needs input). The run summary says so (`nbaStatsUnreachable`). To fill them,
 run the refresh from a machine stats.nba.com answers and commit the facts it
 collected (`nbaFacts` in the summary). The next run applies them even with no
-new moves (`factsApplied` in the summary). The facts file's `throughSeason`
+new moves (`factsApplied` in the summary). Facts the history builder would not
+use (a player already in the committed history file, or facts for another NBA
+ID than the one on record) never count, so a run cannot republish every night. The facts file's `throughSeason`
 must equal the data's, or the run stops.
 
 Once a refresh has published, the current snapshot is newer than the committed

@@ -124,3 +124,19 @@ test('roster check: a player whose last move is an ended 10-day deal needs nothi
   // While the deal runs, he must be identified and on the roster.
   assert.equal(unreflectedMoves({ moves, rosters: { LAL: [], MEM: [] }, idByNbaId: new Map(), today: '2026-12-01' })[0]?.reason, 'not-identified');
 });
+
+test('roster check: signed and waived the same day passes with him on or off the roster', async () => {
+  const { unreflectedMoves } = await import('../../scripts/architect/nbaNewMoves.ts');
+  const moves = newMovesSince(
+    [
+      row({ TRANSACTION_DATE: '2026-12-05T00:00:00', TRANSACTION_DESCRIPTION: 'Sacramento Kings signed guard Camp Deal.', PLAYER_ID: 5 }),
+      row({ Transaction_Type: 'Waive', TRANSACTION_DATE: '2026-12-05T00:00:00', TRANSACTION_DESCRIPTION: 'Sacramento Kings waived guard Camp Deal.', PLAYER_ID: 5 }),
+    ],
+    '2026-12-01'
+  );
+  const ids = new Map([[5, 'camp_deal']]);
+  const p = (playerId: string) => ({ playerId, name: playerId });
+  // The feed has no time of day: either roster state matches one of that day's moves.
+  assert.deepEqual(unreflectedMoves({ moves, rosters: { SAC: [] }, idByNbaId: ids, today: '2026-12-08' }), []);
+  assert.deepEqual(unreflectedMoves({ moves, rosters: { SAC: [p('camp_deal')] }, idByNbaId: ids, today: '2026-12-08' }), []);
+});
