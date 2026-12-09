@@ -4113,7 +4113,7 @@ test.describe('D-MQ: Architect Manual QA Checklist', () => {
     await openDashboardTab(page, 'Team History');
 
     await expect(page.getByText(/Team Transaction History/i)).toBeVisible();
-    // The owner-facing history banner shows GM copy ("This saved season") and
+    // The owner-facing history banner shows GM copy ("This season") and
     // never a raw world id (BZE-209 boundary / banned internal vocabulary). The
     // world scope stays verifiable through the data attribute the banner carries.
     await expect(

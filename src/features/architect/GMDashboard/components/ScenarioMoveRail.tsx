@@ -105,7 +105,7 @@ export const ScenarioMoveRail = ({
           className="text-white/25 italic"
           data-testid="scenario-move-rail-empty"
         >
-          No committed activity for this team in the active world.
+          No moves for this team yet.
         </p>
       )}
 

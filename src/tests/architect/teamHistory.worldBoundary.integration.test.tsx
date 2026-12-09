@@ -85,10 +85,10 @@ describe('Team History world boundary integration', () => {
 
     expect(screen.getByTestId('team-history-world-banner')).toBeInTheDocument();
     expect(screen.getByTestId('team-history-active-source-label')).toHaveTextContent(
-      'Saved season history'
+      'Season history'
     );
     expect(screen.getByTestId('team-history-active-source-detail')).toHaveTextContent(
-      'Everything below happened in this saved season'
+      'Everything below happened this season'
     );
     expect(screen.getByText('WORLD_A_EVENT')).toBeInTheDocument();
 

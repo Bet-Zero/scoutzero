@@ -203,7 +203,7 @@ export const WorldEventsTimeline = ({
   if (timelineRows.length === 0) {
     return (
       <p data-testid="team-history-world-events-empty">
-        No history events matched this team in the supported world-event feed.
+        No moves recorded for this team yet.
       </p>
     );
   }

@@ -892,7 +892,7 @@ export const resolveTeamHistoryTimeline = ({
 }): TeamHistoryTimelineResolution => {
   // Owner-facing scope: never print the raw world id (BZE-209). The id stays
   // available to tests via data attributes on the banner.
-  const scopeLabel = worldId ? 'This saved season' : 'Unsaved session';
+  const scopeLabel = worldId ? 'This season' : 'Unsaved session';
   const explicitTimeline = sortTimelineNewestFirst(
     Array.isArray(teamCapSheet?.historyTimeline)
       ? teamCapSheet.historyTimeline
@@ -925,9 +925,9 @@ export const resolveTeamHistoryTimeline = ({
     return {
       key: 'world-events',
       scopeLabel,
-      sourceLabel: 'Saved season history',
+      sourceLabel: 'Season history',
       sourceDetail:
-        'Everything below happened in this saved season.',
+        'Everything below happened this season.',
       sourceAccentClassName: 'text-cockpit-info',
       timelineTruthLabel: null,
       timelineTruthDetail: null,
