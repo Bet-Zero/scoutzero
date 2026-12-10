@@ -2,6 +2,10 @@ import React, { useMemo } from 'react';
 import { formatMillions } from '@/shared/utils/formatting';
 import { getSalaryForYear } from '@/features/architect/utils/tradeHelpers';
 import { createCanonicalTeamTotalsSnapshot } from '@/features/architect/utils/capTotals';
+import {
+  taxSalaryMeasuredDateLabel,
+  taxSalaryMeasuredOnForDisplay,
+} from '@/features/architect/utils/capTotals/projectTaxPosition';
 import { normalizeYearInput } from '@/features/architect/utils/tradeMachine/utils/seasonUtils';
 import { Lock } from 'lucide-react';
 import {
@@ -103,6 +107,12 @@ export const CapImpactTiles = ({
     apronTeamSalary,
     taxSalary,
   } = baselineTotals;
+  // Same rule as the header: before the last Regular Season game, Tax Salary
+  // has no value yet by rule, so show when it is measured, not "Needs input".
+  const taxMeasuredOn =
+    taxSalary === null
+      ? taxSalaryMeasuredOnForDisplay(baselineTotals.salaryBooks)
+      : null;
   const { isFirstApronHardCapped, isSecondApronHardCapped, firstApronReason } =
     hardCapStatus;
 
@@ -180,7 +190,11 @@ export const CapImpactTiles = ({
               taxSalary !== null ? 'text-cockpit-text-primary' : 'text-cockpit-text-muted'
             }`}
           >
-            {taxSalary !== null ? formatMillions(taxSalary, 1) : 'Needs input'}
+            {taxSalary !== null
+              ? formatMillions(taxSalary, 1)
+              : taxMeasuredOn
+                ? `Measured ${taxSalaryMeasuredDateLabel(taxMeasuredOn)}`
+                : 'Needs input'}
           </div>
         </div>
       </div>

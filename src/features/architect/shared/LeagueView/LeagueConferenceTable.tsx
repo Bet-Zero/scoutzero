@@ -1,5 +1,6 @@
 import { TeamLogo } from '@/shared/components/TeamLogo';
 import type { LeagueViewTeamSummary } from './leagueViewModel';
+import { taxSalaryMeasuredDateLabel } from '@/features/architect/utils/capTotals/projectTaxPosition';
 
 type LeagueConferenceTableProps = {
   title: string;
@@ -54,7 +55,12 @@ export const LeagueConferenceTable = ({
               <div className="grid gap-0.5 text-xs">
                 <span>Team: {formatBook(team.teamSalary)}</span>
                 <span>Apron: {formatBook(team.apronTeamSalary)}</span>
-                <span>Tax: {formatBook(team.taxSalary)}</span>
+                <span>
+                  Tax:{' '}
+                  {team.taxSalary === null && team.taxSalaryMeasuredOn
+                    ? `measured ${taxSalaryMeasuredDateLabel(team.taxSalaryMeasuredOn)}`
+                    : formatBook(team.taxSalary)}
+                </span>
               </div>
             </td>
             <td className="p-2">

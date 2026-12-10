@@ -24,7 +24,7 @@ import {
   isTwoWayContract,
 } from '@/features/architect/utils/contractUtils';
 import { toSeasonKey } from '@/features/architect/utils/seasonFormat';
-import { taxSalaryMeasuredOn } from '@/features/architect/utils/capTotals/projectTaxPosition';
+import { taxSalaryMeasuredOnForDisplay } from '@/features/architect/utils/capTotals/projectTaxPosition';
 import {
   deriveArchitectModePresentation,
   type ArchitectModePresentation,
@@ -147,14 +147,6 @@ export type ArchitectWorkspaceSalaryBookSummary =
       value: null;
       reason: string;
     };
-
-function measuredOn(books: SalaryBooksSnapshot): string | null {
-  try {
-    return taxSalaryMeasuredOn(books);
-  } catch {
-    return null;
-  }
-}
 
 function salaryBookSummary(
   ledger: SalaryBooksSnapshot['ledgers'][keyof SalaryBooksSnapshot['ledgers']]
@@ -565,7 +557,7 @@ function deriveCapSummary({
         ),
         taxSalary: salaryBookSummary(totals.salaryBooks.ledgers.taxSalary),
       },
-      taxSalaryMeasuredOn: measuredOn(totals.salaryBooks),
+      taxSalaryMeasuredOn: taxSalaryMeasuredOnForDisplay(totals.salaryBooks),
       salaryCap: totals.salaryCap,
       capSpace,
       luxuryTax: totals.luxuryTax,
