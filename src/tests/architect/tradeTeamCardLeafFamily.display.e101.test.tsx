@@ -157,6 +157,48 @@ describe('E101 Trade Team Card leaf-family display surfaces', () => {
     expect(screen.getByText('Validating...')).toBeInTheDocument();
   });
 
+  it('CapImpactTiles shows when Tax Salary is measured, like the header', () => {
+    const books = (asOfDate: string) => ({
+      version: 1,
+      status: 'needs-input',
+      context: { asOfDate, salaryCapYear: 2027, teamId: 'CHI' },
+      governedInputs: null,
+      ledgers: {
+        teamSalary: { kind: 'team-salary', status: 'complete', total: 180_000_000, lineItems: [] },
+        apronTeamSalary: { kind: 'apron-team-salary', status: 'complete', total: 181_000_000, lineItems: [] },
+        taxSalary: {
+          kind: 'tax-salary',
+          status: 'needs-input',
+          total: null,
+          lineItems: [],
+          reason: 'Start of last regular-season game',
+          missingInputs: ['baseline'],
+        },
+      },
+    });
+    const totals = (asOfDate: string) => ({
+      salaryCap: 165_000_000,
+      capHoldsTotal: 0,
+      teamSalary: 180_000_000,
+      apronTeamSalary: 181_000_000,
+      salaryBooks: books(asOfDate),
+    });
+
+    mockComputeTeamCapTotals.mockReturnValue(totals('2026-11-14T00:00:00-05:00'));
+    const { container, unmount } = render(
+      <CapImpactTiles team={{ id: 'CHI' }} yearKey={2027} />
+    );
+    expect(screen.getByText('Measured Apr 11, 2027')).toBeInTheDocument();
+    expect(container.firstElementChild).toHaveAttribute('data-tax-salary', 'needs-input');
+    unmount();
+
+    // On or after the last Regular Season game, a missing value is missing input.
+    mockComputeTeamCapTotals.mockReturnValue(totals('2027-04-11T00:00:00-04:00'));
+    render(<CapImpactTiles team={{ id: 'CHI' }} yearKey={2027} />);
+    expect(screen.queryByText(/^Measured/)).not.toBeInTheDocument();
+    expect(screen.getByText('Needs input')).toBeInTheDocument();
+  });
+
   it('SelectTeamCard preserves visible wording plus select/remove wiring', () => {
     const onSelectTeam = vi.fn();
     const onRemove = vi.fn();

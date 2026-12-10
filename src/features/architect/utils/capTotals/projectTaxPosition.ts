@@ -19,6 +19,21 @@ export function taxSalaryMeasuredOn(books: SalaryBooksSnapshot): string | null {
   return close && asOfDate.slice(0, 10) < close ? close : null;
 }
 
+/**
+ * The same rule for screens: null instead of an error when the books or the
+ * season calendar can't be read, so a display never breaks on it.
+ */
+export function taxSalaryMeasuredOnForDisplay(
+  books: SalaryBooksSnapshot | null | undefined
+): string | null {
+  if (!books) return null;
+  try {
+    return taxSalaryMeasuredOn(books);
+  } catch {
+    return null;
+  }
+}
+
 /** "Apr 11, 2027" for a YYYY-MM-DD date. */
 export function taxSalaryMeasuredDateLabel(date: string): string {
   const day = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', {
