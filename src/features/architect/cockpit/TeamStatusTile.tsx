@@ -38,7 +38,7 @@ export const TeamStatusTile = ({
     className={`flex ${dense ? 'h-[34px]' : 'h-[46px]'} min-w-0 flex-col items-center justify-center gap-0.5 rounded-md border border-white/10 bg-[#1c1c1c] px-1.5 text-center`}
     data-testid={testId}
   >
-    <div className="w-full truncate text-[9px] uppercase tracking-wider text-white/55">
+    <div className="w-full truncate text-[9px] uppercase tracking-wide text-white/55">
       {label}
     </div>
     <div className="flex w-full items-center justify-center gap-1">

@@ -25,7 +25,7 @@ export const LeagueView = ({ userId }: { userId: string }) => {
 
   return (
     <div className="text-white">
-      <h1 className="text-2xl font-bold -mb-6">
+      <h1 className="mb-4 text-2xl font-bold">
         HoopZero Architect – League View
       </h1>
       <LeagueDeskHandoffBar seasonEndYear={season.endYear} />
