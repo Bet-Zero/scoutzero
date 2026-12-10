@@ -141,6 +141,13 @@ export function simulationAssumptionsForWorld(
               'Current Contract terms take precedence. When they omit prior compensation, this simulation may reuse an uncontradicted salary row from the accepted June 5, 2026 Contract history, observed before the new signing. That history supplies only prior salary for signing and extension trade limits; it never replaces current rosters or books. Conflicting rows, missing signing-day cap facts and unavailable league amounts remain needs-input.',
           },
           {
+            id: 'unrecorded-cap-hold-amounts',
+            area: 'Money' as const,
+            title: 'Cap holds without a recorded amount',
+            statement:
+              'Some cap holds for the current season have no amount in the rights records yet. On those teams the salary screens show Team Salary as Needs input. Trade checks still count each such hold at the amount published by the salary website, so trades for those teams stay possible; a different true amount could change whether a trade is allowed.',
+          },
+          {
             id: 'conflicting-source-guarantees',
             area: 'Money' as const,
             title: 'Conflicting public guarantees',

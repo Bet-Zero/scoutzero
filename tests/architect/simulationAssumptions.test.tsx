@@ -62,6 +62,22 @@ describe('simulationAssumptionsForWorld', () => {
   });
 });
 
+describe('cap holds without a recorded amount', () => {
+  const ids = (asOf: string) =>
+    simulationAssumptionsForWorld({
+      simulationFinancialBaseline: { classification: 'SIMULATION', asOf },
+    }).map((a) => a.id);
+
+  it('is named in current-season worlds, where trade checks use the website amount', () => {
+    expect(ids('2026-11-14')).toContain('unrecorded-cap-hold-amounts');
+    expect(ids('2026-12-08')).toContain('unrecorded-cap-hold-amounts');
+  });
+
+  it('is not named in the June 5 baseline', () => {
+    expect(ids('2026-06-05')).not.toContain('unrecorded-cap-hold-amounts');
+  });
+});
+
 describe('SimulationAssumptionsNotice', () => {
   it('shows the count and opens the full list as visible text', async () => {
     getDoc.mockResolvedValue({ data: () => ({ ...MONEY, ...DRAFT }) });
