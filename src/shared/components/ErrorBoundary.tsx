@@ -1,4 +1,8 @@
 import React from 'react';
+import {
+  isStaleChunkError,
+  reloadForStaleChunk,
+} from '@/shared/utils/staleChunkRecovery';
 
 type ErrorBoundaryProps = {
   children?: React.ReactNode;
@@ -23,6 +27,8 @@ export class ErrorBoundary extends React.Component<
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo): void {
     console.error('ErrorBoundary caught:', error, errorInfo);
+    // A chunk from an older deploy: reloading loads the current build.
+    if (isStaleChunkError(error)) reloadForStaleChunk();
   }
 
   render(): React.ReactNode {
