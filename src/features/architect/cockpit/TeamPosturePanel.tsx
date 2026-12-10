@@ -95,12 +95,34 @@ const UnavailableMessage = ({
 );
 
 /** The hard-cap detail line, shared by both orientations. */
-const HardCapLine = ({ capPosture }: { capPosture: CapPosturePanel }) =>
+const HardCapLine = ({
+  capPosture,
+  stacked = false,
+}: {
+  capPosture: CapPosturePanel;
+  /** Label over detail in a narrow box, for the horizontal band. */
+  stacked?: boolean;
+}) =>
   capPosture.hardCapLabel ? (
-    <div className="rounded border border-cockpit-danger/30 bg-cockpit-danger/5 px-2 py-1 text-[10px] leading-4 text-cockpit-danger">
-      <span className="font-semibold">{capPosture.hardCapLabel}</span>
+    <div
+      title={
+        capPosture.hardCapDetail
+          ? `${capPosture.hardCapLabel} · ${capPosture.hardCapDetail}`
+          : capPosture.hardCapLabel
+      }
+      className={`rounded border border-cockpit-danger/30 bg-cockpit-danger/5 px-2 py-1 text-[10px] leading-4 text-cockpit-danger ${
+        stacked ? 'flex max-w-[15rem] flex-col' : ''
+      }`}
+    >
+      <span className={`font-semibold ${stacked ? 'truncate' : ''}`}>
+        {capPosture.hardCapLabel}
+      </span>
       {capPosture.hardCapDetail ? (
-        <span> · {capPosture.hardCapDetail}</span>
+        stacked ? (
+          <span className="truncate">{capPosture.hardCapDetail}</span>
+        ) : (
+          <span> · {capPosture.hardCapDetail}</span>
+        )
       ) : null}
     </div>
   ) : null;
@@ -122,7 +144,7 @@ export const TeamPosturePanel = ({
         data-testid="cockpit-team-posture-panel"
         aria-label="Current cap posture"
         data-orientation="horizontal"
-        className="flex w-full shrink-0 items-stretch gap-3 border-b border-cockpit-edge bg-cockpit-slab/40 px-3 py-1"
+        className="flex w-full shrink-0 flex-wrap items-stretch gap-x-3 gap-y-1.5 border-b border-cockpit-edge bg-cockpit-slab/40 px-3 py-1 md:flex-nowrap"
       >
         {capUnavailable ? (
           <UnavailableMessage onNavigateToCapSheet={onNavigateToCapSheet} />
@@ -162,13 +184,13 @@ export const TeamPosturePanel = ({
             </div>
 
             {capPosture.hardCapLabel ? (
-              <div className="flex shrink-0 items-center">
-                <HardCapLine capPosture={capPosture} />
+              <div className="flex min-w-0 shrink-0 items-center">
+                <HardCapLine capPosture={capPosture} stacked />
               </div>
             ) : null}
 
             {/* Supporting numbers fill the rest of the band. */}
-            <div className="min-w-0 flex-1 self-center">
+            <div className="min-w-0 flex-1 basis-full self-center md:basis-0">
               <TeamStatusStrip
                 workspace={workspace}
                 hardCapStatus={hardCapStatus}

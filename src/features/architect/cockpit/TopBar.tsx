@@ -67,8 +67,9 @@ export const TopBar = ({
 
   return (
     <header
-      className="flex shrink-0 items-center gap-3 border-b border-cockpit-edge bg-cockpit-bar px-4"
-      style={{ height: 56 }}
+      // 56px tall on wider screens; on a phone the right-side controls wrap
+      // onto a second row instead of running off the screen.
+      className="flex min-h-[56px] shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-cockpit-edge bg-cockpit-bar px-4 py-2 sm:h-14 sm:flex-nowrap sm:py-0"
       data-testid="cockpit-top-bar"
     >
       {/* Visually-hidden heading preserved for existing smoke tests */}
@@ -99,10 +100,10 @@ export const TopBar = ({
 
       {/* Center: breathing room — cap posture + roster moved to the
           persistent TeamStatusStrip below the TopBar. */}
-      <div className="ml-2 flex min-w-0 flex-1 items-center" aria-hidden />
+      <div className="ml-2 hidden min-w-0 flex-1 items-center sm:flex" aria-hidden />
 
       {/* Right: World menu, season, mode pill, last receipt */}
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:shrink-0 sm:flex-nowrap">
         <WorldMenu
           workspace={workspace}
           worldSelector={worldSelectorSlot}
