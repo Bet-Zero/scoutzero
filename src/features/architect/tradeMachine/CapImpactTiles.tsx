@@ -28,8 +28,17 @@ type TeamLike = Record<string, unknown> & {
 };
 
 type SnapshotLike = {
+  /** Validator's Apron Team Salary after the trade (pre-trade Apron Team
+   *  Salary − outgoing + incoming matching salary): the figure the apron
+   *  rules judge. */
   projectedSalary?: number | null;
+  /** Validator's Apron Team Salary before the trade; null when its book is
+   *  incomplete, which also makes the after-trade figure unusable. */
+  preTradeApronTeamSalary?: number | null;
 };
+
+const finiteMoney = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
 
 interface CapImpactTilesProps {
   team?: TeamLike | null;
@@ -122,11 +131,22 @@ export const CapImpactTiles = ({
 
   const capSpace =
     projectedSalary !== null ? salaryCap - projectedSalary : null;
+  // After a current validation, show the Apron Team Salary the trade check
+  // judged; otherwise today's figure, labelled so it isn't read as projected.
+  const postTradeApronTeamSalary =
+    snapshot &&
+    !isValidating &&
+    finiteMoney(snapshot.preTradeApronTeamSalary) !== null
+      ? finiteMoney(snapshot.projectedSalary)
+      : null;
+  const shownApronTeamSalary = postTradeApronTeamSalary ?? apronTeamSalary;
+  const apronHasTrade = sends.length > 0 || incomingPlayers.length > 0;
   const capHoldsTotal = baselineCapHolds;
 
   return (
     <div
       data-apron-team-salary={apronTeamSalary ?? 'needs-input'}
+      data-post-trade-apron-team-salary={postTradeApronTeamSalary ?? undefined}
       data-tax-salary={taxSalary ?? 'needs-input'}
     >
       <div
@@ -158,13 +178,24 @@ export const CapImpactTiles = ({
           <div className="text-cockpit-text-muted">APRON TEAM SALARY</div>
           <div
             className={`font-bold text-sm tabular-nums ${
-              apronTeamSalary !== null ? 'text-cockpit-text-primary' : 'text-cockpit-text-muted'
+              shownApronTeamSalary !== null ? 'text-cockpit-text-primary' : 'text-cockpit-text-muted'
             }`}
+            data-testid="cap-impact-apron-value"
           >
-            {apronTeamSalary !== null
-              ? formatMillions(apronTeamSalary, 1)
+            {shownApronTeamSalary !== null
+              ? formatMillions(shownApronTeamSalary, 1)
               : 'Needs input'}
           </div>
+          {apronHasTrade && shownApronTeamSalary !== null && (
+            <div
+              className="text-[9px] text-cockpit-text-muted"
+              data-testid="cap-impact-apron-basis"
+            >
+              {postTradeApronTeamSalary !== null
+                ? 'After trade'
+                : 'Before trade · validate to update'}
+            </div>
+          )}
           {(isFirstApronHardCapped || isSecondApronHardCapped) && (
             <div className="absolute bottom-1 left-1 group">
               <div className="bg-cockpit-raised border border-cockpit-edge rounded-md p-0.5 shadow-md backdrop-blur-md">
