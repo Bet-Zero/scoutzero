@@ -951,8 +951,10 @@ describe('TradeEditor boundary E105', () => {
     });
     expect(onAfterTradeApplied).not.toHaveBeenCalled();
     expect(tradeMachine.refreshEntitlements).not.toHaveBeenCalled();
-    // A rejected apply leaves the trade staged for the user to fix.
+    // A rejected apply leaves the trade staged for the user to fix, and kept
+    // so it still comes back after switching teams.
     expect(tradeMachine.resetTrade).not.toHaveBeenCalled();
+    expect(tradeMachine.discardKeptDraft).not.toHaveBeenCalled();
   });
 
   it('preserves entitlement edit/create success flow', async () => {

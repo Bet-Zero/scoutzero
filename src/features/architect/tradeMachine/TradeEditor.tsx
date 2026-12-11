@@ -828,12 +828,13 @@ export const TradeEditor = ({
     }
 
     setIsApplying(true);
-    // Once applied, this draft must not come back as an unfinished trade.
-    discardKeptDraft();
     try {
       if (simulation.handoff) await onApplyTrade(tradeData, simulation.handoff);
       else await onApplyTrade(tradeData);
 
+      // Once applied, this draft must not come back as an unfinished trade.
+      // A rejected apply keeps it, so the owner can still return to it.
+      discardKeptDraft();
       // The trade is done: clear it so it no longer reads as a trade in
       // progress, and the next reopen starts clean.
       resetTrade();
