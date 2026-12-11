@@ -730,6 +730,45 @@ describe('Stage 2B — ArchitectPostActionHandoff', () => {
     );
   });
 
+  it('keeps the date a move happened on when the world date moves later', () => {
+    const receipt = makeReceipt();
+    const props = {
+      onNavigateToCapSheet: vi.fn(),
+      onNavigateToRoster: vi.fn(),
+      onNavigateToHistory: vi.fn(),
+      onDismiss: vi.fn(),
+    };
+    const { rerender } = render(
+      <ArchitectPostActionHandoff
+        {...props}
+        receipt={receipt}
+        worldDate="2026-12-08"
+      />
+    );
+    rerender(
+      <ArchitectPostActionHandoff
+        {...props}
+        receipt={receipt}
+        worldDate="2026-12-20"
+      />
+    );
+    expect(screen.getByTestId('post-action-handoff-date')).toHaveTextContent(
+      'Dec 8, 2026'
+    );
+
+    // A new move is dated on the world date it happened on.
+    rerender(
+      <ArchitectPostActionHandoff
+        {...props}
+        receipt={makeReceipt({ eventId: 'evt_2' })}
+        worldDate="2026-12-20"
+      />
+    );
+    expect(screen.getByTestId('post-action-handoff-date')).toHaveTextContent(
+      'Dec 20, 2026'
+    );
+  });
+
   it('marks a local-only receipt as local and does not offer History', () => {
     const onNavigateToHistory = vi.fn();
     render(

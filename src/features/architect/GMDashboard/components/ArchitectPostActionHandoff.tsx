@@ -10,6 +10,7 @@
  * Truth authority: the receipt itself is a derived view of a successful
  * action result. This component does not produce new truth.
  */
+import { useState } from 'react';
 import type { ArchitectPostActionReceipt } from '../postActionHandoff/types';
 
 interface Props {
@@ -56,6 +57,21 @@ export const ArchitectPostActionHandoff = ({
   onDismiss,
   worldDate = null,
 }: Props) => {
+  // Keep the world date the move happened on. Moving the world's date
+  // afterwards must not re-date a receipt that is still on screen.
+  const [dated, setDated] = useState<{
+    receipt: ArchitectPostActionReceipt | null;
+    worldDate: string | null;
+  }>({ receipt, worldDate });
+  if (
+    dated.receipt !== receipt ||
+    (dated.worldDate === null && worldDate !== null)
+  ) {
+    setDated({ receipt, worldDate });
+  }
+  const receiptWorldDate =
+    dated.receipt === receipt ? dated.worldDate ?? worldDate : worldDate;
+
   if (!receipt) {
     return null;
   }
@@ -65,7 +81,9 @@ export const ArchitectPostActionHandoff = ({
     0,
     receipt.changedTeamCodes.length - visibleTeams.length
   );
-  const formattedDate = formatHandoffDate(worldDate || receipt.occurredAt);
+  const formattedDate = formatHandoffDate(
+    receiptWorldDate || receipt.occurredAt
+  );
   const hasCommittedEvidence = receipt.authority === 'committed-world';
 
   return (
