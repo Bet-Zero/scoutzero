@@ -33,11 +33,13 @@ import { resolveContractBaselineWorldCompatibility } from '@/features/architect/
 import { loadPublicContractHistory } from '@/features/architect/utils/contractSource/publicContractHistory';
 import { resolveGovernedOptionLedgerAuthority } from '@/features/architect/utils/optionDecisions';
 import {
+  CANON_GOVERNED_SEASON_REGISTRY,
   isDateOnly,
   isZonedDateTime,
   resolveGovernedSeasonEnvelope,
   type GovernedCalendarResolution,
 } from '@/features/architect/utils/governedSeason';
+
 import {
   toSeasonCode,
   toEndYear,
@@ -79,6 +81,18 @@ const SALARY_BASIS_LEAVES = Object.freeze([
 const ORDINARY_ROOKIE_SCALE_MAX_PERCENTAGE = 0.25;
 /** CBA2-A03.6: assumed Salary Cap multiplier for poison-pill calculations. */
 const POISON_PILL_ASSUMED_CAP_MULTIPLIER = 1.045;
+
+/** An official Salary Cap the governed registry records, or null. */
+function officialSalaryCap(salaryCapYear: number): number | null {
+  const records = CANON_GOVERNED_SEASON_REGISTRY.systemLevels.filter(
+    (record) =>
+      record.levelId === 'salary-cap' &&
+      record.salaryCapYear === salaryCapYear &&
+      record.authority === 'official' &&
+      record.recordStatus === 'current'
+  );
+  return records.length === 1 ? records[0].amount : null;
+}
 
 type SalaryBasisStatus = GovernedTradeSalaryBasis['status'];
 
@@ -973,6 +987,8 @@ function computeReadyBasis({
           tradeYearSalary: salaryWithLikelyBonus,
           tradeYearUnlikelyBonus: unlikelyBonus ?? 0,
           relatedContracts,
+          salaryCapFor: officialSalaryCap,
+          amendedInWorld: projected.extensionEffectiveAt !== null,
           tradeAcquisitionDates: tradeAcquisitionDatesFor(
             acquisitionHistory,
             playerId,

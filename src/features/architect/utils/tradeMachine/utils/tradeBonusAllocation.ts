@@ -113,6 +113,48 @@ const BAND_PERCENT = (yearsOfService: number) =>
 const CONTRACTED_PERCENT_TYPE =
   /designated|higher max|supermax|rookie scale extension/i;
 
+const CAP_PERCENTS = [0.25, 0.3, 0.35] as const;
+
+/**
+ * The Salary-Cap percentage a Contract was written at: a Season whose Salary
+ * is exactly 25%, 30% or 35% of that Season's Salary Cap. `null` when the
+ * Contract's first Season matches none (not a percentage Contract);
+ * `'unknown'` when that cannot be told from the recorded Salary Caps.
+ */
+export function contractedCapPercent(
+  terms: Terms,
+  salaryCapFor: ((salaryCapYear: number) => number | null) | undefined,
+  amendedInWorld: boolean
+): number | null | 'unknown' {
+  if (!salaryCapFor) return 'unknown';
+  const rows = terms.salaries.filter((row) => row.voidedByExtension !== true);
+  for (const row of rows) {
+    const endYear = toEndYear(row.season);
+    const salary = money(row.salary);
+    const cap = endYear === null ? null : salaryCapFor(endYear);
+    if (salary === null || cap === null) continue;
+    const match = CAP_PERCENTS.find(
+      (percent) => Math.abs(salary - cap * percent) <= 1
+    );
+    if (match !== undefined) return match;
+  }
+  const first =
+    rows.find((row) => row.season === terms.startSeason) ?? rows[0] ?? null;
+  const firstYear = first ? toEndYear(first.season) : null;
+  // An extension saved in this world appends Seasons whose Salary Cap is not
+  // recorded yet, so its first Season says nothing about the extension.
+  if (
+    amendedInWorld ||
+    !first ||
+    firstYear === null ||
+    money(first.salary) === null ||
+    salaryCapFor(firstYear) === null
+  ) {
+    return 'unknown';
+  }
+  return null;
+}
+
 export function computeTradeBonusAllocation(input: {
   terms: Terms;
   teamId: string;
@@ -133,6 +175,10 @@ export function computeTradeBonusAllocation(input: {
    * the team's acquisition history cannot be read.
    */
   tradeAcquisitionDates?: readonly string[] | null;
+  /** Official Salary Cap of another Salary Cap Year, or null when not recorded. */
+  salaryCapFor?: (salaryCapYear: number) => number | null;
+  /** The Contract carries an extension saved in this world. */
+  amendedInWorld?: boolean;
 }): TradeBonusAllocation {
   const { terms } = input;
   const raw = terms.bonuses.tradeKickerPercent;
@@ -284,6 +330,7 @@ export function computeTradeBonusAllocation(input: {
   // A04.9 maximum test for the trade year.
   const preBonus = input.tradeYearSalary + input.tradeYearUnlikelyBonus;
   let maximumReduction = 0;
+  let usedContractedPercent = false;
   const cap = input.salaryCap;
   const lowestMaximum = cap === null ? null : Math.floor(cap * 0.25);
   // A contracted Salary-Cap percentage may sit below the 25% band, so a
@@ -317,17 +364,56 @@ export function computeTradeBonusAllocation(input: {
       priorBase === null || priorLikely === null
         ? null
         : priorBase + priorLikely;
-    const maximumFor = (yearsOfService: number) =>
-      Math.max(
-        Math.floor(cap * BAND_PERCENT(yearsOfService)),
-        prior === null ? 0 : Math.floor(prior * 1.05)
-      );
-    // bio.experience may be one season behind the trade year.
-    const low = maximumFor(input.yearsOfService);
-    const high = maximumFor(input.yearsOfService + 1);
+    // CBA2-A04.9: the band percentage, or a qualifying Contract's contracted
+    // Salary-Cap percentage in its place. A Contract whose first Season is
+    // not a whole cap percentage has none (SIMULATION assumption
+    // contracted-cap-percent-from-salary).
+    const contracted = contractedCapPercent(
+      terms,
+      input.salaryCapFor,
+      input.amendedInWorld === true
+    );
+    const type = terms.contractType ?? '';
+    const maximumPercentFor = (yearsOfService: number): number | null => {
+      const band = BAND_PERCENT(yearsOfService);
+      if (yearsOfService >= 10) return band;
+      if (contracted === 'unknown') {
+        return labeledContracted || preBonus >= Math.floor(cap * band)
+          ? null
+          : band;
+      }
+      if (contracted === null || contracted <= band) return band;
+      const qualifies =
+        yearsOfService < 7
+          ? /rookie scale extension|higher max/i.test(type) ||
+            terms.extensionHigherMax != null
+          : /designated/i.test(type) && !/rookie/i.test(type);
+      return qualifies ? contracted : null;
+    };
+    const maximumFor = (yearsOfService: number) => {
+      const percent = maximumPercentFor(yearsOfService);
+      return percent === null
+        ? null
+        : Math.max(
+            Math.floor(cap * percent),
+            prior === null ? 0 : Math.floor(prior * 1.05)
+          );
+    };
     const reduced = (maximum: number) =>
       Math.min(current.amount, Math.max(0, maximum - preBonus));
-    if (reduced(low) !== reduced(high)) {
+    // bio.experience may be one season behind the trade year.
+    const lowMaximum = maximumFor(input.yearsOfService);
+    const highMaximum = maximumFor(input.yearsOfService + 1);
+    if (lowMaximum === null || highMaximum === null) {
+      return {
+        status: 'needs-input',
+        reasons: [
+          'This Contract may use a contracted Salary-Cap percentage for its maximum (CBA2-A04.9); that percentage needs input.',
+        ],
+      };
+    }
+    const low = lowMaximum;
+    if (reduced(low) !== reduced(highMaximum)) {
       return {
         status: 'needs-input',
         reasons: [
@@ -335,21 +421,14 @@ export function computeTradeBonusAllocation(input: {
         ],
       };
     }
-    // Under ten Years of Service a Higher Max, Designated or Rookie Scale
-    // Extension uses its contracted Salary-Cap percentage instead. The record
-    // does not always label those, so a Salary already at the band maximum is
-    // treated as one.
     if (
-      input.yearsOfService + 1 < 10 &&
+      contracted !== 'unknown' &&
+      input.yearsOfService < 10 &&
       (labeledContracted ||
-        preBonus >= Math.floor(cap * BAND_PERCENT(input.yearsOfService + 1)))
+        (contracted !== null &&
+          contracted > BAND_PERCENT(input.yearsOfService)))
     ) {
-      return {
-        status: 'needs-input',
-        reasons: [
-          'This Contract may use a contracted Salary-Cap percentage for its maximum (CBA2-A04.9); that percentage needs input.',
-        ],
-      };
+      usedContractedPercent = true;
     }
     if (prior === null && reduced(low) !== current.amount) {
       return {
@@ -372,6 +451,10 @@ export function computeTradeBonusAllocation(input: {
     allocations,
     tradeYearAllocation: current.amount,
     maximumReduction,
-    assumptionIds: ['regular-season-daily-earning', 'trade-bonus-not-waived'],
+    assumptionIds: [
+      'regular-season-daily-earning',
+      'trade-bonus-not-waived',
+      ...(usedContractedPercent ? ['contracted-cap-percent-from-salary'] : []),
+    ],
   };
 }
