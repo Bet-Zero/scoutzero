@@ -1,3 +1,4 @@
+import { TradeAcquisitionHistoryZ } from '@/schemas/tradeAggregation';
 import { contractAggregationFacts } from './tradeAggregation';
 import {
   signingTradeRestrictions,
@@ -490,7 +491,8 @@ function computeReadyBasis({
     `${season} Unlikely Bonus`,
     reasons
   );
-  const hasPerformanceBonus = (likelyBonus ?? 0) > 0 || (unlikelyBonus ?? 0) > 0;
+  const hasPerformanceBonus =
+    (likelyBonus ?? 0) > 0 || (unlikelyBonus ?? 0) > 0;
   // A zero/one-YOS Minimum uplift (CBA2-C07.3) changes Apron Team Salary,
   // not the Salary used for matching. The team's books carry it, and the
   // trade moves that row with the player (tradeMinimumUplift.ts).
@@ -767,7 +769,8 @@ function computeReadyBasis({
         `${season} has Performance Bonuses on a Two-Way Contract; their trade treatment needs input.`
       );
     } else if (
-      (method !== 'ordinary-protection' && method !== 'january-8-deemed-full') ||
+      (method !== 'ordinary-protection' &&
+        method !== 'january-8-deemed-full') ||
       (outgoingSalary !== null && outgoingSalary !== currentSalary)
     ) {
       reasons.push(
@@ -819,6 +822,11 @@ function computeReadyBasis({
           tradeYearSalary: salaryWithLikelyBonus,
           tradeYearUnlikelyBonus: unlikelyBonus ?? 0,
           relatedContracts,
+          tradeAcquisitionDates: tradeAcquisitionDatesFor(
+            acquisitionHistory,
+            playerId,
+            teamId
+          ),
         });
   if (tradeBonus?.status === 'needs-input') reasons.push(...tradeBonus.reasons);
   if (tradeBonus?.status === 'ready') {
@@ -972,7 +980,8 @@ export function resolveGovernedTradeSalaryBasis(input: {
       extensionEffectiveAt: input.extensionEffectiveAt ?? null,
       // Without the contract history, the state's own label stands in.
       rookieScaleExtension:
-        input.rookieScaleExtension ?? input.contractState.terms.isRookieScale === true,
+        input.rookieScaleExtension ??
+        input.contractState.terms.isRookieScale === true,
     },
     calendar: input.calendar,
     worldId: input.worldId,
@@ -1147,7 +1156,8 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
       manifest: projection.manifest,
       extensionEffectiveAt,
       rookieScaleExtension:
-        extendedTerms?.isRookieScale === true && extendedTerms.isExtension !== true,
+        extendedTerms?.isRookieScale === true &&
+        extendedTerms.isExtension !== true,
     });
     projectedByPlayer.set(projection.contractState.playerId, list);
   }
@@ -1218,6 +1228,24 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
     );
   }
   return result;
+}
+
+/** This team's trade acquisitions of the player, or null if unreadable. */
+function tradeAcquisitionDatesFor(
+  history: unknown,
+  playerId: string,
+  teamId: string
+): string[] | null {
+  if (history == null) return [];
+  const parsed = TradeAcquisitionHistoryZ.safeParse(history);
+  if (!parsed.success) return null;
+  return parsed.data.entries
+    .filter(
+      (entry) =>
+        entry.playerId === playerId &&
+        entry.teamCode.toUpperCase() === teamId.toUpperCase()
+    )
+    .map((entry) => entry.acquiredAt);
 }
 
 export function attachGovernedTradeSalaryBasisToRoster<

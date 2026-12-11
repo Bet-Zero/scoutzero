@@ -1229,12 +1229,20 @@ export function findUnsavedTradeBonus(
       const id = player.player_id ?? player.playerId ?? player.id;
       if (id == null || !sentIds.has(String(id))) continue;
       const basis = player.governedTradeSalaryBasis as
-        | { tradeBonus?: { statedBonus?: unknown } | null }
+        | { tradeBonus?: { allocations?: unknown } | null }
         | undefined;
-      const stated = basis?.tradeBonus?.statedBonus;
-      if (typeof stated === 'number' && stated > 0) {
+      // The bonus actually payable: allocations after any maximum cut.
+      const allocations = basis?.tradeBonus?.allocations;
+      const payable = Array.isArray(allocations)
+        ? (allocations as { amount?: unknown }[]).reduce(
+            (sum, entry) =>
+              sum + (typeof entry?.amount === 'number' ? entry.amount : 0),
+            0
+          )
+        : 0;
+      if (payable > 0) {
         const name = String(player.name ?? player.displayName ?? id);
-        return `${name}'s trade bonus ($${stated.toLocaleString('en-US')}) is checked but cannot be saved yet. Saving trades that pay a trade bonus comes in a later update.`;
+        return `${name}'s trade bonus ($${payable.toLocaleString('en-US')}) is checked but cannot be saved yet. Saving trades that pay a trade bonus comes in a later update.`;
       }
     }
   }

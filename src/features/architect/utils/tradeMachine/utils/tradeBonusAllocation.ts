@@ -128,6 +128,11 @@ export function computeTradeBonusAllocation(input: {
   tradeYearUnlikelyBonus: number;
   /** Other Contracts on record for this player (for a pending Extension). */
   relatedContracts?: readonly Terms[];
+  /**
+   * Dates this team acquired the player by trade in this world, or null when
+   * the team's acquisition history cannot be read.
+   */
+  tradeAcquisitionDates?: readonly string[] | null;
 }): TradeBonusAllocation {
   const { terms } = input;
   const raw = terms.bonuses.tradeKickerPercent;
@@ -166,6 +171,25 @@ export function computeTradeBonusAllocation(input: {
     // Signed elsewhere: the Contract was traded before, and the bonus could be
     // payable only on that first trade (CBA2-A04.2, CBA2-A04.18).
     return { status: 'none', assumptionIds: ['trade-bonus-prior-trade'] };
+  } else if (input.tradeAcquisitionDates === null) {
+    reasons.push(
+      "This team's trade acquisition history cannot be read, so whether this is the Contract's first trade needs input (CBA2-A04.2)."
+    );
+  } else if ((input.tradeAcquisitionDates ?? []).length > 0) {
+    // Back with his signing team by trade: if that trade came after signing,
+    // this Contract was already traded (CBA2-A04.2, CBA2-A04.18).
+    const signed = terms.signingDate?.value?.slice(0, 10) ?? null;
+    if (signed === null) {
+      reasons.push(
+        'This player was acquired by trade and the Contract has no signing date, so whether this is its first trade needs input (CBA2-A04.2).'
+      );
+    } else if (
+      (input.tradeAcquisitionDates ?? []).some(
+        (date) => date.slice(0, 10) >= signed
+      )
+    ) {
+      return { status: 'none', assumptionIds: [] };
+    }
   }
   if (terms.isRookieScale === true && terms.isExtension !== true) {
     reasons.push(
@@ -285,7 +309,14 @@ export function computeTradeBonusAllocation(input: {
     const priorRow = terms.salaries.find(
       (row) => row.season === toSeasonCode(input.salaryCapYear - 1)
     );
-    const prior = money(priorRow?.salary ?? null);
+    // Prior-Season Salary includes that season's Likely Bonuses (CBA2-C06.1);
+    // an unknown bonus leaves it unknown.
+    const priorLikely = priorRow ? money(priorRow.incentives.likely) : null;
+    const priorBase = money(priorRow?.salary ?? null);
+    const prior =
+      priorBase === null || priorLikely === null
+        ? null
+        : priorBase + priorLikely;
     const maximumFor = (yearsOfService: number) =>
       Math.max(
         Math.floor(cap * BAND_PERCENT(yearsOfService)),

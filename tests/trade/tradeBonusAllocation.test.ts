@@ -29,7 +29,7 @@ function row(
     optionDecisionDate: NONE,
     optionDecisionDeadline: NONE,
     tradeBonus: null,
-    incentives: { likely: null, unlikely: null, criteriaEvidence: 'unknown' },
+    incentives: { likely: 0, unlikely: 0, criteriaEvidence: 'unknown' },
     guaranteeSchedule: [],
     voidedByExtension: null,
     voidedOn: NONE,
@@ -242,6 +242,53 @@ describe('computeTradeBonusAllocation', () => {
     });
   });
 
+  it('counts a prior-season Likely Bonus in prior Salary for the maximum', () => {
+    const contract = terms([
+      row('2025-26', 55_000_000, {
+        incentives: {
+          likely: 2_000_000,
+          unlikely: 0,
+          criteriaEvidence: 'unknown',
+        },
+      }),
+      row('2026-27', 57_000_000),
+    ]);
+    // max = max(35% of Cap = $57,736,350, 105% of $57M = $59,850,000).
+    expect(run(contract)).toMatchObject({
+      status: 'ready',
+      statedBonus: 8_550_000,
+      tradeYearAllocation: 2_850_000,
+      maximumReduction: 5_700_000,
+    });
+  });
+
+  it('needs input when the prior-season Likely Bonus is unknown and a cut applies', () => {
+    const contract = terms([
+      row('2025-26', 55_000_000, {
+        incentives: { likely: null, unlikely: 0, criteriaEvidence: 'unknown' },
+      }),
+      row('2026-27', 57_000_000),
+    ]);
+    expect(run(contract).status).toBe('needs-input');
+  });
+
+  it('pays nothing when the player came back to his signing team by trade after signing', () => {
+    const contract = terms([row('2026-27', 30_000_000)], {
+      signingDate: { value: '2025-07-06', precision: 'date', rawValue: null },
+    } as never);
+    expect(run(contract, { tradeAcquisitionDates: ['2026-11-01'] })).toEqual({
+      status: 'none',
+      assumptionIds: [],
+    });
+    // An acquisition before this Contract was signed does not count.
+    expect(
+      run(contract, { tradeAcquisitionDates: ['2024-02-01'] }).status
+    ).toBe('ready');
+    expect(run(contract, { tradeAcquisitionDates: null }).status).toBe(
+      'needs-input'
+    );
+  });
+
   it('needs input when Years of Service sits on a band boundary', () => {
     expect(maximumCase(6).status).toBe('needs-input');
   });
@@ -271,7 +318,12 @@ describe('findUnsavedTradeBonus', () => {
           {
             player_id: 'randle',
             name: 'Julius Randle',
-            governedTradeSalaryBasis: { tradeBonus: { statedBonus } },
+            governedTradeSalaryBasis: {
+              tradeBonus: {
+                statedBonus,
+                allocations: [{ season: '2026-27', amount: statedBonus }],
+              },
+            },
           },
           {
             player_id: 'other',
@@ -290,6 +342,26 @@ describe('findUnsavedTradeBonus', () => {
 
   it('allows a trade with no bonus paid, and ignores players not traded', () => {
     expect(findUnsavedTradeBonus(sends, teamWith(0))).toBeNull();
+    // Stated bonus cut to zero by the maximum: nothing is payable.
+    expect(
+      findUnsavedTradeBonus(sends, [
+        {
+          team: {
+            players: [
+              {
+                player_id: 'randle',
+                governedTradeSalaryBasis: {
+                  tradeBonus: {
+                    statedBonus: 9_450_000,
+                    allocations: [{ season: '2026-27', amount: 0 }],
+                  },
+                },
+              },
+            ],
+          },
+        },
+      ])
+    ).toBeNull();
     expect(
       findUnsavedTradeBonus([{ sends: [] }], teamWith(4_650_000))
     ).toBeNull();
