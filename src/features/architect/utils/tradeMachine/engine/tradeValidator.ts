@@ -12,6 +12,10 @@ import {
   tradeMinimumUpliftFor,
   tradeUpliftPlayerId,
 } from '../utils/tradeMinimumUplift';
+import {
+  contractUnlikelyBonusFor,
+  tradePerformanceBonusFor,
+} from '../utils/tradePerformanceBonus';
 import { checkRosterCounts } from '../rules/validateRoster';
 import { normalizeYearInput, yearToSeason } from '../utils/seasonUtils';
 import { decorateEntitlementForTrade } from '@/features/architect/utils/entitlements/entitlementTerms';
@@ -511,7 +515,7 @@ export function validateTrade({
   // Contract, so it leaves the sender's and joins the receiver's projected
   // Apron Team Salary. Read from each sender's pre-trade books.
   const minimumUpliftByPlayer = new Map<string, number>();
-  const minimumUpliftIssues: string[] = [];
+  const apronRowIssues: string[] = [];
   teamsWithAssets.forEach((team) => {
     (team.sends || []).forEach((player) => {
       const playerId = tradeUpliftPlayerId(player);
@@ -523,21 +527,54 @@ export function validateTrade({
         canonicalTradeDate
       );
       if (uplift.status === 'blocked') {
-        minimumUpliftIssues.push(`${playerId}: ${uplift.reason}`);
+        apronRowIssues.push(`${playerId}: ${uplift.reason}`);
       } else if (uplift.amount !== 0) {
         minimumUpliftByPlayer.set(playerId, uplift.amount);
       }
     });
   });
-  if (minimumUpliftIssues.length > 0) {
+  // CBA2-C06.3 / CBA2-C07.2: an Unlikely Bonus counts in Apron Team Salary
+  // but not in Salary, so it moves the projected Apron outside the matching
+  // amounts. Read from each sender's pre-trade books and check it against the
+  // Contract.
+  const unlikelyBonusByPlayer = new Map<string, number>();
+  teamsWithAssets.forEach((team) => {
+    (team.sends || []).forEach((player) => {
+      const playerId = tradeUpliftPlayerId(player);
+      if (!playerId) return;
+      const contractBonus = contractUnlikelyBonusFor(
+        player,
+        resolvedCurrentYear
+      );
+      if (contractBonus === null) {
+        apronRowIssues.push(
+          `${playerId}: This player's Unlikely Bonus amount is not exact in the Contract.`
+        );
+        return;
+      }
+      const bonus = tradePerformanceBonusFor(
+        (team.team as { salaryBookInputs?: unknown } | undefined)
+          ?.salaryBookInputs,
+        playerId,
+        canonicalTradeDate,
+        contractBonus
+      );
+      if (bonus.status === 'blocked') {
+        apronRowIssues.push(`${playerId}: ${bonus.reason}`);
+      } else if (bonus.amount !== 0) {
+        unlikelyBonusByPlayer.set(playerId, bonus.amount);
+      }
+    });
+  });
+  if (apronRowIssues.length > 0) {
     return finishValidation({
       legal: false,
       error: 'TRADE_MINIMUM_UPLIFT_ERROR',
-      violations: normalizeValidationIssues(minimumUpliftIssues, {
+      violations: normalizeValidationIssues(apronRowIssues, {
         rule: 'minimumUplift',
         severity: 'error',
       }),
-      reason: minimumUpliftIssues[0],
+      reason: apronRowIssues[0],
       dataWarnings,
       context,
     });
@@ -545,7 +582,9 @@ export function validateTrade({
   const upliftOf = (players: readonly TradeValidatorPlayer[]) =>
     players.reduce(
       (sum, player) =>
-        sum + (minimumUpliftByPlayer.get(tradeUpliftPlayerId(player)) ?? 0),
+        sum +
+        (minimumUpliftByPlayer.get(tradeUpliftPlayerId(player)) ?? 0) +
+        (unlikelyBonusByPlayer.get(tradeUpliftPlayerId(player)) ?? 0),
       0
     );
 

@@ -735,19 +735,70 @@ describe('governed ordinary Trade Machine salary basis', () => {
     ]);
   });
 
-  it('does not invent bonus or trade-bonus treatment outside the tranche', () => {
-    const bonusRow = row('2026-27', 10_000_000);
-    bonusRow.incentives.likely = 250_000;
-    const bonus = resolve(state([bonusRow]), '2027-01-08');
+  it('does not invent trade-bonus treatment outside the tranche', () => {
+    const kickerRow = row('2026-27', 10_000_000);
+    kickerRow.tradeBonus = 500_000;
+    const rowKicker = resolve(state([kickerRow]), '2027-01-08');
     const kicker = resolve(
       state([row('2026-27', 10_000_000)], { tradeKickerPercent: 0.15 }),
       '2027-01-08'
     );
 
-    expect(bonus.status).toBe('needs-input');
-    expect(bonus.reasons.join(' ')).toContain('bonus compensation');
+    expect(rowKicker.status).toBe('needs-input');
+    expect(rowKicker.reasons.join(' ')).toContain('bonus compensation');
     expect(kicker.status).toBe('needs-input');
     expect(kicker.reasons.join(' ')).toContain('trade bonus');
+  });
+
+  it('counts a Likely Bonus in trade Salary and leaves an Unlikely Bonus out (CBA2-C06.1, C06.2)', () => {
+    const likelyRow = row('2026-27', 10_000_000);
+    likelyRow.incentives.likely = 250_000;
+    likelyRow.capHit = null;
+    const likely = resolve(state([likelyRow]), '2027-01-08');
+
+    expect(likely.status).toBe('ready');
+    expect(likely.currentSalary).toBe(10_250_000);
+    expect(likely.outgoingSalary).toBe(10_250_000);
+    expect(likely.incomingSalary).toBe(10_250_000);
+    expect(likely.canonLeafIds).toEqual(
+      expect.arrayContaining(['CBA2-C06.1', 'CBA2-C06.2'])
+    );
+    expect(likely.assumptionIds).toContain('bonus-classification-as-labeled');
+
+    // A recorded cap hit already includes the Likely Bonus.
+    likelyRow.capHit = 10_250_000;
+    expect(resolve(state([likelyRow]), '2027-01-08').outgoingSalary).toBe(
+      10_250_000
+    );
+
+    const unlikelyRow = row('2026-27', 10_000_000);
+    unlikelyRow.incentives.unlikely = 1_000_000;
+    const unlikely = resolve(state([unlikelyRow]), '2027-01-08');
+    expect(unlikely.status).toBe('ready');
+    expect(unlikely.outgoingSalary).toBe(10_000_000);
+    expect(unlikely.incomingSalary).toBe(10_000_000);
+  });
+
+  it('keeps bonus Salary as needs-input when it cannot be read safely', () => {
+    const conflict = row('2026-27', 10_000_000);
+    conflict.incentives.likely = 250_000; // capHit stays at the bare Salary
+    expect(resolve(state([conflict]), '2027-01-08').reasons.join(' ')).toContain(
+      'cap hit does not equal'
+    );
+
+    const partial = row('2026-27', 10_000_000, 4_000_000);
+    partial.incentives.likely = 250_000;
+    partial.capHit = 10_250_000;
+    // Before the Regular Season nothing is earned, so only 4M is protected.
+    const partialResult = resolve(state([partial]), '2026-09-01');
+    expect(partialResult.status).toBe('needs-input');
+    expect(partialResult.reasons.join(' ')).toContain('not fully protected');
+
+    const invalid = row('2026-27', 10_000_000);
+    invalid.incentives.unlikely = -1;
+    expect(resolve(state([invalid]), '2027-01-08').reasons.join(' ')).toContain(
+      'Unlikely Bonus is missing or invalid'
+    );
   });
 });
 
