@@ -5,6 +5,7 @@ import {
   contractedCapPercent,
   regularSeasonDaysEarned,
 } from '@/features/architect/utils/tradeMachine/utils/tradeBonusAllocation';
+import { officialSalaryCap } from '@/features/architect/utils/tradeMachine/utils/governedTradeSalaryBasis';
 import type {
   ContractSalaryTerm,
   GovernedContractTerms,
@@ -318,6 +319,16 @@ describe('computeTradeBonusAllocation', () => {
 });
 
 describe('contracted Salary-Cap percentage maximum (CBA2-A04.9)', () => {
+  it('reads a 2024-25 first Season against the approved 2024-25 Salary Cap', () => {
+    // 30% of the owner-approved 2024-25 Salary Cap ($140,588,000).
+    expect(officialSalaryCap(2025)).toBe(140_588_000);
+    const contract = terms(
+      [row('2024-25', 42_176_400), row('2025-26', 45_550_512)],
+      { contractType: 'Rookie Scale Extension', startSeason: '2024-25' }
+    );
+    expect(contractedCapPercent(contract, officialSalaryCap, false)).toBe(0.3);
+  });
+
   // Official Salary Caps recorded for 2025-26 and 2026-27 only.
   const caps: Record<number, number> = { 2026: 154_647_000, 2027: 164_961_000 };
   const salaryCapFor = (year: number) => caps[year] ?? null;

@@ -24,6 +24,83 @@ import {
   APPROVED_2025_SYSTEM_LEVEL_FIELDS,
   APPROVED_2025_SYSTEM_LEVEL_SOURCE,
 } from './approved2025SystemLevels';
+import {
+  APPROVED_2024_SALARY_CAP_FIELDS,
+  APPROVED_2024_SALARY_CAP_SOURCE,
+} from './approved2024SalaryCap';
+
+interface ApprovedAnnualLevelRelease {
+  readonly source: {
+    readonly sourceRecordId: string;
+    readonly certificationRecordId: string;
+    readonly officialUrl: string;
+    readonly artifactSha256: string;
+    readonly artifactByteSize: number;
+    readonly retainedArtifactPath: string;
+    readonly publicationDate: string;
+    readonly salaryCapYear: number;
+  };
+  readonly fields: readonly {
+    readonly fieldId: string;
+    readonly sourceText: string;
+    readonly normalizedValue: string;
+  }[];
+  readonly firstPartyHost: string;
+  readonly provenanceType: 'official-mutable' | 'official-immutable';
+  /** Earliest moment the release says its values take effect. */
+  readonly effectiveFrom: string;
+}
+
+/** Owner-approved retained releases; each is pinned to its exact bytes. */
+const APPROVED_ANNUAL_LEVEL_RELEASES: readonly ApprovedAnnualLevelRelease[] = [
+  {
+    source: APPROVED_2025_SYSTEM_LEVEL_SOURCE,
+    fields: APPROVED_2025_SYSTEM_LEVEL_FIELDS,
+    firstPartyHost: 'www.nba.com',
+    provenanceType: 'official-mutable',
+    effectiveFrom: '2025-07-01T00:01:00-04:00',
+  },
+  {
+    source: APPROVED_2024_SALARY_CAP_SOURCE,
+    fields: APPROVED_2024_SALARY_CAP_FIELDS,
+    firstPartyHost: 'pr.nba.com',
+    provenanceType: 'official-mutable',
+    effectiveFrom: APPROVED_2024_SALARY_CAP_SOURCE.effectiveFrom,
+  },
+];
+
+function matchesApprovedRelease(
+  record: GovernedPostCanonOfficialSourceRecord,
+  approved: ApprovedAnnualLevelRelease
+): boolean {
+  const certification = record.postCanonCertification;
+  const pin = approved.source;
+  return (
+    certification.firstPartyHost === approved.firstPartyHost &&
+    record.sourceRecordVersion === 1 &&
+    record.officialUrl === pin.officialUrl &&
+    record.provenanceType === approved.provenanceType &&
+    record.artifactSha256 === pin.artifactSha256 &&
+    record.artifactByteSize === pin.artifactByteSize &&
+    record.sourceDateBasis === `publication:${pin.publicationDate}` &&
+    certification.certificationRecordId === pin.certificationRecordId &&
+    certification.certificationRecordVersion === 1 &&
+    certification.publicationDate === pin.publicationDate &&
+    certification.retainedArtifactPath === pin.retainedArtifactPath &&
+    certification.retainedArtifactSha256 === pin.artifactSha256 &&
+    certification.retainedArtifactByteSize === pin.artifactByteSize &&
+    Array.isArray(certification.exactFields) &&
+    certification.exactFields.length === approved.fields.length &&
+    approved.fields.every((expected) =>
+      certification.exactFields.some(
+        (actual) =>
+          actual?.fieldId === expected.fieldId &&
+          actual.sourceText === expected.sourceText &&
+          actual.normalizedValue === expected.normalizedValue
+      )
+    )
+  );
+}
 
 /** The five core annual system levels governed by BZE-270. */
 export const GOVERNED_SYSTEM_LEVEL_IDS = [
@@ -354,39 +431,16 @@ function validateSourceRecord(
   ) {
     problems.push(`${at}.postCanonCertification.publicationDate`);
   }
-  const approved = APPROVED_2025_SYSTEM_LEVEL_SOURCE;
-  // This is an exact-release exception, not another permitted website. A copy
-  // with another URL, payload, certificate, field, value or source ID fails.
+  // Owner-approved releases are exact-release exceptions, not more permitted
+  // websites. A copy with another URL, payload, certificate, field, value or
+  // source ID fails.
+  const approved = APPROVED_ANNUAL_LEVEL_RELEASES.find(
+    (release) => release.source.sourceRecordId === record.sourceRecordId
+  );
   if (
-    (certification.firstPartyHost !== 'pr.nba.com' ||
-      record.sourceRecordId === approved.sourceRecordId) &&
-    !(
-      certification.firstPartyHost === 'www.nba.com' &&
-      record.sourceRecordId === approved.sourceRecordId &&
-      record.sourceRecordVersion === 1 &&
-      record.officialUrl === approved.officialUrl &&
-      record.provenanceType === 'official-mutable' &&
-      record.artifactSha256 === approved.artifactSha256 &&
-      record.artifactByteSize === approved.artifactByteSize &&
-      record.sourceDateBasis === `publication:${approved.publicationDate}` &&
-      certification.certificationRecordId === approved.certificationRecordId &&
-      certification.certificationRecordVersion === 1 &&
-      certification.publicationDate === approved.publicationDate &&
-      certification.retainedArtifactPath === approved.retainedArtifactPath &&
-      certification.retainedArtifactSha256 === approved.artifactSha256 &&
-      certification.retainedArtifactByteSize === approved.artifactByteSize &&
-      Array.isArray(certification.exactFields) &&
-      certification.exactFields.length ===
-        APPROVED_2025_SYSTEM_LEVEL_FIELDS.length &&
-      APPROVED_2025_SYSTEM_LEVEL_FIELDS.every((expected) =>
-        certification.exactFields.some(
-          (actual) =>
-            actual?.fieldId === expected.fieldId &&
-            actual.sourceText === expected.sourceText &&
-            actual.normalizedValue === expected.normalizedValue
-        )
-      )
-    )
+    approved
+      ? !matchesApprovedRelease(record, approved)
+      : certification.firstPartyHost !== 'pr.nba.com'
   ) {
     problems.push(`${at}.postCanonCertification.firstPartyHost`);
   }
@@ -547,13 +601,14 @@ function validateSystemLevelRecord(
     ) {
       problems.push(`${at}.postCanonCertification.exactFields`);
     }
+    const approvedScope = APPROVED_ANNUAL_LEVEL_RELEASES.find(
+      (release) => release.source.sourceRecordId === sourceRecord.sourceRecordId
+    );
     if (
-      sourceRecord.sourceRecordId ===
-        APPROVED_2025_SYSTEM_LEVEL_SOURCE.sourceRecordId &&
-      (record.salaryCapYear !==
-        APPROVED_2025_SYSTEM_LEVEL_SOURCE.salaryCapYear ||
+      approvedScope &&
+      (record.salaryCapYear !== approvedScope.source.salaryCapYear ||
         Date.parse(record.effectiveFrom) <
-          Date.parse('2025-07-01T00:01:00-04:00'))
+          Date.parse(approvedScope.effectiveFrom))
     ) {
       problems.push(`${at}.approvedAnnualLevelScope`);
     }
