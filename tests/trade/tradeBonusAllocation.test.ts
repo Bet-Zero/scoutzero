@@ -175,6 +175,14 @@ describe('computeTradeBonusAllocation', () => {
       'second trade',
     ],
     [
+      'a saved Sign & Trade Contract now on another team',
+      terms([row('2026-27', 1)], {
+        contractType: 'Sign & Trade',
+        signingTeam: 'NYK',
+      }),
+      'second trade',
+    ],
+    [
       'a Rookie Scale Contract',
       terms([row('2026-27', 1)], { isRookieScale: true }),
       '120%',

@@ -154,7 +154,7 @@ export function computeTradeBonusAllocation(input: {
       ],
     };
   }
-  const signAndTrade = /sign[- ]and[- ]trade/i.test(
+  const signAndTrade = /sign\s*(?:-|\s|&|and)+\s*trade/i.test(
     `${terms.signedUsing ?? ''} ${terms.contractType ?? ''}`
   );
   if (signAndTrade) {
