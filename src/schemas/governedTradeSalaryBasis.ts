@@ -104,6 +104,19 @@ export const GovernedTradeSalaryBasisZ = z
     /** Seasons left on the Contract, counting the current Salary Cap Year. */
     contractSeasonsRemaining: z.number().int().min(1).optional(),
     aggregationFacts: TradeAggregationFactsZ.optional(),
+    /** CBA2-A04 trade bonus payable on this trade, when the Contract has one. */
+    tradeBonus: z
+      .strictObject({
+        percent: z.number().positive().max(15),
+        calculationBasis: MoneyZ,
+        statedBonus: MoneyZ,
+        allocations: z.array(
+          z.strictObject({ season: NonEmptyStringZ, amount: MoneyZ })
+        ),
+        tradeYearAllocation: MoneyZ,
+        maximumReduction: MoneyZ,
+      })
+      .optional(),
     /** Named SIMULATION assumptions this result depends on (for example the trade deadline). */
     assumptionIds: z.array(NonEmptyStringZ).optional(),
     canonLeafIds: z.array(NonEmptyStringZ),

@@ -120,6 +120,7 @@ function state(
     isExtension?: boolean;
     isRookieScale?: boolean;
     tradeKickerPercent?: number | null;
+    signingTeam?: string;
     evidence?: unknown;
   } = {}
 ) {
@@ -157,6 +158,7 @@ function state(
             },
           }),
       signedUsing: overrides.signedUsing ?? 'Non-Bird Exception',
+      ...(overrides.signingTeam ? { signingTeam: overrides.signingTeam } : {}),
       contractLength: overrides.contractLength ?? salaries.length,
       isExtension: overrides.isExtension ?? false,
       isRookieScale: overrides.isRookieScale ?? false,
@@ -747,7 +749,40 @@ describe('governed ordinary Trade Machine salary basis', () => {
     expect(rowKicker.status).toBe('needs-input');
     expect(rowKicker.reasons.join(' ')).toContain('bonus compensation');
     expect(kicker.status).toBe('needs-input');
-    expect(kicker.reasons.join(' ')).toContain('trade bonus');
+    expect(kicker.reasons.join(' ')).toContain('between 1% and 15%');
+  });
+
+  it('adds the trade-year trade bonus to incoming Salary only (CBA2-A04.8, A04.15, A04.16)', () => {
+    const result = resolve(
+      state([row('2026-27', 10_000_000)], {
+        tradeKickerPercent: 15,
+        signingTeam: TEAM_ID,
+      }),
+      '2026-12-15',
+      { salaryCapAtTrade: 164_961_000 }
+    );
+    // 56 of 174 Regular Season days earned by Dec 15.
+    const basis = Math.floor((10_000_000 * 118) / 174);
+    const bonus = Math.floor((basis * 15) / 100);
+    expect(result.status).toBe('ready');
+    expect(result.outgoingSalary).toBe(10_000_000);
+    expect(result.incomingSalary).toBe(10_000_000 + bonus);
+    expect(result.tradeBonus).toMatchObject({
+      percent: 15,
+      calculationBasis: basis,
+      statedBonus: bonus,
+      tradeYearAllocation: bonus,
+      maximumReduction: 0,
+    });
+    expect(result.assumptionIds).toEqual(
+      expect.arrayContaining([
+        'regular-season-daily-earning',
+        'trade-bonus-not-waived',
+      ])
+    );
+    expect(result.canonLeafIds).toEqual(
+      expect.arrayContaining(['CBA2-A04.15', 'CBA2-A04.16'])
+    );
   });
 
   it('counts a Likely Bonus in trade Salary and leaves an Unlikely Bonus out (CBA2-C06.1, C06.2)', () => {
@@ -767,9 +802,9 @@ describe('governed ordinary Trade Machine salary basis', () => {
 
     // Without a recorded cap hit the team books hold only the bare Salary.
     likelyRow.capHit = null;
-    expect(resolve(state([likelyRow]), '2027-01-08').reasons.join(' ')).toContain(
-      'no recorded cap hit'
-    );
+    expect(
+      resolve(state([likelyRow]), '2027-01-08').reasons.join(' ')
+    ).toContain('no recorded cap hit');
 
     const unlikelyRow = row('2026-27', 10_000_000);
     unlikelyRow.incentives.unlikely = 1_000_000;
@@ -782,9 +817,9 @@ describe('governed ordinary Trade Machine salary basis', () => {
   it('keeps bonus Salary as needs-input when it cannot be read safely', () => {
     const conflict = row('2026-27', 10_000_000);
     conflict.incentives.likely = 250_000; // capHit stays at the bare Salary
-    expect(resolve(state([conflict]), '2027-01-08').reasons.join(' ')).toContain(
-      'cap hit does not equal'
-    );
+    expect(
+      resolve(state([conflict]), '2027-01-08').reasons.join(' ')
+    ).toContain('cap hit does not equal');
 
     const partial = row('2026-27', 10_000_000, 4_000_000);
     partial.incentives.likely = 250_000;

@@ -1,0 +1,377 @@
+/**
+ * Trade bonus (UPC Exhibit 4 "trade kicker") for an ordinary first trade.
+ *
+ * Canon (CBA2-A04):
+ * - A04.13 / A04.1: the bonus is a stated percentage, at most 15%, of the
+ *   A04.16 basis: Base Compensation remaining to be earned at the trade,
+ *   excluding Base Compensation in an Option Year not yet exercised.
+ * - A04.2 / A04.18: payable only on the first trade of the Contract, once.
+ * - A04.3 / A04.22 / A04.23: allocated over the then-current and remaining
+ *   Salary Cap Years in proportion to the protected percentage of each year's
+ *   Base Compensation; with no protection, all of it goes to the trade year.
+ * - A04.9 / A04.38: if trade-year Salary plus Unlikely Bonuses would exceed the
+ *   maximum, the trade-year allocation is reduced to fit, and the bonus paid is
+ *   the sum of the resulting allocations.
+ * - A04.8 / A04.15: the trade-year allocation raises the player's Salary for
+ *   the receiving team.
+ *
+ * Named SIMULATION assumptions:
+ * - regular-season-daily-earning: current-season Base Compensation is earned
+ *   evenly over Regular Season days (the league's day-proration pattern,
+ *   e.g. CBA2-C19.16); the Canon has no leaf for earnings to date.
+ * - trade-bonus-not-waived: the player does not waive the bonus.
+ * - trade-bonus-prior-trade: a Contract signed by a different team than the
+ *   one holding it was traded before, so its bonus was already payable.
+ *
+ * Cases outside this ordinary path stay needs-input: Rookie Scale Contracts
+ * (A04.4), Early Termination Options (A04.21), a signed Extension still to
+ * start (A04.10-A04.12, A04.24-A04.27), sign-and-trade Contracts (A04.17), and
+ * the maximum test for a contracted Salary-Cap percentage (Higher Max,
+ * Designated or Rookie Scale Extension) under ten Years of Service.
+ */
+import type {
+  ContractSalaryTerm,
+  GovernedContractState,
+} from '@/schemas/governedContractState';
+import {
+  toEndYear,
+  toSeasonCode,
+} from '@/features/architect/utils/seasonFormat';
+
+export const TRADE_BONUS_LEAVES = Object.freeze([
+  'CBA2-A04.1',
+  'CBA2-A04.2',
+  'CBA2-A04.3',
+  'CBA2-A04.8',
+  'CBA2-A04.9',
+  'CBA2-A04.13',
+  'CBA2-A04.15',
+  'CBA2-A04.16',
+  'CBA2-A04.18',
+  'CBA2-A04.22',
+  'CBA2-A04.23',
+]);
+
+export type TradeBonusAllocation =
+  | { status: 'none'; assumptionIds: string[] }
+  | { status: 'needs-input'; reasons: string[] }
+  | {
+      status: 'ready';
+      percent: number;
+      calculationBasis: number;
+      statedBonus: number;
+      allocations: Array<{ season: string; amount: number }>;
+      tradeYearAllocation: number;
+      maximumReduction: number;
+      assumptionIds: string[];
+    };
+
+type Terms = GovernedContractState['terms'];
+
+const DAY = 86_400_000;
+const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / DAY;
+
+/** Regular Season days before the trade date, and the Season's total. */
+export function regularSeasonDaysEarned(
+  asOfDate: string,
+  opening: string,
+  closing: string
+): { earned: number; total: number } | null {
+  const total = dayNumber(closing) - dayNumber(opening) + 1;
+  const before = dayNumber(asOfDate) - dayNumber(opening);
+  if (!Number.isInteger(total) || total <= 0 || !Number.isInteger(before)) {
+    return null;
+  }
+  return { earned: Math.min(total, Math.max(0, before)), total };
+}
+
+function money(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+    ? value
+    : null;
+}
+
+/** Share of a season's Base Compensation protected for lack of skill. */
+function protectedShare(row: ContractSalaryTerm): number | null {
+  const salary = money(row.salary);
+  if (salary === null) return null;
+  if (salary === 0) return 0;
+  if (row.guaranteeSchedule.length > 0) return null;
+  if (row.guaranteed === true && (row.guaranteedAmount ?? salary) >= salary) {
+    return 1;
+  }
+  const guaranteed = money(row.guaranteedAmount);
+  return guaranteed === null ? null : Math.min(1, guaranteed / salary);
+}
+
+const isUnexercisedOption = (row: ContractSalaryTerm) =>
+  (row.option === 'PO' || row.option === 'TO') && row.optionUsed !== true;
+
+const BAND_PERCENT = (yearsOfService: number) =>
+  yearsOfService >= 10 ? 0.35 : yearsOfService >= 7 ? 0.3 : 0.25;
+
+const CONTRACTED_PERCENT_TYPE =
+  /designated|higher max|supermax|rookie scale extension/i;
+
+export function computeTradeBonusAllocation(input: {
+  terms: Terms;
+  teamId: string;
+  salaryCapYear: number;
+  asOfDate: string;
+  regularSeasonOpening: string;
+  regularSeasonClosing: string;
+  salaryCap: number | null;
+  /** bio.experience; may lag the trade year by one season. */
+  yearsOfService: number | null;
+  /** Trade-year Salary before the bonus (Base Compensation plus Likely Bonuses). */
+  tradeYearSalary: number;
+  tradeYearUnlikelyBonus: number;
+  /** Other Contracts on record for this player (for a pending Extension). */
+  relatedContracts?: readonly Terms[];
+  /**
+   * Dates this team acquired the player by trade in this world, or null when
+   * the team's acquisition history cannot be read.
+   */
+  tradeAcquisitionDates?: readonly string[] | null;
+}): TradeBonusAllocation {
+  const { terms } = input;
+  const raw = terms.bonuses.tradeKickerPercent;
+  if (raw === null || raw === 0) return { status: 'none', assumptionIds: [] };
+  const reasons: string[] = [];
+  if (!Number.isFinite(raw) || raw < 1 || raw > 15) {
+    return {
+      status: 'needs-input',
+      reasons: [
+        `This Contract's trade bonus (${raw}) is not a percentage between 1% and 15% (CBA2-A04.1); its form needs input.`,
+      ],
+    };
+  }
+  if (!terms.signingTeam) {
+    return {
+      status: 'needs-input',
+      reasons: [
+        'This Contract has a trade bonus but no signing team, so whether this is its first trade needs input (CBA2-A04.2).',
+      ],
+    };
+  }
+  const signAndTrade = /sign\s*(?:-|\s|&|and)+\s*trade/i.test(
+    `${terms.signedUsing ?? ''} ${terms.contractType ?? ''}`
+  );
+  if (signAndTrade) {
+    reasons.push(
+      'A sign-and-trade Contract pays its trade bonus only on its second trade (CBA2-A04.17); that history needs input.'
+    );
+  } else if (!/^[A-Z]{2,3}$/i.test(terms.signingTeam.trim())) {
+    reasons.push(
+      `This Contract's signing team (${terms.signingTeam}) is not a team code, so whether this is its first trade needs input (CBA2-A04.2).`
+    );
+  } else if (
+    terms.signingTeam.trim().toUpperCase() !== input.teamId.toUpperCase()
+  ) {
+    // Signed elsewhere: the Contract was traded before, and the bonus could be
+    // payable only on that first trade (CBA2-A04.2, CBA2-A04.18).
+    return { status: 'none', assumptionIds: ['trade-bonus-prior-trade'] };
+  } else if (input.tradeAcquisitionDates === null) {
+    reasons.push(
+      "This team's trade acquisition history cannot be read, so whether this is the Contract's first trade needs input (CBA2-A04.2)."
+    );
+  } else if ((input.tradeAcquisitionDates ?? []).length > 0) {
+    // Back with his signing team by trade: if that trade came after signing,
+    // this Contract was already traded (CBA2-A04.2, CBA2-A04.18).
+    const signed = terms.signingDate?.value?.slice(0, 10) ?? null;
+    if (signed === null) {
+      reasons.push(
+        'This player was acquired by trade and the Contract has no signing date, so whether this is its first trade needs input (CBA2-A04.2).'
+      );
+    } else if (
+      (input.tradeAcquisitionDates ?? []).some(
+        (date) => date.slice(0, 10) >= signed
+      )
+    ) {
+      return { status: 'none', assumptionIds: [] };
+    }
+  }
+  if (terms.isRookieScale === true && terms.isExtension !== true) {
+    reasons.push(
+      'A trade bonus on a Rookie Scale Contract is limited to 120% of the Rookie Scale Amount (CBA2-A04.4); that case needs input.'
+    );
+  }
+  const currentSeason = toSeasonCode(input.salaryCapYear);
+  const remaining = terms.salaries.filter((row) => {
+    const end = toEndYear(row.season);
+    return (
+      row.voidedByExtension !== true &&
+      end !== null &&
+      end >= input.salaryCapYear
+    );
+  });
+  const currentRow = remaining.find((row) => row.season === currentSeason);
+  if (!currentRow) {
+    reasons.push('The trade year is missing from this Contract.');
+  }
+  if (remaining.some((row) => row.option === 'ETO')) {
+    reasons.push(
+      'This Contract has an Early Termination Option, which limits the trade-bonus allocation years (CBA2-A04.21); that case needs input.'
+    );
+  }
+  const contractEnd = toEndYear(terms.endSeason);
+  const pendingExtension = (input.relatedContracts ?? []).some(
+    (other) =>
+      other !== terms &&
+      other.isExtension === true &&
+      (toEndYear(other.startSeason) ?? 0) > input.salaryCapYear &&
+      (contractEnd === null || (toEndYear(other.endSeason) ?? 0) > contractEnd)
+  );
+  if (pendingExtension) {
+    reasons.push(
+      'A signed Extension has not started yet, so the trade bonus may cover its years (CBA2-A04.10 to A04.12, A04.24 to A04.27); that case needs input.'
+    );
+  }
+  const shares = remaining.map((row) =>
+    isUnexercisedOption(row) ? 0 : protectedShare(row)
+  );
+  if (shares.some((share) => share === null)) {
+    reasons.push(
+      'A remaining season of this Contract has no exact protection, so the trade-bonus allocation needs input (CBA2-A04.22).'
+    );
+  }
+  const days = regularSeasonDaysEarned(
+    input.asOfDate,
+    input.regularSeasonOpening,
+    input.regularSeasonClosing
+  );
+  if (!days) reasons.push('The Regular Season calendar is not exact.');
+  if (reasons.length > 0 || !currentRow || !days) {
+    return { status: 'needs-input', reasons };
+  }
+
+  // A04.16 basis: unearned current-season Base Compensation plus later
+  // seasons, without unexercised Option Years.
+  let calculationBasis = 0;
+  for (const row of remaining) {
+    const salary = money(row.salary)!;
+    if (isUnexercisedOption(row)) continue;
+    calculationBasis +=
+      row === currentRow
+        ? Math.floor((salary * (days.total - days.earned)) / days.total)
+        : salary;
+  }
+  const statedBonus = Math.floor((calculationBasis * raw) / 100);
+
+  // A04.22 / A04.23 allocation, in whole dollars; the trade year takes any
+  // rounding remainder.
+  const weights = shares as number[];
+  const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
+  const allocations = remaining.map((row, index) => ({
+    season: row.season!,
+    amount:
+      weightTotal === 0
+        ? row === currentRow
+          ? statedBonus
+          : 0
+        : row === currentRow
+          ? 0
+          : Math.floor((statedBonus * weights[index]) / weightTotal),
+  }));
+  const current = allocations.find((entry) => entry.season === currentSeason)!;
+  current.amount =
+    statedBonus -
+    allocations.reduce(
+      (sum, entry) => (entry === current ? sum : sum + entry.amount),
+      0
+    );
+
+  // A04.9 maximum test for the trade year.
+  const preBonus = input.tradeYearSalary + input.tradeYearUnlikelyBonus;
+  let maximumReduction = 0;
+  const cap = input.salaryCap;
+  const lowestMaximum = cap === null ? null : Math.floor(cap * 0.25);
+  // A contracted Salary-Cap percentage may sit below the 25% band, so a
+  // labeled Higher Max, Designated or Rookie Scale Extension Contract under
+  // ten Years of Service always takes the full test.
+  const labeledContracted =
+    (CONTRACTED_PERCENT_TYPE.test(terms.contractType ?? '') ||
+      terms.extensionHigherMax != null) &&
+    (input.yearsOfService === null || input.yearsOfService + 1 < 10);
+  if (
+    labeledContracted ||
+    lowestMaximum === null ||
+    preBonus + current.amount > lowestMaximum
+  ) {
+    if (cap === null || input.yearsOfService === null) {
+      return {
+        status: 'needs-input',
+        reasons: [
+          'The trade bonus may exceed the maximum salary (CBA2-A04.9), which needs the Salary Cap and Years of Service.',
+        ],
+      };
+    }
+    const priorRow = terms.salaries.find(
+      (row) => row.season === toSeasonCode(input.salaryCapYear - 1)
+    );
+    // Prior-Season Salary includes that season's Likely Bonuses (CBA2-C06.1);
+    // an unknown bonus leaves it unknown.
+    const priorLikely = priorRow ? money(priorRow.incentives.likely) : null;
+    const priorBase = money(priorRow?.salary ?? null);
+    const prior =
+      priorBase === null || priorLikely === null
+        ? null
+        : priorBase + priorLikely;
+    const maximumFor = (yearsOfService: number) =>
+      Math.max(
+        Math.floor(cap * BAND_PERCENT(yearsOfService)),
+        prior === null ? 0 : Math.floor(prior * 1.05)
+      );
+    // bio.experience may be one season behind the trade year.
+    const low = maximumFor(input.yearsOfService);
+    const high = maximumFor(input.yearsOfService + 1);
+    const reduced = (maximum: number) =>
+      Math.min(current.amount, Math.max(0, maximum - preBonus));
+    if (reduced(low) !== reduced(high)) {
+      return {
+        status: 'needs-input',
+        reasons: [
+          'Years of Service at the trade date is on a maximum-salary boundary, so the trade-bonus maximum (CBA2-A04.9) needs input.',
+        ],
+      };
+    }
+    // Under ten Years of Service a Higher Max, Designated or Rookie Scale
+    // Extension uses its contracted Salary-Cap percentage instead. The record
+    // does not always label those, so a Salary already at the band maximum is
+    // treated as one.
+    if (
+      input.yearsOfService + 1 < 10 &&
+      (labeledContracted ||
+        preBonus >= Math.floor(cap * BAND_PERCENT(input.yearsOfService + 1)))
+    ) {
+      return {
+        status: 'needs-input',
+        reasons: [
+          'This Contract may use a contracted Salary-Cap percentage for its maximum (CBA2-A04.9); that percentage needs input.',
+        ],
+      };
+    }
+    if (prior === null && reduced(low) !== current.amount) {
+      return {
+        status: 'needs-input',
+        reasons: [
+          'The maximum-salary test (CBA2-A04.9) needs the prior season Salary, which is missing.',
+        ],
+      };
+    }
+    const allowed = reduced(low);
+    maximumReduction = current.amount - allowed;
+    current.amount = allowed;
+  }
+
+  return {
+    status: 'ready',
+    percent: raw,
+    calculationBasis,
+    statedBonus,
+    allocations,
+    tradeYearAllocation: current.amount,
+    maximumReduction,
+    assumptionIds: ['regular-season-daily-earning', 'trade-bonus-not-waived'],
+  };
+}

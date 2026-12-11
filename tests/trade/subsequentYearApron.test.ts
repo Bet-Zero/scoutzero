@@ -497,3 +497,43 @@ describe('post-Regular-Season dual-year test (CBA2-A05.15, A05.16)', () => {
     expect(later(null).passed).toBe(false);
   });
 });
+
+describe('next season Apron Team Salary with a trade bonus (CBA2-A04.15)', () => {
+  const traded = (tradeBonus: unknown) =>
+    player('kicker', [row('2025-26', 10_000_000), row('2026-27', 10_000_000)], {
+      governedTradeSalaryBasis: { tradeBonus },
+    });
+
+  it("adds the receiving team's next-season allocation", () => {
+    const result = compute([], {
+      incoming: [
+        traded({
+          allocations: [
+            { season: '2025-26', amount: 750_000 },
+            { season: '2026-27', amount: 750_000 },
+          ],
+        }),
+      ],
+    });
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready') return;
+    expect(result.amount).toBe(10_750_000);
+    expect(result.lines).toContainEqual({
+      kind: 'trade-bonus',
+      playerId: 'kicker',
+      amount: 750_000,
+    });
+  });
+
+  it('needs input when the allocations cannot be read', () => {
+    const result = compute([], { incoming: [traded({ allocations: 'x' })] });
+    expect(result.status).toBe('needs-input');
+  });
+
+  it('ignores a bonus on a player who is not incoming', () => {
+    const result = compute([
+      traded({ allocations: [{ season: '2026-27', amount: 750_000 }] }),
+    ]);
+    expect(result.status === 'ready' && result.amount).toBe(10_000_000);
+  });
+});

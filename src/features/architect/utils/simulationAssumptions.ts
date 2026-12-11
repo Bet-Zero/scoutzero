@@ -77,6 +77,27 @@ const TRADES: readonly SimulationAssumption[] = [
       'A traded player’s Performance Bonuses use the likely/unlikely label in his Contract record: a Likely Bonus counts in trade Salary (CBA2-C06.1) and an Unlikely Bonus counts only in Apron Team Salary (CBA2-C06.2, CBA2-C06.3). The CBA re-tests each bonus against the preceding season of each team in the trade (CBA2-A03.7); the bonus criteria needed for that re-test are not in the record, so the label is not re-tested.',
   },
   {
+    id: 'regular-season-daily-earning',
+    area: 'Trades',
+    title: 'Salary earned by trade date',
+    statement:
+      'A trade bonus is figured on the Salary a player has left to earn (CBA2-A04.16). The CBA does not spell out how much of the current season’s Salary is already earned on a given date, so it is treated as earned evenly across the Regular Season’s days: earned share = Regular Season days before the trade ÷ all Regular Season days. This is the same day count the CBA uses for prorated amounts (CBA2-C19.16, CBA2-C13.23).',
+  },
+  {
+    id: 'trade-bonus-not-waived',
+    area: 'Trades',
+    title: 'Trade bonus not waived',
+    statement:
+      'A player may waive all or part of a trade bonus for a given trade (CBA2-A04.5). Unless a waiver is entered, the player is treated as taking the full bonus.',
+  },
+  {
+    id: 'trade-bonus-prior-trade',
+    area: 'Trades',
+    title: 'Trade bonus after an earlier trade',
+    statement:
+      'A trade bonus is payable only on the first trade of the Contract (CBA2-A04.2) and never more than once (CBA2-A04.18). A player now on a team other than the one that signed the Contract is treated as already traded on it, so no bonus is due.',
+  },
+  {
     id: 'june5-postseason-rosters',
     area: 'Trades',
     title: 'June 5 postseason rosters',

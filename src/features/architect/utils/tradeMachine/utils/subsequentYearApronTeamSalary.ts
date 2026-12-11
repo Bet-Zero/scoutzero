@@ -54,7 +54,8 @@ export type SubsequentYearApronLine = {
     | 'unlikely-bonus'
     | 'higher-max'
     | 'dead-money'
-    | 'minimum-uplift';
+    | 'minimum-uplift'
+    | 'trade-bonus';
   playerId: string | null;
   amount: number;
 };
@@ -241,6 +242,29 @@ function playerNextYear(
   return { ok: true, salary: base, lines, higherMax };
 }
 
+/**
+ * The governed trade-bonus amount allocated to a season, 0 when the player's
+ * salary authority pays none, or null when its allocations are unreadable.
+ */
+function incomingTradeBonusFor(
+  player: UnknownRecord,
+  seasonKey: string
+): number | null {
+  const tradeBonus = asRecord(
+    asRecord(player.governedTradeSalaryBasis)?.tradeBonus
+  );
+  if (!tradeBonus) return 0;
+  if (!Array.isArray(tradeBonus.allocations)) return null;
+  let total = 0;
+  for (const value of tradeBonus.allocations) {
+    const entry = asRecord(value);
+    const amount = money(entry?.amount);
+    if (!entry || amount === null) return null;
+    if (entry.season === seasonKey) total += amount;
+  }
+  return total;
+}
+
 function needsInput(
   salaryCapYear: number | null,
   missingInputs: string[],
@@ -351,7 +375,21 @@ export function computeSubsequentYearApronTeamSalary(
     if (nextYearResult.higherMax) {
       assumptions.add(SUBSEQUENT_YEAR_APRON_ASSUMPTIONS.higherMax);
     }
-    if (nextYearResult.salary <= 0) continue;
+    // CBA2-A04.15: a trade bonus allocated to next season is next season's
+    // Salary on the receiving team.
+    let nextSalary = nextYearResult.salary;
+    if (incoming) {
+      const bonus = incomingTradeBonusFor(player, seasonKey);
+      if (bonus === null) {
+        missing.push(`players.${playerId}.tradeBonusAllocation`);
+        continue;
+      }
+      if (bonus > 0) {
+        lines.push({ kind: 'trade-bonus', playerId, amount: bonus });
+        nextSalary += bonus;
+      }
+    }
+    if (nextSalary <= 0) continue;
     let currentUplift = 0;
     if (incoming) {
       currentUplift = input.incomingUpliftByPlayer.get(playerId) ?? 0;
@@ -372,7 +410,7 @@ export function computeSubsequentYearApronTeamSalary(
         missing.push(`minimumSalaryScale.${seasonKey}.yos2`);
         continue;
       }
-      const bound = twoYosMinimum - nextYearResult.salary;
+      const bound = twoYosMinimum - nextSalary;
       if (bound > 0) {
         lines.push({ kind: 'minimum-uplift', playerId, amount: bound });
         assumptions.add(SUBSEQUENT_YEAR_APRON_ASSUMPTIONS.minimumUplift);
