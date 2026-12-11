@@ -39,6 +39,11 @@ import type {
 } from './useTradeMachine.types';
 import type { TradeSalaryMatchingElection } from '@/schemas/tradeSalaryMatchingPath';
 import { useRealDraftReview } from '@/features/architect/tradeMachine/useRealDraftReview';
+import {
+  forgetTradeDraft,
+  keepTradeDraft,
+  tradeDraftKey,
+} from '@/features/architect/tradeMachine/utils/tradeDraftMemory';
 
 export const useTradeMachine = (
   primaryTeam: string | null | undefined,
@@ -92,6 +97,34 @@ export const useTradeMachine = (
     refreshEntitlements,
   } = useTradeMachineEntitlementOps({ teams, setTeams, worldId });
 
+  // An unfinished trade is kept in memory while the user visits other teams
+  // or the League page, and restored by init if nothing in it changed.
+  const draftKey = tradeDraftKey({
+    worldId,
+    primaryTeam,
+    yearKey,
+    asOfDate: worldAsOfDate,
+  });
+  // The key the current slots were loaded for. Until init settles for a new
+  // team, season or world, the old slots must not be kept under the new key.
+  const slotsDraftKeyRef = useRef<string | null>(null);
+  const [draftNotice, setDraftNotice] = useState<string | null>(null);
+  const handleDraftRestoreSettled = useCallback(
+    (notice: string | null, key: string | null) => {
+      slotsDraftKeyRef.current = key;
+      setDraftNotice(notice);
+    },
+    []
+  );
+  useEffect(() => {
+    if (!draftKey || slotsDraftKeyRef.current !== draftKey) return;
+    keepTradeDraft(draftKey, worldId, teams);
+  }, [draftKey, teams, worldId]);
+  const discardKeptDraft = useCallback(() => {
+    forgetTradeDraft(draftKey);
+  }, [draftKey]);
+  const dismissDraftNotice = useCallback(() => setDraftNotice(null), []);
+
   // Wave 29 Step 2: init effect sub-hook
   useTradeMachineInit({
     primaryTeam,
@@ -103,6 +136,8 @@ export const useTradeMachine = (
     setTeams,
     setInitError,
     lastInitInputsRef,
+    draftKey,
+    onDraftRestoreSettled: handleDraftRestoreSettled,
   });
 
   // Wave 29 Step 3: team management sub-hook
@@ -329,6 +364,8 @@ export const useTradeMachine = (
 
   const resetTrade = useCallback(() => {
     validationGenerationRef.current += 1;
+    forgetTradeDraft(draftKey);
+    setDraftNotice(null);
     setTeams((prev) =>
       // Phase 14.2: Removed picksOut - draft assets are entitlements-only
       (clearSyntheticSntPlayersFromTeams(prev) as TradeMachineTeamSlot[]).map(
@@ -348,7 +385,7 @@ export const useTradeMachine = (
     setPreviewAuthority(null); // TM-1A / TM-3D: clear preview authority on reset
     lastValidatedDraftKeyRef.current = null;
     validatedAtRef.current = null;
-  }, []);
+  }, [draftKey]);
 
   return {
     teams,
@@ -396,5 +433,9 @@ export const useTradeMachine = (
     // Phase 16.3: Expose init error for UI error surfacing
     initError,
     realDraftReview,
+    // Unfinished trade kept while the user was elsewhere (tradeDraftMemory)
+    draftNotice,
+    dismissDraftNotice,
+    discardKeptDraft,
   };
 };

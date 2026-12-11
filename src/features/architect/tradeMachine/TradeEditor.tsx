@@ -139,6 +139,9 @@ export const TradeEditor = ({
     applyEntitlementOverrideUpdate,
     // Re-resolve entitlements for all active slots
     refreshEntitlements,
+    draftNotice,
+    dismissDraftNotice,
+    discardKeptDraft,
   } = useTradeMachine(
     primaryTeam,
     capProjections,
@@ -825,10 +828,15 @@ export const TradeEditor = ({
     }
 
     setIsApplying(true);
+    // Once applied, this draft must not come back as an unfinished trade.
+    discardKeptDraft();
     try {
       if (simulation.handoff) await onApplyTrade(tradeData, simulation.handoff);
       else await onApplyTrade(tradeData);
 
+      // The trade is done: clear it so it no longer reads as a trade in
+      // progress, and the next reopen starts clean.
+      resetTrade();
       // TM-PICKS-E1: Re-resolve entitlements so UI reflects new ownership
       refreshEntitlements();
       // The overlay stays mounted when closed. Reload the conditional holder
@@ -1077,6 +1085,23 @@ export const TradeEditor = ({
           matches TradeOverlay's inner padding, the overlay being the Trade
           Machine's only host. */}
         <SimulationAssumptionsNotice worldId={worldId} />
+        {draftNotice ? (
+          <div
+            role="status"
+            data-testid="trade-draft-cleared-notice"
+            className="mt-2 flex items-start justify-between gap-3 rounded-md border border-cockpit-watch/30 bg-cockpit-watch/5 px-3 py-2 text-xs text-cockpit-watch"
+          >
+            <span>{draftNotice}</span>
+            <button
+              type="button"
+              onClick={dismissDraftNotice}
+              className="shrink-0 text-cockpit-text-muted hover:text-cockpit-text-primary"
+              aria-label="Dismiss"
+            >
+              ✕
+            </button>
+          </div>
+        ) : null}
         <div className="sticky top-0 z-30 -mx-5 bg-cockpit-void px-5 pb-2 pt-2 shadow-[0_10px_14px_-12px_rgba(0,0,0,0.85)]">
           <ValidationStateHeader
             hasValidatorResult={hasCurrentValidation}

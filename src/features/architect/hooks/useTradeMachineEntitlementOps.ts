@@ -200,35 +200,50 @@ export function useTradeMachineEntitlementOps({
   // TM-VACUUM-E1: Re-resolve entitlements for all active team slots.
   // Used after clearing vacuum overlay to revert to base state.
   const refreshEntitlements = useCallback(async () => {
-    const updatedTeams = await Promise.all(
+    // Read each team's picks, then merge them into the slots as they are now.
+    // Writing back the slots captured before the reads would undo anything
+    // that changed meanwhile, such as clearing a trade right after Apply.
+    const refreshed = new Map<
+      string,
+      { entitlements: unknown; pickRulesById: unknown }
+    >();
+    await Promise.all(
       teams.map(async (slot) => {
-        if (!slot.team) return slot;
+        if (!slot.team) return;
         try {
           const teamCode = resolveTeamCodeLike(slot.team, slot.team);
-          if (!teamCode) return slot;
+          if (!teamCode) return;
           const entitlements = await resolveEntitlementsForTeam(
             worldId,
             teamCode
           );
-          let pickRulesById = slot.team.pickRulesById || {};
+          let pickRulesById: unknown = slot.team.pickRulesById || {};
           if (ENABLE_PICK_RULES) {
             pickRulesById = await resolvePickRulesForEntitlements(
               entitlements,
               worldId
             );
           }
-          return {
-            ...slot,
-            team: { ...slot.team, entitlements, pickRulesById },
-          };
+          refreshed.set(teamCode, { entitlements, pickRulesById });
         } catch (err) {
           console.warn('[refreshEntitlements] failed for team:', err);
-          return slot;
         }
       })
     );
-    setTeams(updatedTeams);
-  }, [teams, worldId]);
+    setTeams((current) =>
+      current.map((slot) => {
+        if (!slot.team) return slot;
+        const teamCode = resolveTeamCodeLike(slot.team, slot.team);
+        const update = teamCode ? refreshed.get(teamCode) : undefined;
+        return update
+          ? ({
+              ...slot,
+              team: { ...slot.team, ...update },
+            } as typeof slot)
+          : slot;
+      })
+    );
+  }, [setTeams, teams, worldId]);
 
   return {
     toggleEntitlement,

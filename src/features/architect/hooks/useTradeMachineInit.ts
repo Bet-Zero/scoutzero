@@ -34,6 +34,10 @@ import type {
   TradeMachineTeam,
   TradeMachineTeamSlot,
 } from './useTradeMachine.types';
+import {
+  keepTradeDraft,
+  takeKeptTradeDraft,
+} from '@/features/architect/tradeMachine/utils/tradeDraftMemory';
 
 export type UseTradeMachineInitParams = {
   primaryTeam: string | null | undefined;
@@ -51,6 +55,13 @@ export type UseTradeMachineInitParams = {
     worldId: string | null;
     worldAsOfDate: string | null;
   } | null>;
+  /** Key of a draft kept while the user was elsewhere (tradeDraftMemory). */
+  draftKey?: string | null;
+  /**
+   * Called once init has decided between a kept draft and a fresh one, with
+   * the draft key the new slots belong to.
+   */
+  onDraftRestoreSettled?: (notice: string | null, key: string | null) => void;
 };
 
 export function useTradeMachineInit({
@@ -63,6 +74,8 @@ export function useTradeMachineInit({
   setTeams,
   setInitError,
   lastInitInputsRef,
+  draftKey = null,
+  onDraftRestoreSettled,
 }: UseTradeMachineInitParams): void {
   // Initialize teams (slot 0 = primary team, slot 1 = empty)
   useEffect(() => {
@@ -240,6 +253,18 @@ export function useTradeMachineInit({
             );
 
           if (cancelled) return;
+          // An unfinished trade kept while the user was away comes back only
+          // if every team in it is unchanged; otherwise the user is told.
+          const kept = await takeKeptTradeDraft<TradeMachineTeamSlot>(
+            draftKey,
+            worldId
+          );
+          if (cancelled) {
+            if (kept.status === 'restored') {
+              keepTradeDraft(draftKey, worldId, kept.slots);
+            }
+            return;
+          }
           // Record completion only after the async initialization survives its
           // effect lifetime. React Strict Mode intentionally cancels the first
           // development pass; recording the inputs before this point caused
@@ -252,15 +277,23 @@ export function useTradeMachineInit({
             worldId,
             worldAsOfDate,
           };
-          setTeams([
-            {
-              team: teamObj,
-              sends: [],
-              // Phase 14.2: Removed picksOut - draft assets are entitlements-only
-              entitlementsOut: [],
-            },
-            { team: null, sends: [], entitlementsOut: [] },
-          ]);
+          onDraftRestoreSettled?.(
+            kept.status === 'changed' ? kept.notice : null,
+            draftKey
+          );
+          setTeams(
+            kept.status === 'restored'
+              ? kept.slots
+              : [
+                  {
+                    team: teamObj,
+                    sends: [],
+                    // Phase 14.2: Removed picksOut - draft assets are entitlements-only
+                    entitlementsOut: [],
+                  },
+                  { team: null, sends: [], entitlementsOut: [] },
+                ]
+          );
         }
       } catch (err) {
         if (cancelled) return;
@@ -288,6 +321,7 @@ export function useTradeMachineInit({
               worldId,
               worldAsOfDate,
             };
+            onDraftRestoreSettled?.(null, draftKey);
             setTeams([
               { team: fallbackTeamObj, sends: [], entitlementsOut: [] },
               { team: null, sends: [], entitlementsOut: [] },
@@ -300,6 +334,9 @@ export function useTradeMachineInit({
     return () => {
       cancelled = true;
     };
+    // draftKey and onDraftRestoreSettled are read when init runs; a new key
+    // alone (same team, season and date) must not reset the draft.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     primaryTeam,
     primaryTeamData,
