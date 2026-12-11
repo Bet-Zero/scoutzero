@@ -125,11 +125,19 @@ export function contractedCapPercent(
   salaryCapFor: ((salaryCapYear: number) => number | null) | undefined,
   amendedInWorld: boolean
 ): number | null | 'unknown' {
-  if (!salaryCapFor) return 'unknown';
+  // An extension saved in this world appends Seasons whose terms the
+  // original rows say nothing about.
+  if (!salaryCapFor || amendedInWorld) return 'unknown';
   const rows = terms.salaries.filter((row) => row.voidedByExtension !== true);
+  // Salary includes the Likely Bonus (CBA2-C06.1); an unknown one leaves it unknown.
+  const salaryOf = (row: ContractSalaryTerm) => {
+    const base = money(row.salary);
+    const likely = money(row.incentives.likely ?? 0);
+    return base === null || likely === null ? null : base + likely;
+  };
   for (const row of rows) {
     const endYear = toEndYear(row.season);
-    const salary = money(row.salary);
+    const salary = salaryOf(row);
     const cap = endYear === null ? null : salaryCapFor(endYear);
     if (salary === null || cap === null || cap <= 0) continue;
     const percent = Math.round((salary / cap) * 10_000) / 10_000;
@@ -144,12 +152,9 @@ export function contractedCapPercent(
   const first =
     rows.find((row) => row.season === terms.startSeason) ?? rows[0] ?? null;
   const firstYear = first ? toEndYear(first.season) : null;
-  const firstSalary = first ? money(first.salary) : null;
+  const firstSalary = first ? salaryOf(first) : null;
   const firstCap = firstYear === null ? null : salaryCapFor(firstYear);
-  // An extension saved in this world appends Seasons whose Salary Cap is not
-  // recorded yet, so its first Season says nothing about the extension.
   if (
-    amendedInWorld ||
     firstSalary === null ||
     firstCap === null ||
     firstSalary >= firstCap * 0.25

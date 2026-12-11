@@ -377,6 +377,42 @@ describe('contracted Salary-Cap percentage maximum (CBA2-A04.9)', () => {
     expect(result.tradeYearAllocation).toBe(1_539_470);
   });
 
+  it('counts the Likely Bonus when reading the percentage', () => {
+    // $38M base plus a $3,754,690 Likely Bonus is exactly 27% of the
+    // 2025-26 Salary Cap.
+    const contract = terms(
+      [
+        row('2025-26', 38_000_000, {
+          incentives: {
+            likely: 3_754_690,
+            unlikely: 0,
+            criteriaEvidence: 'unknown',
+          },
+        }),
+        row('2026-27', 43_000_000),
+      ],
+      { contractType: 'Rookie Scale Extension' }
+    );
+    const result = run(contract, {
+      yearsOfService: 4,
+      salaryCapFor,
+      tradeYearSalary: 43_000_000,
+    });
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready') return;
+    expect(result.tradeYearAllocation).toBe(1_539_470);
+  });
+
+  it('needs input for an extension saved in this world', () => {
+    expect(
+      run(extension(46_394_100), {
+        yearsOfService: 4,
+        salaryCapFor,
+        amendedInWorld: true,
+      }).status
+    ).toBe('needs-input');
+  });
+
   it('needs input when Salary is at least 25% of the cap but not a whole percentage', () => {
     expect(
       run(extension(40_000_000), { yearsOfService: 4, salaryCapFor }).status
