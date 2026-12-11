@@ -53,14 +53,19 @@ describe('BZE-270 governed season registry seeded from accepted Canon', () => {
       'SRC2-005',
       'POSTCANON-SRC-0001',
       'POSTCANON-SRC-0002',
+      'POSTCANON-SRC-0003',
     ]);
     expect(
       CANON_GOVERNED_SEASON_REGISTRY.postCanonSourceRecords.map(
         (record) => record.sourceRecordId
       )
-    ).toEqual(['POSTCANON-SRC-0001', 'POSTCANON-SRC-0002']);
+    ).toEqual([
+      'POSTCANON-SRC-0001',
+      'POSTCANON-SRC-0002',
+      'POSTCANON-SRC-0003',
+    ]);
     expect(CANON_GOVERNED_SEASON_REGISTRY.supportedSalaryCapYears).toEqual([
-      2024, 2026, 2027,
+      2024, 2025, 2026, 2027,
     ]);
   });
 
@@ -369,8 +374,8 @@ describe('BZE-270 date, Salary Cap Year, and calendar reconciliation', () => {
 describe('BZE-270 unsupported seasons', () => {
   it('reports an unsupported season without inheriting an adjacent one', () => {
     const envelope = resolveGovernedSeasonEnvelope({
-      asOfDate: '2024-12-01T12:00:00-05:00',
-      salaryCapYear: 2025,
+      asOfDate: '2027-12-01T12:00:00-05:00',
+      salaryCapYear: 2028,
       requiredAuthority: 'official',
       team: { teamId: 'TEAM-001' },
     });
@@ -378,7 +383,7 @@ describe('BZE-270 unsupported seasons', () => {
     expect(envelope.status).toBe('unavailable');
     expect(envelope.reconciliation.state).toBe('reconciled');
     expect(envelope.unavailableReasons.join(' ')).toContain(
-      'Salary Cap Year 2025 is not a supported season'
+      'Salary Cap Year 2028 is not a supported season'
     );
     GOVERNED_SYSTEM_LEVEL_IDS.forEach((levelId) => {
       expect(envelope.systemLevels[levelId].amount).toBeNull();

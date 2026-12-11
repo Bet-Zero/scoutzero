@@ -83,7 +83,7 @@ const ORDINARY_ROOKIE_SCALE_MAX_PERCENTAGE = 0.25;
 const POISON_PILL_ASSUMED_CAP_MULTIPLIER = 1.045;
 
 /** An official Salary Cap the governed registry records, or null. */
-function officialSalaryCap(salaryCapYear: number): number | null {
+export function officialSalaryCap(salaryCapYear: number): number | null {
   const records = CANON_GOVERNED_SEASON_REGISTRY.systemLevels.filter(
     (record) =>
       record.levelId === 'salary-cap' &&

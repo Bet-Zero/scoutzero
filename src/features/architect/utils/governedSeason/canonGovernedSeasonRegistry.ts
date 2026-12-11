@@ -29,6 +29,10 @@
  *   `POSTCANON-SRC-0002` owner-approved exact NBA.com release and five annual
  *                         2025-26 system levels only (BZE-329).
  *
+ *   `POSTCANON-SRC-0003` owner-approved exact NBA Communications release and
+ *                         the 2024-25 Salary Cap only. No floor, tax, or apron
+ *                         level; those stay unavailable for Salary Cap Year 2025.
+ *
  * Salary Cap Years 2026 and 2027 have complete core levels and regular-season
  * endpoints. Transaction deadlines and draft/world facts remain separate.
  */
@@ -45,6 +49,10 @@ import {
   APPROVED_2025_SYSTEM_LEVEL_FIELDS,
   APPROVED_2025_SYSTEM_LEVEL_SOURCE,
 } from './approved2025SystemLevels';
+import {
+  APPROVED_2024_SALARY_CAP_FIELDS,
+  APPROVED_2024_SALARY_CAP_SOURCE,
+} from './approved2024SalaryCap';
 
 /** Accepted Canon candidate this registry is transcribed from. */
 export const ACCEPTED_CANON_CANDIDATE_COMMIT =
@@ -224,6 +232,45 @@ const SOURCE_RECORDS: readonly GovernedSourceRecord[] = [
       gateHistory: [],
     },
   },
+  {
+    sourceRecordId: APPROVED_2024_SALARY_CAP_SOURCE.sourceRecordId,
+    sourceRecordVersion: 1,
+    provenanceType: 'official-mutable',
+    identity:
+      'NBA Communications release: NBA Salary Cap for 2024-25 season set at $140.588 million',
+    sourceDateBasis: `publication:${APPROVED_2024_SALARY_CAP_SOURCE.publicationDate}`,
+    officialUrl: APPROVED_2024_SALARY_CAP_SOURCE.officialUrl,
+    artifactSha256: APPROVED_2024_SALARY_CAP_SOURCE.artifactSha256,
+    artifactByteSize: APPROVED_2024_SALARY_CAP_SOURCE.artifactByteSize,
+    retrievalTimestamp: '2026-12-11T14:12:00Z',
+    authenticationTimestamp: null,
+    verifierIdentity: 'agent:claude-code',
+    verificationSessionId: 'session:2024-25-salary-cap-owner-approval',
+    verificationDate: '2026-12-11',
+    recordLimitations:
+      'Owner said in chat (2026-12-11): add the 2024-25 Salary Cap. Exact URL, retained bytes and that one value only. The release also states 2024-25 floor, tax, apron and exception amounts; none of those, no CBA rule, deadline, draft right, exchange term or saved-world adoption is certified.',
+    recordStatus: 'current',
+    canonLocator: null,
+    postCanonCertification: {
+      certificationRecordId:
+        APPROVED_2024_SALARY_CAP_SOURCE.certificationRecordId,
+      certificationRecordVersion: 1,
+      authorityScope: 'time-varying-factual-input-only',
+      publicationDate: APPROVED_2024_SALARY_CAP_SOURCE.publicationDate,
+      firstPartyHost: 'pr.nba.com',
+      retainedArtifactPath:
+        APPROVED_2024_SALARY_CAP_SOURCE.retainedArtifactPath,
+      retainedArtifactSha256: APPROVED_2024_SALARY_CAP_SOURCE.artifactSha256,
+      retainedArtifactByteSize:
+        APPROVED_2024_SALARY_CAP_SOURCE.artifactByteSize,
+      // Three downloads on 2026-12-11 returned identical bytes.
+      matchingFirstPartyRetrievalCount: 3,
+      matchingRetrievalDate: '2026-12-11',
+      exactFields: APPROVED_2024_SALARY_CAP_FIELDS,
+      supersedesCertificationRecordVersion: null,
+      gateHistory: [],
+    },
+  },
 ];
 
 const SYSTEM_LEVEL_CANON_LEAF_IDS = [
@@ -328,6 +375,29 @@ const SALARY_CAP_YEAR_2026_LEVELS: readonly GovernedSystemLevelRecord[] =
   }));
 
 /**
+ * 2024-25 (Salary Cap Year 2025). The owner approved the Salary Cap only, so
+ * the floor, tax, and apron levels for this year stay unavailable.
+ */
+const SALARY_CAP_YEAR_2025_LEVELS: readonly GovernedSystemLevelRecord[] =
+  APPROVED_2024_SALARY_CAP_FIELDS.map((field) => ({
+    recordId: 'GOV-LVL-0012',
+    recordVersion: 1,
+    levelId: field.fieldId as GovernedSystemLevelRecord['levelId'],
+    salaryCapYear: APPROVED_2024_SALARY_CAP_SOURCE.salaryCapYear,
+    authority: 'official',
+    amount: Number(field.normalizedValue),
+    sourceRecordId: APPROVED_2024_SALARY_CAP_SOURCE.sourceRecordId,
+    sourceRecordVersion: 1,
+    sourceField: `${APPROVED_2024_SALARY_CAP_SOURCE.sourceRecordId}: ${field.sourceText}`,
+    // The release starts the cap at 12:01 a.m. ET on July 1.
+    effectiveFrom: APPROVED_2024_SALARY_CAP_SOURCE.effectiveFrom,
+    effectiveUntil: APPROVED_2024_SALARY_CAP_SOURCE.effectiveUntil,
+    canonLeafIds: SYSTEM_LEVEL_CANON_LEAF_IDS,
+    recordStatus: 'current',
+    supersedesRecordVersion: null,
+  }));
+
+/**
  * 2025-26 (Salary Cap Year 2026). `SRC2-005` certifies the two Regular Season
  * endpoints and explicitly no transaction deadline.
  */
@@ -394,12 +464,13 @@ const SEASON_CALENDARS: readonly GovernedSeasonCalendarRecord[] = [
 export const CANON_GOVERNED_SEASON_REGISTRY: GovernedSeasonRegistry =
   createGovernedSeasonRegistry({
     registryId: 'architect-governed-season-registry',
-    registryVersion: 3,
+    registryVersion: 4,
     canonCandidateCommit: ACCEPTED_CANON_CANDIDATE_COMMIT,
     canonSha256: ACCEPTED_CANON_SHA256,
     sourceRecords: SOURCE_RECORDS,
     systemLevels: [
       ...SALARY_CAP_YEAR_2024_LEVELS,
+      ...SALARY_CAP_YEAR_2025_LEVELS,
       ...SALARY_CAP_YEAR_2026_LEVELS,
       ...SALARY_CAP_YEAR_2027_LEVELS,
     ],
