@@ -394,6 +394,85 @@ function computePoisonPillSalary({
   return Math.floor(total / (1 + poison.extendedTerms.length));
 }
 
+/**
+ * First-round Rookie Scale Contracts often record the full Salary (Base
+ * Compensation plus a Likely Bonus for Summer League and conditioning) in
+ * `salary`, with the Likely Bonus also listed and only the Base Compensation
+ * protected. Owner said in chat (2026-12-11): teams routinely sign first-round
+ * picks at 120% of scale and make part of that first-year total a Likely
+ * Bonus. When a row shows that exact shape (cap hit = salary, protection =
+ * salary minus the Likely Bonus), its Base Compensation is salary minus the
+ * Likely Bonus (SIMULATION assumption rookie-likely-bonus-in-salary).
+ */
+function splitRookieLikelyBonus(state: GovernedContractState): {
+  state: GovernedContractState;
+  applied: boolean;
+} {
+  if (state.terms.isRookieScale !== true || state.terms.isExtension === true) {
+    return { state, applied: false };
+  }
+  let applied = false;
+  const salaries = state.terms.salaries.map((row) => {
+    const likely = row.incentives.likely;
+    if (
+      typeof likely !== 'number' ||
+      !Number.isSafeInteger(likely) ||
+      likely <= 0 ||
+      typeof row.salary !== 'number' ||
+      !Number.isSafeInteger(row.salary) ||
+      row.capHit !== row.salary ||
+      row.guaranteedAmount !== row.salary - likely ||
+      row.guaranteeSchedule.length > 0
+    ) {
+      return row;
+    }
+    applied = true;
+    return {
+      ...row,
+      salary: row.salary - likely,
+      guaranteed: true,
+      guaranteedAmount: row.salary - likely,
+    };
+  });
+  return applied
+    ? { state: { ...state, terms: { ...state.terms, salaries } }, applied }
+    : { state, applied };
+}
+
+/**
+ * A traded Contract's cap hit can include the trade bonus paid on that earlier
+ * trade (CBA2-A04.15) without a separate field for it. When the Contract has a
+ * trade bonus, the player is no longer with his signing team, and the cap hit
+ * exceeds Base Compensation plus the Likely Bonus by no more than 15% of Base
+ * Compensation, the difference is read as that earlier bonus (SIMULATION
+ * assumption earlier-trade-bonus-in-cap-hit). Returns null otherwise.
+ */
+function earlierTradeBonusInCapHit(
+  terms: GovernedContractState['terms'],
+  teamId: string,
+  row: ContractSalaryTerm
+): number | null {
+  const kicker = terms.bonuses.tradeKickerPercent;
+  const signingTeam = terms.signingTeam?.trim().toUpperCase() ?? null;
+  const likely = row.incentives.likely ?? 0;
+  if (
+    kicker === null ||
+    !(kicker > 0) ||
+    signingTeam === null ||
+    !/^[A-Z]{2,3}$/.test(signingTeam) ||
+    signingTeam === teamId.toUpperCase() ||
+    typeof row.capHit !== 'number' ||
+    !Number.isSafeInteger(row.capHit) ||
+    typeof row.salary !== 'number' ||
+    !Number.isSafeInteger(row.salary) ||
+    !Number.isSafeInteger(likely)
+  ) {
+    return null;
+  }
+  const extra = row.capHit - row.salary - likely;
+  return extra > 0 && extra <= Math.floor(row.salary * 0.15) ? extra : null;
+}
+
 function computeReadyBasis({
   projected,
   calendar,
@@ -429,7 +508,8 @@ function computeReadyBasis({
   const reasons: string[] = [];
   const leaves: string[] = [];
   const season = toSeasonCode(salaryCapYear);
-  const state = projected.state;
+  const rookieBonus = splitRookieLikelyBonus(projected.state);
+  const state = rookieBonus.state;
   if (
     /^two[- ]?way$/i.test(state.terms.signedUsing ?? '') &&
     !isTwoWayTradePlayer(state.terms)
@@ -753,7 +833,7 @@ function computeReadyBasis({
 
   const asOfInstant = `${asOfDate}T23:59:59Z`;
   const poisonPillIncomingSalary = computePoisonPillSalary({
-    projected,
+    projected: { ...projected, state },
     currentRow,
     evidence: state.terms.tradeSalaryBasisEvidence,
     asOfInstant,
@@ -763,6 +843,7 @@ function computeReadyBasis({
     leaves,
   });
   let salaryWithLikelyBonus = currentSalary;
+  let earlierTradeBonusAssumed = false;
   if (hasPerformanceBonus && currentSalary !== null) {
     if (twoWay) {
       reasons.push(
@@ -791,15 +872,44 @@ function computeReadyBasis({
       );
     } else if (
       currentRow.capHit != null &&
-      currentRow.capHit !== currentSalary + (likelyBonus ?? 0)
+      currentRow.capHit !== currentSalary + (likelyBonus ?? 0) &&
+      earlierTradeBonusInCapHit(state.terms, teamId, currentRow) === null
     ) {
       reasons.push(
         `${season} recorded cap hit does not equal Base Compensation plus the Likely Bonus; the conflict needs input.`
       );
     } else if (likelyBonus !== null && outgoingSalary !== null) {
-      salaryWithLikelyBonus = currentSalary + likelyBonus;
+      // CBA2-A04.15: an earlier trade's bonus already sits in the cap hit.
+      const earlierTradeBonus =
+        earlierTradeBonusInCapHit(state.terms, teamId, currentRow) ?? 0;
+      salaryWithLikelyBonus = currentSalary + likelyBonus + earlierTradeBonus;
       outgoingSalary = salaryWithLikelyBonus;
       leaves.push('CBA2-C06.1', 'CBA2-C06.2');
+      if (earlierTradeBonus > 0) {
+        leaves.push('CBA2-A04.15');
+        earlierTradeBonusAssumed = true;
+      }
+    }
+  }
+  if (
+    !hasPerformanceBonus &&
+    currentSalary !== null &&
+    outgoingSalary !== null &&
+    (method === 'ordinary-protection' || method === 'january-8-deemed-full') &&
+    outgoingSalary === currentSalary &&
+    !twoWay &&
+    poisonPillIncomingSalary === null
+  ) {
+    const earlierTradeBonus = earlierTradeBonusInCapHit(
+      state.terms,
+      teamId,
+      currentRow
+    );
+    if (earlierTradeBonus !== null && earlierTradeBonus > 0) {
+      salaryWithLikelyBonus = currentSalary + earlierTradeBonus;
+      outgoingSalary = salaryWithLikelyBonus;
+      leaves.push('CBA2-A04.15');
+      earlierTradeBonusAssumed = true;
     }
   }
   const tradeBonus =
@@ -930,6 +1040,10 @@ function computeReadyBasis({
               : []),
             ...(hasPerformanceBonus ? ['bonus-classification-as-labeled'] : []),
             ...tradeBonusAssumptions,
+            ...(rookieBonus.applied ? ['rookie-likely-bonus-in-salary'] : []),
+            ...(earlierTradeBonusAssumed
+              ? ['earlier-trade-bonus-in-cap-hit']
+              : []),
           ],
         }
       : {}),

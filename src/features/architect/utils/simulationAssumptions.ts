@@ -98,6 +98,20 @@ const TRADES: readonly SimulationAssumption[] = [
       'A trade bonus is payable only on the first trade of the Contract (CBA2-A04.2) and never more than once (CBA2-A04.18). A player now on a team other than the one that signed the Contract is treated as already traded on it, so no bonus is due.',
   },
   {
+    id: 'rookie-likely-bonus-in-salary',
+    area: 'Trades',
+    title: 'Rookie first-year bonus inside salary',
+    statement:
+      'First-round picks are often signed at 120% of their Rookie Scale amount, with part of that total set as a Likely Bonus for Summer League and conditioning. When a Rookie Scale Contract records the full amount as its salary and cap hit, lists the Likely Bonus, and protects only the rest, the protected part is treated as Base Compensation and the cap hit as Salary (CBA2-C06.1).',
+  },
+  {
+    id: 'earlier-trade-bonus-in-cap-hit',
+    area: 'Trades',
+    title: 'Earlier trade bonus in the cap hit',
+    statement:
+      'A trade bonus paid on an earlier trade becomes part of Salary (CBA2-A04.15), but the record has no separate field for it. When a Contract with a trade bonus is no longer with its signing team and its cap hit exceeds Base Compensation plus the Likely Bonus by up to 15% of Base Compensation, the difference is treated as that earlier bonus and the cap hit as Salary.',
+  },
+  {
     id: 'june5-postseason-rosters',
     area: 'Trades',
     title: 'June 5 postseason rosters',
