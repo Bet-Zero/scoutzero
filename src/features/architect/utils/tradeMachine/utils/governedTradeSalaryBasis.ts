@@ -776,6 +776,15 @@ function computeReadyBasis({
         `${season} has Performance Bonuses on a Contract with a poison-pill incoming Salary; their trade Salary needs input.`
       );
     } else if (
+      (likelyBonus ?? 0) > 0 &&
+      (currentRow.capHit == null || !Number.isFinite(currentRow.capHit))
+    ) {
+      // Team books fall back to the bare Salary without a recorded cap hit,
+      // so the Likely Bonus would be counted here but not in the books.
+      reasons.push(
+        `${season} has a Likely Bonus but no recorded cap hit, so the team books cannot include it; this needs input.`
+      );
+    } else if (
       currentRow.capHit != null &&
       currentRow.capHit !== currentSalary + (likelyBonus ?? 0)
     ) {

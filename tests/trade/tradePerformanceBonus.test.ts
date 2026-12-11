@@ -226,3 +226,37 @@ describe('Unlikely Bonus transfer without a world date', () => {
     expect(run('luguentz_dort').ok).toBe(false);
   });
 });
+
+describe('Unlikely Bonus coverage after the last bonus leaves', () => {
+  it('adds a zero C07.2 row when the moved row started on the trade day', () => {
+    const sameDay = books('PHX', [
+      line('apron-team-salary:simulation:PHX:performance-bonus:solo', 750_000, {
+        effectiveFrom: START,
+      }),
+    ]);
+    // The baseline has bonuses, so it carries no ":none" row.
+    sameDay.apronAdjustments.lineItems = sameDay.apronAdjustments.lineItems.filter(
+      (l) => !l.id.endsWith(':none')
+    );
+    const result = moveTradePerformanceBonuses({
+      booksByTeam: new Map<string, unknown>([
+        ['PHX', sameDay],
+        ['BKN', BKN],
+      ]),
+      movements: [{ playerId: 'solo', fromTeam: 'PHX', toTeam: 'BKN' }],
+      asOfDate: DAY,
+      transactionId: 'trade-3',
+    });
+    if (!result.ok) throw new Error(result.error);
+    const lines = result.books.get('PHX')!.apronAdjustments;
+    if (lines.status !== 'ready') throw new Error('not ready');
+    expect(lines.lineItems).toEqual([
+      expect.objectContaining({
+        id: 'apron-team-salary:PHX:performance-bonus:none:trade-3',
+        amount: 0,
+        canonLeafIds: ['CBA2-C07.2'],
+        effectiveFrom: START,
+      }),
+    ]);
+  });
+});

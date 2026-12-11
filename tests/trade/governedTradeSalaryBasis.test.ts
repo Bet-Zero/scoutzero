@@ -753,7 +753,7 @@ describe('governed ordinary Trade Machine salary basis', () => {
   it('counts a Likely Bonus in trade Salary and leaves an Unlikely Bonus out (CBA2-C06.1, C06.2)', () => {
     const likelyRow = row('2026-27', 10_000_000);
     likelyRow.incentives.likely = 250_000;
-    likelyRow.capHit = null;
+    likelyRow.capHit = 10_250_000; // a recorded cap hit includes the Likely Bonus
     const likely = resolve(state([likelyRow]), '2027-01-08');
 
     expect(likely.status).toBe('ready');
@@ -765,10 +765,10 @@ describe('governed ordinary Trade Machine salary basis', () => {
     );
     expect(likely.assumptionIds).toContain('bonus-classification-as-labeled');
 
-    // A recorded cap hit already includes the Likely Bonus.
-    likelyRow.capHit = 10_250_000;
-    expect(resolve(state([likelyRow]), '2027-01-08').outgoingSalary).toBe(
-      10_250_000
+    // Without a recorded cap hit the team books hold only the bare Salary.
+    likelyRow.capHit = null;
+    expect(resolve(state([likelyRow]), '2027-01-08').reasons.join(' ')).toContain(
+      'no recorded cap hit'
     );
 
     const unlikelyRow = row('2026-27', 10_000_000);

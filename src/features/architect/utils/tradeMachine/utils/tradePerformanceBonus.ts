@@ -204,6 +204,23 @@ export function moveTradePerformanceBonuses({
         ? [{ ...line, effectiveUntil: start }]
         : [];
     });
+    // Team books need C07.2 coverage even with no bonus left (as for C07.3).
+    if (
+      !senderLines.some((line) => isBonusRow(line) && isActive(line, at))
+    ) {
+      senderLines.push({
+        id: `apron-team-salary:${movement.fromTeam}:performance-bonus:none:${transactionId}`,
+        ledger: 'apron-team-salary',
+        label: 'No Unlikely Performance Bonuses after this trade',
+        amount: 0,
+        effectiveFrom: start,
+        canonLeafIds: [PERFORMANCE_BONUS_LEAF],
+        source: {
+          authority: 'team-state',
+          reference: `trade-operation:${transactionId}`,
+        },
+      });
+    }
     const rowId = `apron-team-salary:${movement.toTeam}:performance-bonus:trade:${transactionId}:${movement.playerId}`;
     const nextReceiverLines = [
       ...receiverLines,
