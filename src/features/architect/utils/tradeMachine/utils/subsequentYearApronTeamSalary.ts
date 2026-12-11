@@ -213,10 +213,15 @@ function playerNextYear(
   ) {
     return { ok: false, missing: `players.${label}.nextSeasonSalary.amount` };
   }
+  // A trade bonus a saved trade recorded is Salary (CBA2-A04.15); it is read
+  // only when the recorded cap hit already includes it.
+  const recordedBonus = money(row.tradeBonus ?? 0);
   if (
-    row.tradeBonus !== null &&
-    row.tradeBonus !== undefined &&
-    Number(row.tradeBonus) !== 0
+    recordedBonus === null ||
+    (recordedBonus !== 0 &&
+      (recordedBonus < 0 ||
+        salary === null ||
+        capHit !== salary + likely + recordedBonus))
   ) {
     return { ok: false, missing: `players.${label}.nextSeasonTradeBonus` };
   }

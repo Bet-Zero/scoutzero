@@ -747,7 +747,9 @@ describe('governed ordinary Trade Machine salary basis', () => {
     );
 
     expect(rowKicker.status).toBe('needs-input');
-    expect(rowKicker.reasons.join(' ')).toContain('bonus compensation');
+    expect(rowKicker.reasons.join(' ')).toContain(
+      'recorded trade bonus that does not match its cap hit'
+    );
     expect(kicker.status).toBe('needs-input');
     expect(kicker.reasons.join(' ')).toContain('between 1% and 15%');
   });

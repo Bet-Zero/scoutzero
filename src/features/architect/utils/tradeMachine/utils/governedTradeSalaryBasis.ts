@@ -88,6 +88,8 @@ type ProjectedContract = {
   extensionEffectiveAt: string | null;
   /** The latest extension extended a Rookie Scale Contract proper (CBA VII §7(b)). */
   rookieScaleExtension: boolean;
+  /** The current Contract history the state was projected from. */
+  ledger?: ContractEventLedgerPayload;
 };
 
 export function collectUniqueWorldContractEventLedgers(
@@ -451,7 +453,11 @@ function earlierTradeBonusInCapHit(
   terms: GovernedContractState['terms'],
   teamId: string,
   row: ContractSalaryTerm
-): number | null {
+): { amount: number; assumed: boolean } | null {
+  // A bonus a saved trade recorded on the Contract (tradeBonusAmendment.ts).
+  const recorded = recordedTradeBonus(row);
+  if (recorded !== null) return { amount: recorded, assumed: false };
+  if (Number(row.tradeBonus ?? 0) !== 0) return null;
   const kicker = terms.bonuses.tradeKickerPercent;
   const signingTeam = terms.signingTeam?.trim().toUpperCase() ?? null;
   const likely = row.incentives.likely ?? 0;
@@ -470,7 +476,27 @@ function earlierTradeBonusInCapHit(
     return null;
   }
   const extra = row.capHit - row.salary - likely;
-  return extra > 0 && extra <= Math.floor(row.salary * 0.15) ? extra : null;
+  return extra > 0 && extra <= Math.floor(row.salary * 0.15)
+    ? { amount: extra, assumed: true }
+    : null;
+}
+
+/**
+ * The trade bonus an earlier saved trade recorded on this Season, when the
+ * cap hit agrees: Base Compensation plus the Likely Bonus plus that bonus.
+ */
+function recordedTradeBonus(row: ContractSalaryTerm): number | null {
+  const bonus = row.tradeBonus;
+  const likely = row.incentives.likely ?? 0;
+  return typeof bonus === 'number' &&
+    Number.isSafeInteger(bonus) &&
+    bonus > 0 &&
+    typeof row.salary === 'number' &&
+    Number.isSafeInteger(row.salary) &&
+    Number.isSafeInteger(likely) &&
+    row.capHit === row.salary + likely + bonus
+    ? bonus
+    : null;
 }
 
 function computeReadyBasis({
@@ -550,9 +576,12 @@ function computeReadyBasis({
       `${season} protection exceeds Base Compensation in the retained source; the conflicting guarantee needs input.`
     );
   }
-  if (hasNonzeroTradeBonus(currentRow)) {
+  if (
+    hasNonzeroTradeBonus(currentRow) &&
+    recordedTradeBonus(currentRow) === null
+  ) {
     reasons.push(
-      `${season} has bonus compensation whose trade treatment is outside this governed tranche.`
+      `${season} has a recorded trade bonus that does not match its cap hit; this needs input.`
     );
   }
   // CBA2-C06.1 / CBA2-C06.2: a Likely Bonus is part of Salary; an Unlikely
@@ -880,14 +909,18 @@ function computeReadyBasis({
       );
     } else if (likelyBonus !== null && outgoingSalary !== null) {
       // CBA2-A04.15: an earlier trade's bonus already sits in the cap hit.
-      const earlierTradeBonus =
-        earlierTradeBonusInCapHit(state.terms, teamId, currentRow) ?? 0;
-      salaryWithLikelyBonus = currentSalary + likelyBonus + earlierTradeBonus;
+      const earlierTradeBonus = earlierTradeBonusInCapHit(
+        state.terms,
+        teamId,
+        currentRow
+      );
+      salaryWithLikelyBonus =
+        currentSalary + likelyBonus + (earlierTradeBonus?.amount ?? 0);
       outgoingSalary = salaryWithLikelyBonus;
       leaves.push('CBA2-C06.1', 'CBA2-C06.2');
-      if (earlierTradeBonus > 0) {
+      if (earlierTradeBonus) {
         leaves.push('CBA2-A04.15');
-        earlierTradeBonusAssumed = true;
+        earlierTradeBonusAssumed = earlierTradeBonus.assumed;
       }
     }
   }
@@ -905,12 +938,20 @@ function computeReadyBasis({
       teamId,
       currentRow
     );
-    if (earlierTradeBonus !== null && earlierTradeBonus > 0) {
-      salaryWithLikelyBonus = currentSalary + earlierTradeBonus;
+    if (earlierTradeBonus !== null) {
+      salaryWithLikelyBonus = currentSalary + earlierTradeBonus.amount;
       outgoingSalary = salaryWithLikelyBonus;
       leaves.push('CBA2-A04.15');
-      earlierTradeBonusAssumed = true;
+      earlierTradeBonusAssumed = earlierTradeBonus.assumed;
     }
+  }
+  if (
+    recordedTradeBonus(currentRow) !== null &&
+    !leaves.includes('CBA2-A04.15')
+  ) {
+    reasons.push(
+      `${season} has a recorded trade bonus on a Contract whose trade Salary is not settled at this date; this needs input.`
+    );
   }
   const tradeBonus =
     salaryWithLikelyBonus === null
@@ -1119,6 +1160,7 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
   worldTeams,
   worldAsOfDate,
   salaryCapYear,
+  tradeBonusLedgers,
 }: {
   worldId: string;
   teamId: string;
@@ -1126,6 +1168,8 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
   worldTeams?: readonly unknown[];
   worldAsOfDate: string;
   salaryCapYear: number;
+  /** Receives the current Contract history of each player with a payable trade bonus. */
+  tradeBonusLedgers?: Map<string, ContractEventLedgerPayload>;
 }): Promise<ReadonlyMap<string, GovernedTradeSalaryBasis>> {
   if (!isDateOnly(worldAsOfDate)) {
     throw new Error(
@@ -1272,6 +1316,7 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
       rookieScaleExtension:
         extendedTerms?.isRookieScale === true &&
         extendedTerms.isExtension !== true,
+      ledger: input,
     });
     projectedByPlayer.set(projection.contractState.playerId, list);
   }
@@ -1311,35 +1356,40 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
       );
       continue;
     }
-    result.set(
+    const basis = computeReadyBasis({
+      projected: projected[0],
+      calendar: seasonEnvelope.calendar,
+      worldId,
+      teamId,
       playerId,
-      computeReadyBasis({
-        projected: projected[0],
-        calendar: seasonEnvelope.calendar,
-        worldId,
-        teamId,
-        playerId,
-        asOfDate: worldAsOfDate,
-        salaryCapYear,
-        salaryCapAtTrade,
-        draftYear: rosterBios.get(playerId)?.draftYear,
-        yearsOfService: rosterBios.get(playerId)?.experience,
-        relatedContracts: relatedContractsByPlayer.get(playerId),
-        amendmentContracts: amendmentContractsByPlayer.get(playerId),
-        historicalContracts: historicalRelease?.contracts
-          .filter((record) => record.playerId === playerId)
-          .map((record) => ({
-            terms: record.terms,
-            effectiveAt: historicalRelease.effectiveAt,
-          })),
-        acquisitionHistory: (
-          resolvedWorldTeams.find((value) => {
-            const team = value as { teamCode?: string; id?: string };
-            return (team.teamCode ?? team.id) === teamId;
-          }) as { tradeAcquisitionHistory?: unknown } | undefined
-        )?.tradeAcquisitionHistory,
-      })
-    );
+      asOfDate: worldAsOfDate,
+      salaryCapYear,
+      salaryCapAtTrade,
+      draftYear: rosterBios.get(playerId)?.draftYear,
+      yearsOfService: rosterBios.get(playerId)?.experience,
+      relatedContracts: relatedContractsByPlayer.get(playerId),
+      amendmentContracts: amendmentContractsByPlayer.get(playerId),
+      historicalContracts: historicalRelease?.contracts
+        .filter((record) => record.playerId === playerId)
+        .map((record) => ({
+          terms: record.terms,
+          effectiveAt: historicalRelease.effectiveAt,
+        })),
+      acquisitionHistory: (
+        resolvedWorldTeams.find((value) => {
+          const team = value as { teamCode?: string; id?: string };
+          return (team.teamCode ?? team.id) === teamId;
+        }) as { tradeAcquisitionHistory?: unknown } | undefined
+      )?.tradeAcquisitionHistory,
+    });
+    result.set(playerId, basis);
+    if (
+      tradeBonusLedgers &&
+      projected[0].ledger &&
+      basis.tradeBonus?.allocations.some((entry) => entry.amount > 0)
+    ) {
+      tradeBonusLedgers.set(playerId, projected[0].ledger);
+    }
   }
   return result;
 }
