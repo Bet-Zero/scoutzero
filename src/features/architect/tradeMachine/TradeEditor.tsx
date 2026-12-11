@@ -1,5 +1,8 @@
 import { teamSoftwareSeason } from '../utils/governedSeason/softwareSeasonContext';
-import { SimulationAssumptionsNotice } from '@/features/architect/cockpit/SimulationAssumptionsNotice';
+import {
+  SimulationAssumptionsNotice,
+  useSimulationAssumptions,
+} from '@/features/architect/cockpit/SimulationAssumptionsNotice';
 import { ConditionalDraftJourney } from './ConditionalDraftJourney';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { RotateCcw } from 'lucide-react';
@@ -74,6 +77,13 @@ import {
   DRAFT_SIMULATION_NOTICE,
   describeSimulationReason,
 } from '../utils/draftReview/simulationInventory';
+
+/** One line for the shareable summary of a SIMULATION world. */
+function simulationExportNotice(count: number): string {
+  return `SIMULATION: built from public data. ${count} named ${
+    count === 1 ? 'assumption fills a gap' : 'assumptions fill gaps'
+  } where data is missing.`;
+}
 
 export const TradeEditor = ({
   primaryTeam,
@@ -164,6 +174,8 @@ export const TradeEditor = ({
     ? simulation.current
     : hasNormalValidation;
   const [previewOpen, setPreviewOpen] = useState(false);
+  // The shareable summary must say when a world rests on named assumptions.
+  const simulationAssumptions = useSimulationAssumptions(worldId ?? null);
   const {
     handleValidateTrade: handleNormalValidateTrade,
     isPreparingGovernedPreview,
@@ -1338,8 +1350,12 @@ export const TradeEditor = ({
             simulation.enabled ||
             previewAuthority?.dataClassification === 'software-fixture'
               ? DRAFT_SIMULATION_NOTICE
-              : undefined
+              : simulationAssumptions.length > 0
+                ? simulationExportNotice(simulationAssumptions.length)
+                : undefined
           }
+          asOfDate={governedWorldAsOfDate}
+          withWarnings={tradeReadiness.tone === 'warning'}
           swapProgram={
             simulation.reviews.flatMap((r) =>
               r.review.status === 'swap-reviewed' ? [r.review.swapProgram] : []

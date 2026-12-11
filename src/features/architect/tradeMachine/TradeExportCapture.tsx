@@ -1,13 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { format } from 'date-fns';
+import { format, isValid, parseISO } from 'date-fns';
 import { TeamLogo } from '@/shared/components/TeamLogo';
 import { getYearsRemaining } from '@/shared/utils/contracts';
 import { formatSalary } from '@/shared/utils/formatting';
 import { getTeamColors } from '@/shared/utils/formatting/teamColors';
-import {
-  formatCurrency,
-  getSalaryForYear,
-} from '@/features/architect/utils/tradeHelpers';
+import { getSalaryForYear } from '@/features/architect/utils/tradeHelpers';
 import { getEntitlementKindBadge } from '@/features/architect/tradeMachine/utils/entitlementWarnings';
 import {
   formatEntitlementTermsShort,
@@ -37,6 +34,14 @@ const toSeasonYear = (value: string | number | null | undefined): number | null 
   return null;
 };
 
+/** Signed whole dollars: +$1,525,000, −$1,525,000, $0. */
+const formatSignedDollars = (value: number): string => {
+  const amount = `$${Math.abs(Math.round(value)).toLocaleString('en-US')}`;
+  if (value > 0) return `+${amount}`;
+  if (value < 0) return `\u2212${amount}`;
+  return amount;
+};
+
 const TradeExportCapture = React.forwardRef<HTMLDivElement, TradeExportCaptureProps>(
   function TradeExportCapture(
     {
@@ -48,10 +53,16 @@ const TradeExportCapture = React.forwardRef<HTMLDivElement, TradeExportCapturePr
       swapProgram,
       label = 'Trade Summary',
       date = new Date(),
+      asOfDate = null,
+      withWarnings = false,
     },
     ref
   ) {
-    const captureDate = date ?? new Date();
+    // A world trade happens on the world's basketball date, not today.
+    // parseISO reads a bare YYYY-MM-DD as a local date, so it never shifts a day.
+    const worldDate = asOfDate ? parseISO(asOfDate) : null;
+    const captureDate =
+      worldDate && isValid(worldDate) ? worldDate : (date ?? new Date());
     const formattedDate = format(
       captureDate instanceof Date ? captureDate : new Date(captureDate),
       'MMMM d, yyyy'
@@ -248,7 +259,7 @@ const TradeExportCapture = React.forwardRef<HTMLDivElement, TradeExportCapturePr
                                     </div>
                                     <div className="text-neutral-400 text-xs font-medium">
                                       {baseSalary ? formatSalary(baseSalary) : '—'} • {years}{' '}
-                                      yrs
+                                      {years === 1 ? 'yr' : 'yrs'}
                                     </div>
                                   </div>
                                   <TeamLogo
@@ -358,7 +369,7 @@ const TradeExportCapture = React.forwardRef<HTMLDivElement, TradeExportCapturePr
                                   : 'text-neutral-300'
                             }`}
                           >
-                            {formatCurrency(capDelta)}
+                            {formatSignedDollars(capDelta)}
                           </div>
                         </div>
                       </div>
@@ -386,16 +397,23 @@ const TradeExportCapture = React.forwardRef<HTMLDivElement, TradeExportCapturePr
             {/* Main footer - full width, proper depth */}
             <div
               className="w-full text-center py-4 text-xl font-bold uppercase tracking-wider text-white"
+              data-testid="trade-export-status"
               style={{
-                background: previewAuthority.legal
-                  ? 'linear-gradient(to bottom, #14532d, #15803d)'
-                  : 'linear-gradient(to bottom, #7f1d1d, #991b1b)',
+                background: !previewAuthority.legal
+                  ? 'linear-gradient(to bottom, #7f1d1d, #991b1b)'
+                  : withWarnings
+                    ? 'linear-gradient(to bottom, #78350f, #b45309)'
+                    : 'linear-gradient(to bottom, #14532d, #15803d)',
                 boxShadow: 'inset 0 4px 8px rgba(0,0,0,0.3)',
                 position: 'relative',
                 zIndex: 10,
               }}
             >
-              {previewAuthority.legal ? 'Trade Passed' : 'Trade Failed'}
+              {!previewAuthority.legal
+                ? 'Trade Failed'
+                : withWarnings
+                  ? 'Trade Passed with Warnings'
+                  : 'Trade Passed'}
             </div>
           </div>
         )}

@@ -1516,7 +1516,7 @@ describe('governed Trade Machine apron restrictions', () => {
       hardCapCeiling: SECOND_APRON,
       failClosed: false,
       reason:
-        'Transaction Restrictions Table Row I hard cap for Salary Cap Year 2027.',
+        'Hard-capped at the Second Apron for Salary Cap Year 2027, because of an earlier move (restriction row I).',
     });
     expect(parseTradeHardCapLedger(persisted).valid).toBe(true);
     expect(JSON.stringify(persisted)).toBe(beforeRead);

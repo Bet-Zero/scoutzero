@@ -24,6 +24,16 @@ const MAX_TEAM_CHIPS = 3;
 
 const formatHandoffDate = (iso: string | null): string | null => {
   if (!iso) return null;
+  // A bare date is a calendar day, not a UTC midnight: read it locally so
+  // it never shows as the day before.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    const [year, month, day] = iso.split('-').map(Number);
+    return new Date(year, month - 1, day).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  }
   const parsed = Date.parse(iso);
   if (!Number.isFinite(parsed)) {
     return iso.slice(0, 10) || null;
@@ -51,7 +61,10 @@ export const ArchitectPostActionHandoff = ({
     0,
     receipt.changedTeamCodes.length - visibleTeams.length
   );
-  const formattedDate = formatHandoffDate(receipt.occurredAt);
+  // A world move happens on the world's date, not when the owner clicked.
+  const formattedDate = formatHandoffDate(
+    receipt.worldDate || receipt.occurredAt
+  );
   const hasCommittedEvidence = receipt.authority === 'committed-world';
 
   return (

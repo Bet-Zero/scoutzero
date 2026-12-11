@@ -755,7 +755,7 @@ export function getHardCapStatus(
     const status = buildStatus({
       isHardCapped: true,
       hardCapType,
-      reason: `Transaction Restrictions Table Row ${ledgerEntry.restrictionRow} hard cap for Salary Cap Year ${ledgerEntry.salaryCapYear}.`,
+      reason: `Hard-capped at the ${ledgerEntry.apronLevel === 'FIRST_APRON' ? 'First' : 'Second'} Apron for Salary Cap Year ${ledgerEntry.salaryCapYear}, because of an earlier move (restriction row ${ledgerEntry.restrictionRow}).`,
       source: `team.hardCapLedger.${ledgerEntry.entryId}`,
       capSettings,
       ledgerEntry,

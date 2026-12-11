@@ -74,6 +74,10 @@ export interface TradePreviewModalProps {
   previewAuthority?: PreviewAuthorityLike | null;
   snapshotValidationDetails?: SnapshotValidationDetailsLike | null;
   yearKey?: YearKeyLike;
+  /** The world's basketball date (YYYY-MM-DD); shown instead of today. */
+  asOfDate?: string | null;
+  /** True when the trade is allowed but the check raised warnings. */
+  withWarnings?: boolean;
 }
 
 export interface TradeExportCaptureProps {
@@ -85,6 +89,8 @@ export interface TradeExportCaptureProps {
   yearKey?: YearKeyLike;
   label?: string;
   date?: ExportDateLike;
+  asOfDate?: string | null;
+  withWarnings?: boolean;
 }
 
 export interface IncomingTradeAssets {
