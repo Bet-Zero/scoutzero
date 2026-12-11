@@ -130,9 +130,13 @@ export function contractedCapPercent(
   // original first Season says nothing about.
   if (!salaryCapFor || amendedInWorld) return 'unknown';
   const rows = terms.salaries.filter((row) => row.voidedByExtension !== true);
-  const first =
-    rows.find((row) => row.season === terms.startSeason) ?? rows[0] ?? null;
-  if (!first) return 'unknown';
+  // Only the declared first Season elects a percentage; without its row it
+  // cannot be told.
+  const firstRows = terms.startSeason
+    ? rows.filter((row) => row.season === terms.startSeason)
+    : [];
+  if (firstRows.length !== 1) return 'unknown';
+  const first = firstRows[0];
   const endYear = toEndYear(first.season);
   // Salary includes the Likely Bonus (CBA2-C06.1); an unknown one leaves it unknown.
   const base = money(first.salary);

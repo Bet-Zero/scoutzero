@@ -414,6 +414,22 @@ describe('contracted Salary-Cap percentage maximum (CBA2-A04.9)', () => {
     expect(contractedCapPercent(contract, salaryCapFor, false)).toBeNull();
   });
 
+  it('needs input when the first Season row is missing', () => {
+    // Starts in 2024-25, but only later rows are recorded.
+    const contract = terms(
+      [row('2025-26', 41_754_690), row('2026-27', 43_000_000)],
+      { contractType: 'Rookie Scale Extension', startSeason: '2024-25' }
+    );
+    expect(contractedCapPercent(contract, salaryCapFor, false)).toBe('unknown');
+    expect(
+      run(contract, {
+        yearsOfService: 4,
+        salaryCapFor,
+        tradeYearSalary: 43_000_000,
+      }).status
+    ).toBe('needs-input');
+  });
+
   it('needs input for an extension saved in this world', () => {
     expect(
       run(extension(46_394_100), {
