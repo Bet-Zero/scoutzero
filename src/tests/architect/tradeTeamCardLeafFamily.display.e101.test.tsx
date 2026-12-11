@@ -157,6 +157,78 @@ describe('E101 Trade Team Card leaf-family display surfaces', () => {
     expect(screen.getByText('Validating...')).toBeInTheDocument();
   });
 
+  it('CapImpactTiles shows the validated Apron Team Salary after the trade', () => {
+    render(
+      <CapImpactTiles
+        team={{ id: 'LAL' }}
+        sends={[{ amount: 10_000_000 }]}
+        incomingPlayers={[{ amount: 4_000_000 }]}
+        yearKey={2026}
+        snapshot={{
+          preTradeApronTeamSalary: 120_000_000,
+          projectedSalary: 113_500_000,
+        }}
+      />
+    );
+
+    expect(screen.getByTestId('cap-impact-apron-value')).toHaveTextContent(
+      '$113.5M'
+    );
+    expect(screen.getByTestId('cap-impact-apron-basis')).toHaveTextContent(
+      'After trade'
+    );
+  });
+
+  it('CapImpactTiles labels the Apron Team Salary as before-trade until validated', () => {
+    const { rerender } = render(
+      <CapImpactTiles
+        team={{ id: 'LAL' }}
+        sends={[{ amount: 10_000_000 }]}
+        yearKey={2026}
+      />
+    );
+    expect(screen.getByTestId('cap-impact-apron-value')).toHaveTextContent(
+      '$120.0M'
+    );
+    expect(screen.getByTestId('cap-impact-apron-basis')).toHaveTextContent(
+      'Before trade · validate to update'
+    );
+
+    // An incomplete pre-trade book makes the validator's projection unusable.
+    rerender(
+      <CapImpactTiles
+        team={{ id: 'LAL' }}
+        sends={[{ amount: 10_000_000 }]}
+        yearKey={2026}
+        snapshot={{ preTradeApronTeamSalary: null, projectedSalary: Number.NaN }}
+      />
+    );
+    expect(screen.getByTestId('cap-impact-apron-value')).toHaveTextContent(
+      '$120.0M'
+    );
+
+    // While a new check runs, the last projection is not shown as current.
+    rerender(
+      <CapImpactTiles
+        team={{ id: 'LAL' }}
+        sends={[{ amount: 10_000_000 }]}
+        yearKey={2026}
+        snapshot={{
+          preTradeApronTeamSalary: 120_000_000,
+          projectedSalary: 110_000_000,
+        }}
+        isValidating
+      />
+    );
+    expect(screen.getByTestId('cap-impact-apron-value')).toHaveTextContent(
+      '$120.0M'
+    );
+
+    // No trade staged: no basis label.
+    rerender(<CapImpactTiles team={{ id: 'LAL' }} yearKey={2026} />);
+    expect(screen.queryByTestId('cap-impact-apron-basis')).not.toBeInTheDocument();
+  });
+
   it('CapImpactTiles shows when Tax Salary is measured, like the header', () => {
     const books = (asOfDate: string) => ({
       version: 1,

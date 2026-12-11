@@ -580,6 +580,48 @@ describe('BZE-284 governed Trade Machine date forwarding', () => {
   });
 });
 
+describe('validated figures on a world team card', () => {
+  it('finds the validator result for a team whose id is its slug', () => {
+    // A world team's id is its slug; the validator keys results by team code.
+    const team = { ...buildGovernedTeam('LAL'), id: 'hawks', teamCode: 'ATL' };
+    const validationResult = {
+      teamResults: [
+        {
+          teamId: 'ATL',
+          teamCode: 'ATL',
+          teamName: 'Atlanta Hawks',
+          totalSalary: 202_276_764,
+          projectedSalary: 203_801_764,
+          legal: true,
+        },
+      ],
+    };
+    const { result } = renderHook(() =>
+      useTradeTeamCardSalaries({
+        team,
+        sends: [],
+        incomingPlayers: [],
+        incomingEntitlements: [],
+        entitlementsOut: [],
+        otherTeams: [],
+        yearKey: 2027,
+        validationResult: validationResult as never,
+        selectedTeamId: 'hawks',
+        teamTradeExceptions: [],
+        hasTeam: true,
+        worldAsOfDate: BEFORE_EXPIRY,
+      })
+    );
+
+    expect(result.current.hasValidatorResult).toBe(true);
+    expect(result.current.isEstimate).toBe(false);
+    expect(result.current.snapshot).toMatchObject({
+      preTradeApronTeamSalary: 202_276_764,
+      projectedSalary: 203_801_764,
+    });
+  });
+});
+
 describe('held TPE availability at the saved world date', () => {
   afterEach(() => {
     cleanup();

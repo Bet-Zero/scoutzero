@@ -100,7 +100,16 @@ export const useTradeTeamCardSalaries = ({
     return totals.teamSalary;
   }, [team, worldAsOfDate, yearKey]);
 
-  const snapshot = getTeamSnapshot(selectedTeamId, validationResult);
+  // The validator keys each team by its team code (ATL), while a world team's
+  // id is its slug (hawks). Look the result up by code first, or the card
+  // never sees the validated figures and keeps showing estimates.
+  const teamCode =
+    team && typeof (team as UnknownRecord).teamCode === 'string'
+      ? ((team as UnknownRecord).teamCode as string)
+      : null;
+  const snapshot =
+    (teamCode ? getTeamSnapshot(teamCode, validationResult) : null) ??
+    getTeamSnapshot(selectedTeamId, validationResult);
   const hasValidatorResult = snapshot !== null;
 
   const localOutgoingBaseSalary = useMemo(
