@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   computeTradeBonusAllocation,
+  contractedCapPercent,
   regularSeasonDaysEarned,
 } from '@/features/architect/utils/tradeMachine/utils/tradeBonusAllocation';
 import type {
@@ -401,6 +402,16 @@ describe('contracted Salary-Cap percentage maximum (CBA2-A04.9)', () => {
     expect(result.status).toBe('ready');
     if (result.status !== 'ready') return;
     expect(result.tradeYearAllocation).toBe(1_539_470);
+  });
+
+  it('reads the percentage from the first Season only', () => {
+    // $38,650,000 is below 25% of the 2025-26 Salary Cap; the later Season
+    // happening to match 25.30% of its cap is not an election.
+    const contract = terms(
+      [row('2025-26', 38_650_000), row('2026-27', 41_735_133)],
+      { contractType: 'Rookie Scale Extension' }
+    );
+    expect(contractedCapPercent(contract, salaryCapFor, false)).toBeNull();
   });
 
   it('needs input for an extension saved in this world', () => {

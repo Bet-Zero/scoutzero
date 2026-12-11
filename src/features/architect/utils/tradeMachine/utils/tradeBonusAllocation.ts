@@ -114,11 +114,12 @@ const CONTRACTED_PERCENT_TYPE =
   /designated|higher max|supermax|rookie scale extension/i;
 
 /**
- * The Salary-Cap percentage a Contract was written at: a Season whose Salary
- * is exactly a whole-hundredth percentage of that Season's Salary Cap between
- * 25% and 35% (Higher Max elections run 25-30%, Designated Veteran 30-35%).
- * `null` when the Contract's first Season is below 25% of its Salary Cap, so
- * no maximum percentage was elected; `'unknown'` when it cannot be told.
+ * The Salary-Cap percentage a Contract was written at, read from its first
+ * Season: Salary (with the Likely Bonus) exactly a whole-hundredth percentage
+ * of that Season's Salary Cap between 25% and 35% (Higher Max elections run
+ * 25-30%, Designated Veteran 30-35%). `null` when the first Season is below
+ * 25% of its Salary Cap, so no maximum percentage was elected; `'unknown'`
+ * when it cannot be told.
  */
 export function contractedCapPercent(
   terms: Terms,
@@ -126,42 +127,24 @@ export function contractedCapPercent(
   amendedInWorld: boolean
 ): number | null | 'unknown' {
   // An extension saved in this world appends Seasons whose terms the
-  // original rows say nothing about.
+  // original first Season says nothing about.
   if (!salaryCapFor || amendedInWorld) return 'unknown';
   const rows = terms.salaries.filter((row) => row.voidedByExtension !== true);
-  // Salary includes the Likely Bonus (CBA2-C06.1); an unknown one leaves it unknown.
-  const salaryOf = (row: ContractSalaryTerm) => {
-    const base = money(row.salary);
-    const likely = money(row.incentives.likely ?? 0);
-    return base === null || likely === null ? null : base + likely;
-  };
-  for (const row of rows) {
-    const endYear = toEndYear(row.season);
-    const salary = salaryOf(row);
-    const cap = endYear === null ? null : salaryCapFor(endYear);
-    if (salary === null || cap === null || cap <= 0) continue;
-    const percent = Math.round((salary / cap) * 10_000) / 10_000;
-    if (
-      percent >= 0.25 &&
-      percent <= 0.35 &&
-      Math.abs(salary - cap * percent) <= 1
-    ) {
-      return percent;
-    }
-  }
   const first =
     rows.find((row) => row.season === terms.startSeason) ?? rows[0] ?? null;
-  const firstYear = first ? toEndYear(first.season) : null;
-  const firstSalary = first ? salaryOf(first) : null;
-  const firstCap = firstYear === null ? null : salaryCapFor(firstYear);
-  if (
-    firstSalary === null ||
-    firstCap === null ||
-    firstSalary >= firstCap * 0.25
-  ) {
-    return 'unknown';
-  }
-  return null;
+  if (!first) return 'unknown';
+  const endYear = toEndYear(first.season);
+  // Salary includes the Likely Bonus (CBA2-C06.1); an unknown one leaves it unknown.
+  const base = money(first.salary);
+  const likely = money(first.incentives.likely ?? 0);
+  const salary = base === null || likely === null ? null : base + likely;
+  const cap = endYear === null ? null : salaryCapFor(endYear);
+  if (salary === null || cap === null || cap <= 0) return 'unknown';
+  if (salary < cap * 0.25) return null;
+  const percent = Math.round((salary / cap) * 10_000) / 10_000;
+  return percent <= 0.35 && Math.abs(salary - cap * percent) <= 1
+    ? percent
+    : 'unknown';
 }
 
 export function computeTradeBonusAllocation(input: {

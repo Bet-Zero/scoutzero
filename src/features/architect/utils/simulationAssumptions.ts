@@ -116,7 +116,7 @@ const TRADES: readonly SimulationAssumption[] = [
     area: 'Trades',
     title: 'Contracted Salary-Cap percentage from Salary',
     statement:
-      'For the trade-bonus maximum (CBA2-A04.9), a Higher Max or Rookie Scale Extension Contract (under seven Years of Service), or a Designated Veteran Contract (seven to nine), uses its contracted Salary-Cap percentage. The record does not store that percentage, so it is read from a Season whose Salary is exactly a whole-hundredth percentage between 25% and 35% of that Season\u2019s official Salary Cap. A Contract whose first Season is below 25% of its Salary Cap is treated as having none and uses the ordinary maximum; otherwise an unreadable percentage still needs input.',
+      'For the trade-bonus maximum (CBA2-A04.9), a Higher Max or Rookie Scale Extension Contract (under seven Years of Service), or a Designated Veteran Contract (seven to nine), uses its contracted Salary-Cap percentage. The record does not store that percentage, so it is read from the first Season: Salary (with the Likely Bonus) exactly a whole-hundredth percentage between 25% and 35% of that Season\u2019s official Salary Cap. A Contract whose first Season is below 25% of its Salary Cap is treated as having none and uses the ordinary maximum; otherwise an unreadable percentage still needs input.',
   },
   {
     id: 'june5-postseason-rosters',
