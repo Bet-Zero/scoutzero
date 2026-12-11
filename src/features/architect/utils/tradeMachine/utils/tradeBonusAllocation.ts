@@ -113,13 +113,12 @@ const BAND_PERCENT = (yearsOfService: number) =>
 const CONTRACTED_PERCENT_TYPE =
   /designated|higher max|supermax|rookie scale extension/i;
 
-const CAP_PERCENTS = [0.25, 0.3, 0.35] as const;
-
 /**
  * The Salary-Cap percentage a Contract was written at: a Season whose Salary
- * is exactly 25%, 30% or 35% of that Season's Salary Cap. `null` when the
- * Contract's first Season matches none (not a percentage Contract);
- * `'unknown'` when that cannot be told from the recorded Salary Caps.
+ * is exactly a whole-hundredth percentage of that Season's Salary Cap between
+ * 25% and 35% (Higher Max elections run 25-30%, Designated Veteran 30-35%).
+ * `null` when the Contract's first Season is below 25% of its Salary Cap, so
+ * no maximum percentage was elected; `'unknown'` when it cannot be told.
  */
 export function contractedCapPercent(
   terms: Terms,
@@ -132,23 +131,28 @@ export function contractedCapPercent(
     const endYear = toEndYear(row.season);
     const salary = money(row.salary);
     const cap = endYear === null ? null : salaryCapFor(endYear);
-    if (salary === null || cap === null) continue;
-    const match = CAP_PERCENTS.find(
-      (percent) => Math.abs(salary - cap * percent) <= 1
-    );
-    if (match !== undefined) return match;
+    if (salary === null || cap === null || cap <= 0) continue;
+    const percent = Math.round((salary / cap) * 10_000) / 10_000;
+    if (
+      percent >= 0.25 &&
+      percent <= 0.35 &&
+      Math.abs(salary - cap * percent) <= 1
+    ) {
+      return percent;
+    }
   }
   const first =
     rows.find((row) => row.season === terms.startSeason) ?? rows[0] ?? null;
   const firstYear = first ? toEndYear(first.season) : null;
+  const firstSalary = first ? money(first.salary) : null;
+  const firstCap = firstYear === null ? null : salaryCapFor(firstYear);
   // An extension saved in this world appends Seasons whose Salary Cap is not
   // recorded yet, so its first Season says nothing about the extension.
   if (
     amendedInWorld ||
-    !first ||
-    firstYear === null ||
-    money(first.salary) === null ||
-    salaryCapFor(firstYear) === null
+    firstSalary === null ||
+    firstCap === null ||
+    firstSalary >= firstCap * 0.25
   ) {
     return 'unknown';
   }

@@ -340,7 +340,7 @@ describe('contracted Salary-Cap percentage maximum (CBA2-A04.9)', () => {
       'contracted-cap-percent-from-salary'
     );
     // Under the 25% band the same bonus would be cut.
-    const band = run(extension(40_000_000), {
+    const band = run(extension(35_000_000), {
       yearsOfService: 4,
       salaryCapFor,
     });
@@ -350,15 +350,37 @@ describe('contracted Salary-Cap percentage maximum (CBA2-A04.9)', () => {
   });
 
   it('treats a Contract that is not a whole cap percentage as having none', () => {
-    const result = run(extension(40_000_000), {
+    const result = run(extension(35_000_000), {
       yearsOfService: 4,
       salaryCapFor,
     });
     expect(result.status).toBe('ready');
     if (result.status !== 'ready') return;
-    // Ordinary maximum: the greater of 25% of $164,961,000 ($41,240,250)
-    // and 105% of the $40M prior Salary ($42M), so $2M is allowed.
-    expect(result.tradeYearAllocation).toBe(2_000_000);
+    // $35M is below 25% of the 2025-26 Salary Cap, so no maximum percentage
+    // was elected. Ordinary maximum: 25% of $164,961,000 = $41,240,250.
+    expect(result.tradeYearAllocation).toBe(1_240_250);
+  });
+
+  it('uses a negotiated percentage between the bands', () => {
+    // 27% of the 2025-26 Salary Cap; maximum 27% of $164,961,000 = $44,539,470.
+    const contract = terms(
+      [row('2025-26', 41_754_690), row('2026-27', 43_000_000)],
+      { contractType: 'Rookie Scale Extension' }
+    );
+    const result = run(contract, {
+      yearsOfService: 4,
+      salaryCapFor,
+      tradeYearSalary: 43_000_000,
+    });
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready') return;
+    expect(result.tradeYearAllocation).toBe(1_539_470);
+  });
+
+  it('needs input when Salary is at least 25% of the cap but not a whole percentage', () => {
+    expect(
+      run(extension(40_000_000), { yearsOfService: 4, salaryCapFor }).status
+    ).toBe('needs-input');
   });
 
   it("needs input when the first Season's Salary Cap is not recorded", () => {
