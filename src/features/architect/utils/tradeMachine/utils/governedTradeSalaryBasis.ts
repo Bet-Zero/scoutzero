@@ -262,9 +262,13 @@ function contractSeasonsRemaining(
   return remaining > 0 ? { contractSeasonsRemaining: remaining } : {};
 }
 
+function hasNonzeroTradeBonus(row: ContractSalaryTerm): boolean {
+  return Number(row.tradeBonus ?? 0) !== 0;
+}
+
 function hasNonzeroBonus(row: ContractSalaryTerm): boolean {
   return (
-    Number(row.tradeBonus ?? 0) !== 0 ||
+    hasNonzeroTradeBonus(row) ||
     Number(row.incentives.likely ?? 0) !== 0 ||
     Number(row.incentives.unlikely ?? 0) !== 0
   );
@@ -458,11 +462,28 @@ function computeReadyBasis({
       `${season} protection exceeds Base Compensation in the retained source; the conflicting guarantee needs input.`
     );
   }
-  if (hasNonzeroBonus(currentRow)) {
+  if (hasNonzeroTradeBonus(currentRow)) {
     reasons.push(
       `${season} has bonus compensation whose trade treatment is outside this governed tranche.`
     );
   }
+  // CBA2-C06.1 / CBA2-C06.2: a Likely Bonus is part of Salary; an Unlikely
+  // Bonus is not (it moves Apron Team Salary through the team's books; see
+  // tradePerformanceBonus.ts). The Contract's likely/unlikely label is used as
+  // recorded: the CBA2-A03.7 re-test against each team's preceding season
+  // needs bonus criteria the source does not carry (SIMULATION assumption
+  // bonus-classification-as-labeled).
+  const likelyBonus = exactMoney(
+    currentRow.incentives.likely ?? 0,
+    `${season} Likely Bonus`,
+    reasons
+  );
+  const unlikelyBonus = exactMoney(
+    currentRow.incentives.unlikely ?? 0,
+    `${season} Unlikely Bonus`,
+    reasons
+  );
+  const hasPerformanceBonus = (likelyBonus ?? 0) > 0 || (unlikelyBonus ?? 0) > 0;
   // A zero/one-YOS Minimum uplift (CBA2-C07.3) changes Apron Team Salary,
   // not the Salary used for matching. The team's books carry it, and the
   // trade moves that row with the player (tradeMinimumUplift.ts).
@@ -737,6 +758,45 @@ function computeReadyBasis({
     reasons,
     leaves,
   });
+  let salaryWithLikelyBonus = currentSalary;
+  if (hasPerformanceBonus && currentSalary !== null) {
+    if (twoWay) {
+      reasons.push(
+        `${season} has Performance Bonuses on a Two-Way Contract; their trade treatment needs input.`
+      );
+    } else if (
+      (method !== 'ordinary-protection' && method !== 'january-8-deemed-full') ||
+      (outgoingSalary !== null && outgoingSalary !== currentSalary)
+    ) {
+      reasons.push(
+        `${season} has Performance Bonuses on a Contract that is not fully protected at this date; their trade Salary needs input.`
+      );
+    } else if (poisonPillIncomingSalary !== null) {
+      reasons.push(
+        `${season} has Performance Bonuses on a Contract with a poison-pill incoming Salary; their trade Salary needs input.`
+      );
+    } else if (
+      (likelyBonus ?? 0) > 0 &&
+      (currentRow.capHit == null || !Number.isFinite(currentRow.capHit))
+    ) {
+      // Team books fall back to the bare Salary without a recorded cap hit,
+      // so the Likely Bonus would be counted here but not in the books.
+      reasons.push(
+        `${season} has a Likely Bonus but no recorded cap hit, so the team books cannot include it; this needs input.`
+      );
+    } else if (
+      currentRow.capHit != null &&
+      currentRow.capHit !== currentSalary + (likelyBonus ?? 0)
+    ) {
+      reasons.push(
+        `${season} recorded cap hit does not equal Base Compensation plus the Likely Bonus; the conflict needs input.`
+      );
+    } else if (likelyBonus !== null && outgoingSalary !== null) {
+      salaryWithLikelyBonus = currentSalary + likelyBonus;
+      outgoingSalary = salaryWithLikelyBonus;
+      leaves.push('CBA2-C06.1', 'CBA2-C06.2');
+    }
+  }
   if (reasons.length > 0 || currentSalary === null || outgoingSalary === null) {
     return unavailable({
       status: 'needs-input',
@@ -780,9 +840,9 @@ function computeReadyBasis({
     asOfDate,
     salaryCapYear,
     method,
-    currentSalary,
+    currentSalary: salaryWithLikelyBonus,
     outgoingSalary,
-    incomingSalary: twoWay ? 0 : currentSalary,
+    incomingSalary: twoWay ? 0 : salaryWithLikelyBonus,
     poisonPillIncomingSalary,
     ...(twoWay
       ? { twoWayContractEndYear: toEndYear(state.terms.endSeason) }
@@ -807,6 +867,7 @@ function computeReadyBasis({
             ...(aggregationFacts.minimumTradedPlayer === true
               ? ['minimum-stacking-classification']
               : []),
+            ...(hasPerformanceBonus ? ['bonus-classification-as-labeled'] : []),
           ],
         }
       : {}),

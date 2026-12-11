@@ -41,6 +41,7 @@ import {
 } from './mutationPipeline.compute.signings.signing';
 import { createCanonicalTeamTotalsSnapshot } from '@/features/architect/utils/capTotals';
 import { moveTradeMinimumUplifts } from '@/features/architect/utils/tradeMachine/utils/tradeMinimumUplift';
+import { moveTradePerformanceBonuses } from '@/features/architect/utils/tradeMachine/utils/tradePerformanceBonus';
 import { recordTradeAcquisitions } from '@/features/architect/utils/tradeMachine/utils/tradeAcquisitionHistory';
 import { GovernedSignAndTradeReceiptZ } from '@/schemas/governedSignAndTrade';
 import {
@@ -368,6 +369,33 @@ export function computeTradeResult({
         return {
           success: false,
           error: `Minimum Contract uplift moved for ${teamCode}, which is not in this trade.`,
+        };
+      }
+      update.team.salaryBookInputs = books;
+    }
+    // CBA2-C06.3 / CBA2-C07.2: an Unlikely Bonus row moves the same way. The
+    // validator already matched each row to its Contract and counted the move.
+    for (const [teamCode, books] of upliftMove.books) {
+      booksByTeam.set(teamCode, books);
+    }
+    const bonusMove = moveTradePerformanceBonuses({
+      booksByTeam,
+      movements: movementManifest.playerMovements.map((movement) => ({
+        playerId: movement.playerId,
+        fromTeam: movement.sourceTeamCode,
+        toTeam: movement.destinationTeamCode,
+      })),
+      asOfDate: payload.asOfDate ?? payload.tradeCtx?.asOfDate,
+      transactionId:
+        resolvedMutationId || `${resolvedMutationType}:${timestamp}`,
+    });
+    if (!bonusMove.ok) return { success: false, error: bonusMove.error };
+    for (const [teamCode, books] of bonusMove.books) {
+      const update = teamUpdates.find((entry) => entry.teamCode === teamCode);
+      if (!update?.team) {
+        return {
+          success: false,
+          error: `An Unlikely Bonus moved for ${teamCode}, which is not in this trade.`,
         };
       }
       update.team.salaryBookInputs = books;

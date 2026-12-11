@@ -70,6 +70,13 @@ const TRADES: readonly SimulationAssumption[] = [
       'After the Regular Season, the minimum-stacking rule uses next season’s Contract compensation. A retained Minimum Exception signing is treated as paying the applicable minimum in every covered season. Other methods are not automatically treated as above the minimum: without an exact applicable minimum table cell, classification stays unknown and blocks a three-or-more-player aggregation with fewer players returning when it could exceed the one-minimum limit.',
   },
   {
+    id: 'bonus-classification-as-labeled',
+    area: 'Trades',
+    title: 'Performance bonuses in trades',
+    statement:
+      'A traded player’s Performance Bonuses use the likely/unlikely label in his Contract record: a Likely Bonus counts in trade Salary (CBA2-C06.1) and an Unlikely Bonus counts only in Apron Team Salary (CBA2-C06.2, CBA2-C06.3). The CBA re-tests each bonus against the preceding season of each team in the trade (CBA2-A03.7); the bonus criteria needed for that re-test are not in the record, so the label is not re-tested.',
+  },
+  {
     id: 'june5-postseason-rosters',
     area: 'Trades',
     title: 'June 5 postseason rosters',
