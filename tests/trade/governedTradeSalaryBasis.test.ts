@@ -814,6 +814,73 @@ describe('governed ordinary Trade Machine salary basis', () => {
     expect(unlikely.incomingSalary).toBe(10_000_000);
   });
 
+  it('reads a 120% Rookie Scale salary that already holds its Likely Bonus', () => {
+    // Burries-shaped record: salary and cap hit are the full amount; only
+    // the Base Compensation (salary minus the Likely Bonus) is protected.
+    const rookieRow = row('2026-27', 6_417_360, 5_775_624);
+    rookieRow.incentives.likely = 641_736;
+    const rookie = resolve(
+      state([rookieRow], { isRookieScale: true }),
+      '2026-12-15'
+    );
+    expect(rookie.status).toBe('ready');
+    expect(rookie.currentSalary).toBe(6_417_360);
+    expect(rookie.outgoingSalary).toBe(6_417_360);
+    expect(rookie.incomingSalary).toBe(6_417_360);
+    expect(rookie.assumptionIds).toContain('rookie-likely-bonus-in-salary');
+
+    // The same shape outside a Rookie Scale Contract stays needs-input.
+    expect(resolve(state([rookieRow]), '2026-12-15').status).toBe(
+      'needs-input'
+    );
+    // A protection that does not equal salary minus the bonus is not read
+    // this way.
+    const other = row('2026-27', 6_417_360, 5_000_000);
+    other.incentives.likely = 641_736;
+    expect(
+      resolve(state([other], { isRookieScale: true }), '2026-12-15').status
+    ).toBe('needs-input');
+  });
+
+  it('reads an earlier trade bonus inside the cap hit (CBA2-A04.15)', () => {
+    // Kuzma-shaped record: traded once, cap hit $633,333 above Base
+    // Compensation plus the Likely Bonus.
+    const tradedRow = row('2026-27', 19_431_819);
+    tradedRow.incentives.likely = 425_000;
+    tradedRow.capHit = 20_490_152;
+    const traded = resolve(
+      state([tradedRow], { tradeKickerPercent: 15, signingTeam: 'WAS' }),
+      '2026-12-15'
+    );
+    expect(traded.status).toBe('ready');
+    expect(traded.outgoingSalary).toBe(20_490_152);
+    expect(traded.incomingSalary).toBe(20_490_152);
+    expect(traded.tradeBonus).toBeUndefined();
+    expect(traded.assumptionIds).toContain('earlier-trade-bonus-in-cap-hit');
+    expect(traded.canonLeafIds).toContain('CBA2-A04.15');
+
+    // Still with the signing team, or no trade bonus: the gap needs input.
+    expect(
+      resolve(
+        state([tradedRow], { tradeKickerPercent: 15, signingTeam: TEAM_ID }),
+        '2026-12-15'
+      ).status
+    ).toBe('needs-input');
+    expect(
+      resolve(state([tradedRow], { signingTeam: 'WAS' }), '2026-12-15').status
+    ).toBe('needs-input');
+
+    // No Performance Bonus: the earlier trade bonus is still read.
+    const plainRow = row('2026-27', 19_431_819);
+    plainRow.capHit = 20_065_152;
+    expect(
+      resolve(
+        state([plainRow], { tradeKickerPercent: 15, signingTeam: 'WAS' }),
+        '2026-12-15'
+      ).outgoingSalary
+    ).toBe(20_065_152);
+  });
+
   it('keeps bonus Salary as needs-input when it cannot be read safely', () => {
     const conflict = row('2026-27', 10_000_000);
     conflict.incentives.likely = 250_000; // capHit stays at the bare Salary
