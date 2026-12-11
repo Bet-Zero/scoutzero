@@ -112,6 +112,13 @@ const TRADES: readonly SimulationAssumption[] = [
       'A trade bonus paid on an earlier trade becomes part of Salary (CBA2-A04.15), but the record has no separate field for it. When a Contract with a trade bonus is no longer with its signing team and its cap hit exceeds Base Compensation plus the Likely Bonus by up to 15% of Base Compensation, the difference is treated as that earlier bonus and the cap hit as Salary.',
   },
   {
+    id: 'contracted-cap-percent-from-salary',
+    area: 'Trades',
+    title: 'Contracted Salary-Cap percentage from Salary',
+    statement:
+      'For the trade-bonus maximum (CBA2-A04.9), a Higher Max or Rookie Scale Extension Contract (under seven Years of Service), or a Designated Veteran Contract (seven to nine), uses its contracted Salary-Cap percentage. The record does not store that percentage, so it is read from the first Season: Salary (with the Likely Bonus) exactly a whole-hundredth percentage between 25% and 35% of that Season\u2019s official Salary Cap. A Contract whose first Season is below 25% of its Salary Cap is treated as having none and uses the ordinary maximum; otherwise an unreadable percentage still needs input.',
+  },
+  {
     id: 'june5-postseason-rosters',
     area: 'Trades',
     title: 'June 5 postseason rosters',

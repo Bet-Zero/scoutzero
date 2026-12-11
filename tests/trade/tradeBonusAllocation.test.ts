@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   computeTradeBonusAllocation,
+  contractedCapPercent,
   regularSeasonDaysEarned,
 } from '@/features/architect/utils/tradeMachine/utils/tradeBonusAllocation';
 import type {
@@ -313,5 +314,155 @@ describe('computeTradeBonusAllocation', () => {
       salaryCap: null,
     });
     expect(result.status).toBe('needs-input');
+  });
+});
+
+describe('contracted Salary-Cap percentage maximum (CBA2-A04.9)', () => {
+  // Official Salary Caps recorded for 2025-26 and 2026-27 only.
+  const caps: Record<number, number> = { 2026: 154_647_000, 2027: 164_961_000 };
+  const salaryCapFor = (year: number) => caps[year] ?? null;
+  const extension = (first: number, type = 'Rookie Scale Extension') =>
+    terms([row('2025-26', first), row('2026-27', 40_000_000)], {
+      contractType: type,
+      signingTeam: 'MIN',
+    });
+
+  it("uses a qualifying 30% Contract's percentage in place of the 25% band", () => {
+    // 30% of the 2025-26 Salary Cap.
+    const result = run(extension(46_394_100), {
+      yearsOfService: 4,
+      salaryCapFor,
+    });
+    // Maximum 30% of $164,961,000 = $49,488,300 leaves room for the whole bonus.
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready') return;
+    expect(result.tradeYearAllocation).toBe(result.statedBonus);
+    expect(result.assumptionIds).toContain(
+      'contracted-cap-percent-from-salary'
+    );
+    // Under the 25% band the same bonus would be cut.
+    const band = run(extension(35_000_000), {
+      yearsOfService: 4,
+      salaryCapFor,
+    });
+    expect(band.status).toBe('ready');
+    if (band.status !== 'ready') return;
+    expect(band.maximumReduction).toBeGreaterThan(0);
+  });
+
+  it('treats a Contract that is not a whole cap percentage as having none', () => {
+    const result = run(extension(35_000_000), {
+      yearsOfService: 4,
+      salaryCapFor,
+    });
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready') return;
+    // $35M is below 25% of the 2025-26 Salary Cap, so no maximum percentage
+    // was elected. Ordinary maximum: 25% of $164,961,000 = $41,240,250.
+    expect(result.tradeYearAllocation).toBe(1_240_250);
+  });
+
+  it('uses a negotiated percentage between the bands', () => {
+    // 27% of the 2025-26 Salary Cap; maximum 27% of $164,961,000 = $44,539,470.
+    const contract = terms(
+      [row('2025-26', 41_754_690), row('2026-27', 43_000_000)],
+      { contractType: 'Rookie Scale Extension' }
+    );
+    const result = run(contract, {
+      yearsOfService: 4,
+      salaryCapFor,
+      tradeYearSalary: 43_000_000,
+    });
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready') return;
+    expect(result.tradeYearAllocation).toBe(1_539_470);
+  });
+
+  it('counts the Likely Bonus when reading the percentage', () => {
+    // $38M base plus a $3,754,690 Likely Bonus is exactly 27% of the
+    // 2025-26 Salary Cap.
+    const contract = terms(
+      [
+        row('2025-26', 38_000_000, {
+          incentives: {
+            likely: 3_754_690,
+            unlikely: 0,
+            criteriaEvidence: 'unknown',
+          },
+        }),
+        row('2026-27', 43_000_000),
+      ],
+      { contractType: 'Rookie Scale Extension' }
+    );
+    const result = run(contract, {
+      yearsOfService: 4,
+      salaryCapFor,
+      tradeYearSalary: 43_000_000,
+    });
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready') return;
+    expect(result.tradeYearAllocation).toBe(1_539_470);
+  });
+
+  it('reads the percentage from the first Season only', () => {
+    // $38,650,000 is below 25% of the 2025-26 Salary Cap; the later Season
+    // happening to match 25.30% of its cap is not an election.
+    const contract = terms(
+      [row('2025-26', 38_650_000), row('2026-27', 41_735_133)],
+      { contractType: 'Rookie Scale Extension' }
+    );
+    expect(contractedCapPercent(contract, salaryCapFor, false)).toBeNull();
+  });
+
+  it('needs input when the first Season row is missing', () => {
+    // Starts in 2024-25, but only later rows are recorded.
+    const contract = terms(
+      [row('2025-26', 41_754_690), row('2026-27', 43_000_000)],
+      { contractType: 'Rookie Scale Extension', startSeason: '2024-25' }
+    );
+    expect(contractedCapPercent(contract, salaryCapFor, false)).toBe('unknown');
+    expect(
+      run(contract, {
+        yearsOfService: 4,
+        salaryCapFor,
+        tradeYearSalary: 43_000_000,
+      }).status
+    ).toBe('needs-input');
+  });
+
+  it('needs input for an extension saved in this world', () => {
+    expect(
+      run(extension(46_394_100), {
+        yearsOfService: 4,
+        salaryCapFor,
+        amendedInWorld: true,
+      }).status
+    ).toBe('needs-input');
+  });
+
+  it('needs input when Salary is at least 25% of the cap but not a whole percentage', () => {
+    expect(
+      run(extension(40_000_000), { yearsOfService: 4, salaryCapFor }).status
+    ).toBe('needs-input');
+  });
+
+  it("needs input when the first Season's Salary Cap is not recorded", () => {
+    const contract = terms(
+      [row('2024-25', 35_147_000), row('2026-27', 40_000_000)],
+      { contractType: 'Rookie Scale Extension' }
+    );
+    expect(run(contract, { yearsOfService: 4, salaryCapFor }).status).toBe(
+      'needs-input'
+    );
+  });
+
+  it('keeps the 30% band for a Designated Rookie Scale Extension at seven Years', () => {
+    // 25% of the 2025-26 Salary Cap; seven to nine Years substitute only a
+    // Designated Veteran percentage.
+    const result = run(
+      extension(38_661_750, 'Designated Rookie Scale Extension'),
+      { yearsOfService: 7, salaryCapFor }
+    );
+    expect(result).toMatchObject({ status: 'ready', maximumReduction: 0 });
   });
 });
