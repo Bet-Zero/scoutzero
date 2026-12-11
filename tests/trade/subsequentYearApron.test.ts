@@ -530,6 +530,17 @@ describe('next season Apron Team Salary with a trade bonus (CBA2-A04.15)', () =>
     expect(result.status).toBe('needs-input');
   });
 
+  it('counts a bonus an earlier saved trade recorded in the cap hit', () => {
+    const recorded = player('paid', [
+      row('2025-26', 10_000_000),
+      row('2026-27', 10_000_000, { tradeBonus: 750_000, capHit: 10_750_000 }),
+    ]);
+    expect(compute([recorded])).toMatchObject({
+      status: 'ready',
+      amount: 10_750_000,
+    });
+  });
+
   it('ignores a bonus on a player who is not incoming', () => {
     const result = compute([
       traded({ allocations: [{ season: '2026-27', amount: 750_000 }] }),

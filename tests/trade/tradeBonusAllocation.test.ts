@@ -4,7 +4,6 @@ import {
   computeTradeBonusAllocation,
   regularSeasonDaysEarned,
 } from '@/features/architect/utils/tradeMachine/utils/tradeBonusAllocation';
-import { findUnsavedTradeBonus } from '@/features/architect/utils/mutationPipeline.compute.trade';
 import type {
   ContractSalaryTerm,
   GovernedContractTerms,
@@ -314,64 +313,5 @@ describe('computeTradeBonusAllocation', () => {
       salaryCap: null,
     });
     expect(result.status).toBe('needs-input');
-  });
-});
-
-describe('findUnsavedTradeBonus', () => {
-  const sends = [{ sends: [{ player_id: 'randle' }] }];
-  const teamWith = (statedBonus: number) => [
-    {
-      team: {
-        players: [
-          {
-            player_id: 'randle',
-            name: 'Julius Randle',
-            governedTradeSalaryBasis: {
-              tradeBonus: {
-                statedBonus,
-                allocations: [{ season: '2026-27', amount: statedBonus }],
-              },
-            },
-          },
-          {
-            player_id: 'other',
-            governedTradeSalaryBasis: { tradeBonus: { statedBonus: 9 } },
-          },
-        ],
-      },
-    },
-  ];
-
-  it('refuses to save a trade that pays a trade bonus', () => {
-    expect(findUnsavedTradeBonus(sends, teamWith(4_650_000))).toContain(
-      'Julius Randle'
-    );
-  });
-
-  it('allows a trade with no bonus paid, and ignores players not traded', () => {
-    expect(findUnsavedTradeBonus(sends, teamWith(0))).toBeNull();
-    // Stated bonus cut to zero by the maximum: nothing is payable.
-    expect(
-      findUnsavedTradeBonus(sends, [
-        {
-          team: {
-            players: [
-              {
-                player_id: 'randle',
-                governedTradeSalaryBasis: {
-                  tradeBonus: {
-                    statedBonus: 9_450_000,
-                    allocations: [{ season: '2026-27', amount: 0 }],
-                  },
-                },
-              },
-            ],
-          },
-        },
-      ])
-    ).toBeNull();
-    expect(
-      findUnsavedTradeBonus([{ sends: [] }], teamWith(4_650_000))
-    ).toBeNull();
   });
 });

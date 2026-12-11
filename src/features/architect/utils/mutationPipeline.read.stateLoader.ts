@@ -50,6 +50,8 @@ import {
   loadWorldGovernedTradeSalaryBasisEntries,
   resolveTradeSalaryBasisPlayerId,
 } from '@/features/architect/utils/tradeMachine/utils/governedTradeSalaryBasis';
+import { GOVERNED_TRADE_BONUS_LEDGER_FIELD } from '@/features/architect/utils/tradeMachine/utils/tradeBonusAmendment';
+import type { ContractEventLedgerPayload } from '@/schemas/contractEventLedger';
 import { toEndYear } from '@/features/architect/utils/seasonFormat';
 import { LIVE_GOVERNED_TRADE_SALARY_AUTHORITY } from '@/features/architect/utils/tradeContext/tradeContext.payloadNormalization';
 import { SeasonTransitionManifestZ } from '@/schemas/seasonTransition';
@@ -1027,6 +1029,10 @@ export async function loadStateForMutation(
           const rosterPlayerIds = rosterPlayers
             .map((player) => resolveTradeSalaryBasisPlayerId(player))
             .filter(Boolean);
+          const tradeBonusLedgers = new Map<
+            string,
+            ContractEventLedgerPayload
+          >();
           const entries = await loadWorldGovernedTradeSalaryBasisEntries({
             worldId,
             teamId: String(teamCode).toUpperCase(),
@@ -1034,11 +1040,21 @@ export async function loadStateForMutation(
             worldTeams,
             worldAsOfDate,
             salaryCapYear,
+            tradeBonusLedgers,
           });
+          // A paid trade bonus is recorded on this history when the trade
+          // saves (tradeBonusAmendment.ts); the field is not persisted.
           team.players = attachGovernedTradeSalaryBasisToRoster(
             rosterPlayers,
             entries
-          );
+          ).map((player) => {
+            const ledger = tradeBonusLedgers.get(
+              resolveTradeSalaryBasisPlayerId(player)
+            );
+            return ledger
+              ? { ...player, [GOVERNED_TRADE_BONUS_LEDGER_FIELD]: ledger }
+              : player;
+          });
           const canonicalTotals = createCanonicalTeamTotalsSnapshot(
             team,
             salaryCapYear,

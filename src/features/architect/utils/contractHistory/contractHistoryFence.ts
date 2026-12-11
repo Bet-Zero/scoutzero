@@ -152,6 +152,7 @@ export const GOVERNED_CONTRACT_HISTORY_CONSUMERS = Object.freeze([
   'src/features/architect/utils/waivers/worldWaiverAuthority.ts',
   'src/features/architect/utils/signings/governedSigningHistory.ts',
   'src/features/architect/utils/tradeMachine/utils/governedTradeSalaryBasis.ts',
+  'src/features/architect/utils/tradeMachine/utils/tradeBonusAmendment.ts',
   'src/features/architect/utils/tradeMachine/utils/tradeSigningTiming.ts',
   'src/features/architect/utils/seasonManager.history.ts',
   'src/features/architect/utils/mutationPipeline.persist.ts',
