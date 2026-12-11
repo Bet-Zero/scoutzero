@@ -7,6 +7,7 @@ import type { TradeAcquisitionHistory } from '@/schemas/tradeAggregation';
  * Wave 13 Step 1: Extracted from mutationPipeline.types.ts (L43–L759).
  */
 
+import type { TradeBonusWaiver } from '@/schemas/tradeBonusWaiver';
 import type { getTeam, getPlayer } from '@/features/architect/utils/teamLoader';
 import type {
   ComputedTeamCapTotals,
@@ -621,6 +622,7 @@ export type ArchitectTradePayloadTeamIngress = {
   cashReceived?: number | null;
   cashToTeamId?: MutationScalarId;
   salaryMatchingElection?: TradeSalaryMatchingElection | null;
+  tradeBonusWaivers?: TradeBonusWaiver[] | null;
 };
 
 // Closed mutation-owned handoff: authoritative trade compute anchors on the
@@ -636,6 +638,7 @@ export type ArchitectTradePayloadTeam = {
   cashReceived?: number | null;
   cashToTeamId?: string | null;
   salaryMatchingElection?: TradeSalaryMatchingElection | null;
+  tradeBonusWaivers?: TradeBonusWaiver[] | null;
 };
 export type TradeTpeConsumptionIssue = {
   playerId?: string | null;

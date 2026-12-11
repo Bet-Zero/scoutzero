@@ -68,6 +68,7 @@ export type TradeDataEntryLike = {
   salaryMatchingElection?: TradeSalaryMatchingElection | null;
   cashSent?: number;
   cashToTeamId?: string | null;
+  tradeBonusWaivers?: import('@/schemas/tradeBonusWaiver').TradeBonusWaiver[];
 };
 
 export type TradeMachineSatModalState = {

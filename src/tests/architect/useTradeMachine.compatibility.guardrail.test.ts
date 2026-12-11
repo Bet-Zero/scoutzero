@@ -89,6 +89,7 @@ const expectedReturnKeys = [
   'clearInjectedDevSntPlayers',
   'setSalaryMatchingElection',
   'setCashConsideration',
+  'setTradeBonusWaiver',
   'getValidatedAt',
   'initError',
   'realDraftReview',
@@ -105,6 +106,7 @@ const expectedExportKeys = [
   'incomingEntitlements',
   'usedTradeExceptions',
   'salaryMatchingElection',
+  'tradeBonusWaivers',
   'cashSent',
   'cashToTeamId',
 ] as const;

@@ -8,6 +8,7 @@
 
 import { moveTradedContractHistories } from '@/features/architect/utils/tradeMachine/utils/moveTradedContractHistory';
 import { recordTradeBonuses } from '@/features/architect/utils/tradeMachine/utils/tradeBonusAmendment';
+import { parseTradeBonusWaivers } from '@/features/architect/utils/tradeMachine/utils/tradeBonusWaiver';
 import {
   buildTradePlayerPersistenceManifest,
   materializeCurrentStateBaseTeamPreservedFields,
@@ -205,6 +206,14 @@ export function computeTradeResult({
       transactionId:
         resolvedMutationId || `${resolvedMutationType}:${timestamp}`,
       recordedAt: timestampISO,
+      // Validated with the trade (tradeContext.snapshot.builder.ts).
+      waivedAmounts: new Map(
+        tradeTeams.flatMap((teamTrade) =>
+          (parseTradeBonusWaivers(teamTrade.tradeBonusWaivers) ?? []).map(
+            (waiver) => [waiver.playerId, waiver.waivedAmount] as const
+          )
+        )
+      ),
     });
     if (tradeBonusError) return { success: false, error: tradeBonusError };
   }

@@ -19,7 +19,8 @@
  * - regular-season-daily-earning: current-season Base Compensation is earned
  *   evenly over Regular Season days (the league's day-proration pattern,
  *   e.g. CBA2-C19.16); the Canon has no leaf for earnings to date.
- * - trade-bonus-not-waived: the player does not waive the bonus.
+ * - trade-bonus-not-waived: the player takes the full bonus unless the trade
+ *   enters a waiver (CBA2-A04.5, tradeBonusWaiver.ts).
  * - trade-bonus-prior-trade: a Contract signed by a different team than the
  *   one holding it was traded before, so its bonus was already payable.
  *
@@ -63,8 +64,54 @@ export type TradeBonusAllocation =
       allocations: Array<{ season: string; amount: number }>;
       tradeYearAllocation: number;
       maximumReduction: number;
+      /** A04.22 protected-share weight of each remaining Season. */
+      allocationWeights: Array<{ season: string; weight: number }>;
+      /**
+       * Most the trade-year allocation may be under the A04.9 maximum, or
+       * null when the test did not apply.
+       */
+      tradeYearRoom: number | null;
       assumptionIds: string[];
     };
+
+/**
+ * CBA2-A04.3 / A04.22 / A04.23 allocation of a bonus in whole dollars, then
+ * the CBA2-A04.9 trade-year limit. The trade year takes any rounding
+ * remainder; with no protection, all of it goes to the trade year.
+ */
+export function allocateTradeBonus(
+  bonus: number,
+  weights: ReadonlyArray<{ season: string; weight: number }>,
+  tradeSeason: string,
+  tradeYearRoom: number | null
+): {
+  allocations: Array<{ season: string; amount: number }>;
+  tradeYearAllocation: number;
+  maximumReduction: number;
+} {
+  const weightTotal = weights.reduce((sum, row) => sum + row.weight, 0);
+  const allocations = weights.map((row) => ({
+    season: row.season,
+    amount:
+      row.season === tradeSeason || weightTotal === 0
+        ? 0
+        : Math.floor((bonus * row.weight) / weightTotal),
+  }));
+  const current = allocations.find((entry) => entry.season === tradeSeason)!;
+  current.amount =
+    bonus -
+    allocations.reduce(
+      (sum, entry) => (entry === current ? sum : sum + entry.amount),
+      0
+    );
+  const allowed =
+    tradeYearRoom === null
+      ? current.amount
+      : Math.min(current.amount, tradeYearRoom);
+  const maximumReduction = current.amount - allowed;
+  current.amount = allowed;
+  return { allocations, tradeYearAllocation: allowed, maximumReduction };
+}
 
 type Terms = GovernedContractState['terms'];
 
@@ -300,32 +347,24 @@ export function computeTradeBonusAllocation(input: {
   }
   const statedBonus = Math.floor((calculationBasis * raw) / 100);
 
-  // A04.22 / A04.23 allocation, in whole dollars; the trade year takes any
-  // rounding remainder.
-  const weights = shares as number[];
-  const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
-  const allocations = remaining.map((row, index) => ({
+  // A04.22 / A04.23 allocation before the A04.9 limit.
+  const allocationWeights = remaining.map((row, index) => ({
     season: row.season!,
-    amount:
-      weightTotal === 0
-        ? row === currentRow
-          ? statedBonus
-          : 0
-        : row === currentRow
-          ? 0
-          : Math.floor((statedBonus * weights[index]) / weightTotal),
+    weight: shares[index] as number,
   }));
+  const unlimited = allocateTradeBonus(
+    statedBonus,
+    allocationWeights,
+    currentSeason,
+    null
+  );
+  const allocations = unlimited.allocations;
   const current = allocations.find((entry) => entry.season === currentSeason)!;
-  current.amount =
-    statedBonus -
-    allocations.reduce(
-      (sum, entry) => (entry === current ? sum : sum + entry.amount),
-      0
-    );
 
   // A04.9 maximum test for the trade year.
   const preBonus = input.tradeYearSalary + input.tradeYearUnlikelyBonus;
   let maximumReduction = 0;
+  let tradeYearRoom: number | null = null;
   let usedContractedPercent = false;
   const cap = input.salaryCap;
   const lowestMaximum = cap === null ? null : Math.floor(cap * 0.25);
@@ -435,6 +474,7 @@ export function computeTradeBonusAllocation(input: {
       };
     }
     const allowed = reduced(low);
+    tradeYearRoom = Math.max(0, low - preBonus);
     maximumReduction = current.amount - allowed;
     current.amount = allowed;
   }
@@ -447,6 +487,8 @@ export function computeTradeBonusAllocation(input: {
     allocations,
     tradeYearAllocation: current.amount,
     maximumReduction,
+    allocationWeights,
+    tradeYearRoom,
     assumptionIds: [
       'regular-season-daily-earning',
       'trade-bonus-not-waived',

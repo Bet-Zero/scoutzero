@@ -147,6 +147,7 @@ export interface PayloadTeamIngress {
   cashReceived?: number | null;
   cashToTeamId?: TradeContextScalarId;
   salaryMatchingElection?: TradeSalaryMatchingElection | null;
+  tradeBonusWaivers?: unknown;
 }
 
 export interface TradeContextTradeBridge {

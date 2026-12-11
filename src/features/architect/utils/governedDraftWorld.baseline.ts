@@ -110,6 +110,8 @@ export async function reviewGovernedDraftWorldTrade(args: {
       const rest = { ...team };
       delete rest.sends;
       delete rest.salaryMatchingElection;
+      // A waiver only changes a sent player's trade bonus.
+      delete rest.tradeBonusWaivers;
       // Cash (V1 B2) is governed by the ordinary cash and apron validators.
       delete rest.cashSent;
       delete rest.cashReceived;

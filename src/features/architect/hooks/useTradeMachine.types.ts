@@ -3,6 +3,7 @@ import type {
   TradeContextCurrentState,
   TradeApplyPreparation,
 } from '@/features/architect/utils/tradeContext/types';
+import type { TradeBonusWaiver } from '@/schemas/tradeBonusWaiver';
 import type { PickRuleDoc } from '@/features/architect/utils/entitlements/pickRulesResolver';
 import type { validateSignAndTradeContractPayload } from '@/features/architect/utils/tradeMachine/signAndTrade/signAndTradeEligibility';
 import type { FullLegalityPreviewResult } from '@/features/architect/utils/tradeContext/tradeContext';
@@ -61,6 +62,7 @@ export type TradeMachineTeamSlot = {
   salaryMatchingElection?: TradeSalaryMatchingElection | null;
   cashSent?: number;
   cashToTeamId?: string | null;
+  tradeBonusWaivers?: TradeBonusWaiver[];
 };
 
 export type EntitlementOverrideDocument = UnknownRecord & {

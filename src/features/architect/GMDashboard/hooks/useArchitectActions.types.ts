@@ -236,6 +236,7 @@ export interface TradeDataItem {
     | null;
   cashSent?: number;
   cashToTeamId?: string | null;
+  tradeBonusWaivers?: import('@/schemas/tradeBonusWaiver').TradeBonusWaiver[];
 }
 
 export type TradeExecutionPayload = {

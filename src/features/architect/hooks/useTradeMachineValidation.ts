@@ -167,6 +167,9 @@ export function useTradeMachineValidation({
             normalizeDraftSelectionTeamAliases
           ),
           salaryMatchingElection: slot.salaryMatchingElection ?? null,
+          ...(slot.tradeBonusWaivers?.length
+            ? { tradeBonusWaivers: slot.tradeBonusWaivers }
+            : {}),
           cashSent: slot.cashSent ?? 0,
           cashToTeamId: slot.cashToTeamId ?? null,
         })),

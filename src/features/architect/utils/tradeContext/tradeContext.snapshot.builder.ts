@@ -44,6 +44,55 @@ import type {
   ValidationTeam,
 } from './types';
 
+import {
+  applyTradeBonusWaiver,
+  parseTradeBonusWaivers,
+} from '@/features/architect/utils/tradeMachine/utils/tradeBonusWaiver';
+
+/**
+ * CBA2-A04.5: a sending team's trade-bonus waivers lower its traded players'
+ * bonus before any rule reads their Salary. A waiver for a player the team
+ * does not send, or one that cannot apply, stops the trade.
+ */
+function applyTradeBonusWaivers(
+  senderTeamCode: string | undefined,
+  rawWaivers: unknown,
+  sends: TradeContextValidationPlayer[]
+): TradeContextValidationPlayer[] {
+  const waivers = parseTradeBonusWaivers(rawWaivers);
+  if (waivers === null) {
+    throw new Error(
+      `[TRADE_BONUS_WAIVER_ERROR] ${senderTeamCode ?? 'A team'}'s trade-bonus waivers are malformed.`
+    );
+  }
+  if (waivers.length === 0) return sends;
+  const sentIds = new Set(
+    sends.map((player) => getTradePayloadPlayerId(player))
+  );
+  const stray = waivers.find((waiver) => !sentIds.has(waiver.playerId));
+  if (stray) {
+    throw new Error(
+      `[TRADE_BONUS_WAIVER_ERROR] ${senderTeamCode ?? 'A team'} waives a trade bonus for a player it does not send (${stray.playerId}).`
+    );
+  }
+  return sends.map((player) => {
+    const result = applyTradeBonusWaiver(
+      player,
+      getTradePayloadPlayerId(player),
+      waivers
+    );
+    if (!result.ok) {
+      const name = String(
+        player.name ?? player.displayName ?? getTradePayloadPlayerId(player)
+      );
+      throw new Error(
+        `[TRADE_BONUS_WAIVER_ERROR] ${name}'s trade-bonus waiver: ${result.error}`
+      );
+    }
+    return result.player;
+  });
+}
+
 export function buildPostTradeTeamsSnapshot({
   payload,
   currentState,
@@ -85,11 +134,16 @@ export function buildPostTradeTeamsSnapshot({
         currentTeamByCode.get(senderTeamCode) ||
         currentState.teams[senderIndex]?.team;
 
-      return (teamTrade.sends || []).map((player) =>
+      const sends = (teamTrade.sends || []).map((player) =>
         buildTradeValidationPlayer({
           player,
           sourceTeamState: senderTeamState,
         })
+      );
+      return applyTradeBonusWaivers(
+        senderTeamCode,
+        teamTrade.tradeBonusWaivers,
+        sends
       );
     });
   const validationReceivesByTeam: TradeContextValidationPlayer[][] =

@@ -1068,6 +1068,8 @@ function computeReadyBasis({
             allocations: tradeBonus.allocations,
             tradeYearAllocation: tradeBonus.tradeYearAllocation,
             maximumReduction: tradeBonus.maximumReduction,
+            allocationWeights: tradeBonus.allocationWeights,
+            tradeYearRoom: tradeBonus.tradeYearRoom,
           },
         }
       : {}),

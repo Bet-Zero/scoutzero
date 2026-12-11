@@ -19,6 +19,7 @@ import type {
 } from './types';
 import { TradeSalaryMatchingElectionZ } from '@/schemas/tradeSalaryMatchingPath';
 import { GovernedTradeSalaryBasisZ } from '@/schemas/governedTradeSalaryBasis';
+import type { TradeBonusWaiver } from '@/schemas/tradeBonusWaiver';
 import {
   GovernedSignAndTradeAuthorityZ,
   GovernedSignAndTradeProposalZ,
@@ -207,6 +208,13 @@ export function normalizeTradePayloadTeam({
       : team?.salaryMatchingElection === null
         ? { salaryMatchingElection: null }
         : {}),
+    // Kept as sent; the snapshot builder rejects a malformed list.
+    ...(team?.tradeBonusWaivers !== undefined &&
+    team?.tradeBonusWaivers !== null
+      ? {
+          tradeBonusWaivers: team.tradeBonusWaivers as TradeBonusWaiver[],
+        }
+      : {}),
   };
 }
 
