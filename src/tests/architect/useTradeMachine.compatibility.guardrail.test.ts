@@ -92,6 +92,9 @@ const expectedReturnKeys = [
   'getValidatedAt',
   'initError',
   'realDraftReview',
+  'draftNotice',
+  'dismissDraftNotice',
+  'discardKeptDraft',
 ] as const;
 
 const expectedExportKeys = [
@@ -451,6 +454,46 @@ describe('E78 useTradeMachine compatibility guardrails', () => {
     expect(result.current.snapshotValidationDetails).toBeNull();
     expect(result.current.previewAuthority).toBeNull();
     expect(result.current.getValidatedAt()).toBeNull();
+  });
+
+  it('keeps a reset trade cleared while entitlements refresh', async () => {
+    const { result } = await setupHookWithSecondaryTeam();
+    const primaryPlayer = assertDefined(
+      result.current.teams[0]?.team?.players?.[0],
+      'Expected a primary player'
+    );
+    const secondaryPlayer = assertDefined(
+      result.current.teams[1]?.team?.players?.[0],
+      'Expected a secondary player'
+    );
+
+    act(() => {
+      result.current.setPlayerTrade(0, primaryPlayer, 'trade', 'BOS');
+      result.current.setPlayerTrade(1, secondaryPlayer, 'trade', 'lal');
+    });
+    await waitFor(() => {
+      expect(result.current.teams[0]?.sends?.length ?? 0).toBeGreaterThan(0);
+    });
+
+    let refresh: Promise<void> | undefined;
+    act(() => {
+      refresh = result.current.refreshEntitlements();
+      result.current.resetTrade();
+    });
+    await act(async () => {
+      await refresh;
+    });
+
+    expect(
+      result.current.teams.every((slot) => (slot.sends?.length ?? 0) === 0)
+    ).toBe(true);
+    expect(
+      result.current.teams.every(
+        (slot) =>
+          ((slot.team as { entitlements?: unknown[] } | null)?.entitlements
+            ?.length ?? 0) > 0
+      )
+    ).toBe(true);
   });
 
   it('clears held TPE identity when a player returns to salary matching', async () => {

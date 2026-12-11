@@ -540,6 +540,9 @@ function makeTradeMachineReturn(overrides: Record<string, unknown> = {}) {
     exportCurrentTrade: vi.fn(() => TRADE_DATA),
     undoPlayerTrade: vi.fn(),
     resetTrade: vi.fn(),
+    draftNotice: null,
+    dismissDraftNotice: vi.fn(),
+    discardKeptDraft: vi.fn(),
     yearKey: 2026,
     incomingAssets: [],
     isValidating: false,
@@ -913,6 +916,10 @@ describe('TradeEditor boundary E105', () => {
       expect(onApplyTrade).toHaveBeenCalledWith(TRADE_DATA);
     });
     expect(tradeMachine.refreshEntitlements).toHaveBeenCalledTimes(1);
+    // An applied trade is cleared, so it no longer reads as in progress, and
+    // is never kept to come back as an unfinished draft.
+    expect(tradeMachine.resetTrade).toHaveBeenCalledTimes(2);
+    expect(tradeMachine.discardKeptDraft).toHaveBeenCalledTimes(1);
   });
 
   it('does not run post-apply callbacks when the authoritative apply rejects', async () => {
@@ -944,6 +951,10 @@ describe('TradeEditor boundary E105', () => {
     });
     expect(onAfterTradeApplied).not.toHaveBeenCalled();
     expect(tradeMachine.refreshEntitlements).not.toHaveBeenCalled();
+    // A rejected apply leaves the trade staged for the user to fix, and kept
+    // so it still comes back after switching teams.
+    expect(tradeMachine.resetTrade).not.toHaveBeenCalled();
+    expect(tradeMachine.discardKeptDraft).not.toHaveBeenCalled();
   });
 
   it('preserves entitlement edit/create success flow', async () => {

@@ -25,6 +25,7 @@ import { CapSheetSection } from './sections/CapSheetSection';
 import { CapTableSection } from './sections/CapTableSection';
 import { ExceptionTracker } from '@/features/architect/capSheet/ExceptionTracker';
 import { TradeSection } from './sections/TradeSection';
+import { hasKeptTradeDraftForTeam } from '@/features/architect/tradeMachine/utils/tradeDraftMemory';
 import { FreeAgencySection } from './sections/FreeAgencySection';
 import { OffseasonSection } from './sections/OffseasonSection';
 import { SeasonAdvanceModals } from '@/features/architect/GMDashboard/components/SeasonAdvanceModals';
@@ -385,6 +386,14 @@ export const GMDashboard = () => {
     setOffseasonSummary,
     reloadActiveWorldTeamData,
   } = state;
+  // An unfinished trade kept while the user was on another team or the
+  // League page: mount the Trade Machine (hidden) so it is restored and the
+  // rail shows "Trade in progress".
+  useEffect(() => {
+    if (hasKeptTradeDraftForTeam(worldId, normalizedTeamId)) {
+      setHasOpenedTrade(true);
+    }
+  }, [normalizedTeamId, worldId]);
 
   useEffect(() => {
     setFreeAgentPoolSavedAt(null);
