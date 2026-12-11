@@ -95,6 +95,7 @@ export function canPreserveDraftTradeFinances(
         'cashReceived',
         'cashToTeamId',
         'salaryMatchingElection',
+        'tradeBonusWaivers',
       ])
     )
       return false;
@@ -108,7 +109,8 @@ export function canPreserveDraftTradeFinances(
       (team.cashSent != null && team.cashSent !== 0) ||
       (team.cashReceived != null && team.cashReceived !== 0) ||
       team.cashToTeamId != null ||
-      team.salaryMatchingElection != null
+      team.salaryMatchingElection != null ||
+      !empty(team.tradeBonusWaivers)
     )
       return false;
     if (!Array.isArray(team.entitlementsOut)) return false;

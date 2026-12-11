@@ -179,6 +179,10 @@ export interface TradeTeamCardProps {
   onCashConsiderationChange?:
     | ((cashSent: number, cashToTeamId: string | null) => void)
     | null;
+  tradeBonusWaivers?: import('@/schemas/tradeBonusWaiver').TradeBonusWaiver[];
+  onTradeBonusWaiverChange?:
+    | ((playerId: string, waivedAmount: number | null) => void)
+    | null;
 }
 
 export function formatSkipReasonLabel(skipReason: unknown): string | null {

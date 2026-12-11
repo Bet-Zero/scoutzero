@@ -22,6 +22,7 @@ import { useTradeTeamCardSalaries } from './useTradeTeamCardSalaries';
 import { TradeSalaryPathElection } from '@/features/architect/tradeMachine/TradeSalaryPathElection';
 import { isCurrentRegularSeasonRosterDate } from '@/features/architect/utils/tradeMachine/rules/validateRoster';
 import { TradeCashConsiderationInput } from './TradeCashConsiderationInput';
+import { TradeBonusWaiverInput } from './TradeBonusWaiverInput';
 // Phase 65: Canonical TPE read accessor
 import { getTeamTpeList } from '@/features/architect/utils/persistenceContracts';
 import type { TeamTpeLike } from '@/features/architect/utils/persistenceContracts/normalizeTeamTpe';
@@ -93,6 +94,8 @@ export const TradeTeamCard = ({
   cashSent = 0,
   cashToTeamId = null,
   onCashConsiderationChange,
+  tradeBonusWaivers = [],
+  onTradeBonusWaiverChange,
 }: TradeTeamCardProps) => {
   const [activeTab, setActiveTab] = useState('players');
   const [editingTeam, setEditingTeam] = useState(false);
@@ -277,7 +280,9 @@ export const TradeTeamCard = ({
           calculatesSavedAmounts={
             Boolean(worldId) &&
             isCurrentRegularSeasonRosterDate(worldAsOfDate) &&
-            ![...sends, ...incomingPlayers].some((player) => player.signAndTrade === true)
+            ![...sends, ...incomingPlayers].some(
+              (player) => player.signAndTrade === true
+            )
           }
           incomingPlayers={incomingPlayers}
           onChange={onSalaryMatchingElectionChange}
@@ -293,6 +298,16 @@ export const TradeTeamCard = ({
           otherTeams={otherTeams}
           disabled={isValidating}
           onChange={onCashConsiderationChange}
+        />
+      )}
+
+      {worldId && onTradeBonusWaiverChange && (
+        <TradeBonusWaiverInput
+          teamLabel={String(team.teamCode ?? team.id ?? 'Team')}
+          outgoingPlayers={sends}
+          waivers={tradeBonusWaivers}
+          disabled={isValidating}
+          onChange={onTradeBonusWaiverChange}
         />
       )}
 

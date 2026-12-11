@@ -15,6 +15,7 @@ import type {
   GovernedContractState,
 } from '@/schemas/governedContractState';
 import type { GovernedTradeSalaryBasis } from '@/schemas/governedTradeSalaryBasis';
+import { waiveTradeBonus } from './tradeBonusWaiver';
 import {
   appendContractEvents,
   createContractEventLedger,
@@ -164,7 +165,11 @@ export function buildTradeBonusAmendment({
         fieldPath: 'terms.salaries.tradeBonus',
         status: 'known',
         sourcePath: `trade:${transactionId}`,
-        transformationId: 'governed-trade-bonus-v1',
+        // CBA2-A04.5: a reduced bonus names the amount the player gave up.
+        transformationId:
+          tradeBonus.waivedAmount === undefined
+            ? 'governed-trade-bonus-v1'
+            : `governed-trade-bonus-waiver-v1:${tradeBonus.waivedAmount}`,
         limitationIds: [],
       }),
     ],
@@ -197,7 +202,10 @@ export function buildTradeBonusAmendment({
         authoringIdentity: null,
         recordStatus: 'current',
         supersedesEventVersion: null,
-        canonLeafIds: [...TRADE_BONUS_AMENDMENT_LEAVES],
+        canonLeafIds: [
+          ...TRADE_BONUS_AMENDMENT_LEAVES,
+          ...(tradeBonus.waivedAmount === undefined ? [] : ['CBA2-A04.5']),
+        ],
         resultingState,
       },
     ]);
@@ -266,8 +274,11 @@ export function recordTradeBonuses({
   teamUpdates,
   transactionId,
   recordedAt,
+  waivedAmounts = new Map(),
 }: {
   sentPlayerIds: ReadonlySet<string>;
+  /** CBA2-A04.5 waived amount for a traded player, by player id. */
+  waivedAmounts?: ReadonlyMap<string, number>;
   currentTeams: ReadonlyArray<{ team?: unknown }>;
   teamUpdates: readonly TeamUpdateWithHistory[];
   transactionId: string;
@@ -279,9 +290,18 @@ export function recordTradeBonuses({
     for (const player of players as Record<string, unknown>[]) {
       const playerId = playerIdOf(player);
       if (!playerId || !sentPlayerIds.has(playerId)) continue;
-      const basis = player.governedTradeSalaryBasis as
+      const loaded = player.governedTradeSalaryBasis as
         | GovernedTradeSalaryBasis
         | undefined;
+      const waived = waivedAmounts.get(playerId);
+      let basis = loaded;
+      if (waived !== undefined) {
+        const result = waiveTradeBonus(loaded, waived);
+        if (!result.ok) {
+          return `${String(player.name ?? player.displayName ?? playerId)}'s trade-bonus waiver: ${result.error}`;
+        }
+        basis = result.basis;
+      }
       const payable = (basis?.tradeBonus?.allocations ?? []).reduce(
         (sum, allocation) => sum + Math.max(0, allocation.amount),
         0

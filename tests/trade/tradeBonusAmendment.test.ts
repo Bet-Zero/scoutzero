@@ -14,6 +14,8 @@ import {
   GOVERNED_TRADE_BONUS_LEDGER_FIELD,
   recordTradeBonuses,
 } from '@/features/architect/utils/tradeMachine/utils/tradeBonusAmendment';
+import { waiveTradeBonus } from '@/features/architect/utils/tradeMachine/utils/tradeBonusWaiver';
+import { allocateTradeBonus } from '@/features/architect/utils/tradeMachine/utils/tradeBonusAllocation';
 import {
   makeResultingState,
   signingEvent,
@@ -294,5 +296,195 @@ describe('recording a paid trade bonus (CBA2-A04.15)', () => {
       recordedAt: '2026-12-16T10:00:00.000Z',
     });
     expect(error).toContain('Test Player');
+  });
+});
+
+describe('trade-bonus waiver (CBA2-A04.5)', () => {
+  const sum = (rows: Array<{ amount: number }>) =>
+    rows.reduce((total, entry) => total + entry.amount, 0);
+
+  it('waives the whole bonus: nothing is paid or added to Salary', () => {
+    const basis = basisFor(ledger());
+    const stated = basis.tradeBonus!.statedBonus;
+    const result = waiveTradeBonus(basis, stated);
+    if (!result.ok) throw new Error(result.error);
+    expect(sum(result.basis.tradeBonus!.allocations)).toBe(0);
+    expect(result.basis.tradeBonus!.tradeYearAllocation).toBe(0);
+    expect(result.basis.tradeBonus!.waivedAmount).toBe(stated);
+    expect(result.basis.incomingSalary).toBe(10_000_000);
+    expect(result.basis.outgoingSalary).toBe(basis.outgoingSalary);
+    expect(result.basis.canonLeafIds).toContain('CBA2-A04.5');
+    expect(result.basis.assumptionIds).not.toContain('trade-bonus-not-waived');
+  });
+
+  it('allocates a partly waived bonus over the same Seasons', () => {
+    const basis = basisFor(ledger());
+    const stated = basis.tradeBonus!.statedBonus;
+    const result = waiveTradeBonus(basis, 1_000_000);
+    if (!result.ok) throw new Error(result.error);
+    const waived = result.basis.tradeBonus!;
+    expect(sum(waived.allocations)).toBe(stated - 1_000_000);
+    expect(waived.allocations.map((entry) => entry.season)).toEqual(
+      basis.tradeBonus!.allocations.map((entry) => entry.season)
+    );
+    // Same split as the full bonus, scaled down (A04.22).
+    const [trade, later] = waived.allocations;
+    const [fullTrade, fullLater] = basis.tradeBonus!.allocations;
+    expect(later.amount / (stated - 1_000_000)).toBeCloseTo(
+      fullLater.amount / stated,
+      4
+    );
+    expect(trade.amount).toBeLessThan(fullTrade.amount);
+    expect(result.basis.incomingSalary).toBe(10_000_000 + trade.amount);
+  });
+
+  it('keeps the maximum-salary limit on a partly waived bonus (CBA2-A04.9)', () => {
+    // 1,000 to share 1:1 with 300 of room in the trade year.
+    const limited = allocateTradeBonus(
+      1_000,
+      [
+        { season: '2026-27', weight: 1 },
+        { season: '2027-28', weight: 1 },
+      ],
+      '2026-27',
+      300
+    );
+    expect(limited).toEqual({
+      allocations: [
+        { season: '2026-27', amount: 300 },
+        { season: '2027-28', amount: 500 },
+      ],
+      tradeYearAllocation: 300,
+      maximumReduction: 200,
+    });
+    // Waiving 600 leaves 400: 200 each, under the limit.
+    expect(
+      allocateTradeBonus(
+        400,
+        [
+          { season: '2026-27', weight: 1 },
+          { season: '2027-28', weight: 1 },
+        ],
+        '2026-27',
+        300
+      ).allocations
+    ).toEqual([
+      { season: '2026-27', amount: 200 },
+      { season: '2027-28', amount: 200 },
+    ]);
+  });
+
+  it('refuses a waiver larger than the bonus, a second waiver, or no bonus', () => {
+    const basis = basisFor(ledger());
+    const stated = basis.tradeBonus!.statedBonus;
+    expect(waiveTradeBonus(basis, stated + 1).ok).toBe(false);
+    expect(waiveTradeBonus(basis, 0).ok).toBe(false);
+    expect(waiveTradeBonus(basis, 1.5).ok).toBe(false);
+    const once = waiveTradeBonus(basis, 1);
+    if (!once.ok) throw new Error(once.error);
+    expect(waiveTradeBonus(once.basis, 1).ok).toBe(false);
+    expect(waiveTradeBonus({ ...basis, tradeBonus: undefined }, 1).ok).toBe(
+      false
+    );
+    const { allocationWeights: _weights, ...noWeights } = basis.tradeBonus!;
+    void _weights;
+    expect(waiveTradeBonus({ ...basis, tradeBonus: noWeights }, 1).ok).toBe(
+      false
+    );
+  });
+
+  function saveWith(waivedAmount: number) {
+    const payload = ledger();
+    const basis = basisFor(payload);
+    const sender = {
+      teamCode: 'BOS',
+      team: { players: [], contractEventLedgers: [payload] },
+    };
+    const receiver = {
+      teamCode: 'NYK',
+      team: {
+        players: [
+          {
+            player_id: PLAYER_ID,
+            name: 'Test Player',
+            contract: {
+              salariesByYear: [
+                { season: '2026-27', salary: 10_000_000, capHit: 10_000_000 },
+                { season: '2027-28', salary: 11_000_000, capHit: 11_000_000 },
+              ],
+            },
+          },
+        ],
+        contractEventLedgers: [] as ContractEventLedgerPayload[],
+      },
+    };
+    const error = recordTradeBonuses({
+      sentPlayerIds: new Set([PLAYER_ID]),
+      currentTeams: [
+        {
+          team: {
+            players: [
+              {
+                player_id: PLAYER_ID,
+                name: 'Test Player',
+                governedTradeSalaryBasis: basis,
+                [GOVERNED_TRADE_BONUS_LEDGER_FIELD]: payload,
+              },
+            ],
+          },
+        },
+      ],
+      teamUpdates: [sender, receiver],
+      transactionId: 'executeTrade_1',
+      recordedAt: '2026-12-16T10:00:00.000Z',
+      waivedAmounts: new Map([[PLAYER_ID, waivedAmount]]),
+    });
+    return { basis, error, receiver };
+  }
+
+  it('saves the reduced bonus and names the waiver on the Contract history', () => {
+    const { basis, error, receiver } = saveWith(1_000_000);
+    expect(error).toBeNull();
+    const expected = waiveTradeBonus(basis, 1_000_000);
+    if (!expected.ok) throw new Error(expected.error);
+    const rows = receiver.team.players[0].contract.salariesByYear as Record<
+      string,
+      unknown
+    >[];
+    const [first, second] = expected.basis.tradeBonus!.allocations;
+    expect(rows[0]).toMatchObject({
+      tradeBonus: first.amount,
+      capHit: 10_000_000 + first.amount,
+    });
+    expect(rows[1]).toMatchObject({
+      tradeBonus: second.amount,
+      capHit: 11_000_000 + second.amount,
+    });
+    const event = receiver.team.contractEventLedgers[0].events.find(
+      (entry) => entry.eventKind === 'amendment'
+    )!;
+    expect(event.canonLeafIds).toContain('CBA2-A04.5');
+    expect(JSON.stringify(event.resultingState.evidence)).toContain(
+      'governed-trade-bonus-waiver-v1:1000000'
+    );
+  });
+
+  it('saves nothing for a fully waived bonus', () => {
+    const { basis, error, receiver } = saveWith(
+      basisFor(ledger()).tradeBonus!.statedBonus
+    );
+    expect(basis.tradeBonus!.statedBonus).toBeGreaterThan(0);
+    expect(error).toBeNull();
+    expect(receiver.team.contractEventLedgers).toEqual([]);
+    expect(receiver.team.players[0].contract.salariesByYear[0]).toEqual({
+      season: '2026-27',
+      salary: 10_000_000,
+      capHit: 10_000_000,
+    });
+  });
+
+  it('refuses to save a waiver larger than the bonus', () => {
+    const { error } = saveWith(999_999_999);
+    expect(error).toContain('waiver');
   });
 });

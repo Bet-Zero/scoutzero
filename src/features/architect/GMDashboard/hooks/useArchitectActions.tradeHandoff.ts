@@ -126,6 +126,9 @@ export function buildTradeExecutionHandoff(
         normalizeDraftSelectionTeamAliases
       ),
       salaryMatchingElection: t.salaryMatchingElection ?? null,
+      ...(t.tradeBonusWaivers?.length
+        ? { tradeBonusWaivers: t.tradeBonusWaivers }
+        : {}),
       cashSent: t.cashSent ?? 0,
       cashToTeamId: t.cashToTeamId
         ? resolveTeamCode(t.cashToTeamId) || t.cashToTeamId

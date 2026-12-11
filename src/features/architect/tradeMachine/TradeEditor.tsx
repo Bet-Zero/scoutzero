@@ -141,6 +141,7 @@ export const TradeEditor = ({
     clearInjectedDevSntPlayers,
     setSalaryMatchingElection,
     setCashConsideration,
+    setTradeBonusWaiver,
     // Phase 16.3: Expose init error for UI error surfacing
     initError,
     // Phase 17: Active team count for multi-team destination logic
@@ -823,7 +824,9 @@ export const TradeEditor = ({
     // TMAPPLY-02: in-flight guard against double-submit
     if (isApplying) return;
     if (selectedTradeTeamCount < 2 || !hasStagedTradeAssets) {
-      toast.error('Add a player, draft asset, or cash consideration to the trade.');
+      toast.error(
+        'Add a player, draft asset, or cash consideration to the trade.'
+      );
       return;
     }
     if (!hasCurrentValidation) {
@@ -1300,6 +1303,10 @@ export const TradeEditor = ({
                   cashToTeamId={t.cashToTeamId ?? null}
                   onCashConsiderationChange={(cashSent, cashToTeamId) =>
                     setCashConsideration(idx, cashSent, cashToTeamId)
+                  }
+                  tradeBonusWaivers={t.tradeBonusWaivers ?? []}
+                  onTradeBonusWaiverChange={(playerId, waivedAmount) =>
+                    setTradeBonusWaiver(idx, playerId, waivedAmount)
                   }
                 />
               </div>

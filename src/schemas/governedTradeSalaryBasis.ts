@@ -115,6 +115,19 @@ export const GovernedTradeSalaryBasisZ = z
         ),
         tradeYearAllocation: MoneyZ,
         maximumReduction: MoneyZ,
+        /** CBA2-A04.22 protected-share weight of each remaining Season. */
+        allocationWeights: z
+          .array(
+            z.strictObject({
+              season: NonEmptyStringZ,
+              weight: z.number().finite().nonnegative(),
+            })
+          )
+          .optional(),
+        /** CBA2-A04.9 limit on the trade-year allocation; null when none applied. */
+        tradeYearRoom: MoneyZ.nullable().optional(),
+        /** CBA2-A04.5: part of the stated bonus the player gave up in this trade. */
+        waivedAmount: MoneyZ.int().positive().optional(),
       })
       .optional(),
     /** Named SIMULATION assumptions this result depends on (for example the trade deadline). */

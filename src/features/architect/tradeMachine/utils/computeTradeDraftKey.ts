@@ -32,6 +32,7 @@ interface TradeDraftTeamLike extends UnknownRecord {
   salaryMatchingElection?: TradeSalaryMatchingElection | null;
   cashSent?: number | null;
   cashToTeamId?: string | null;
+  tradeBonusWaivers?: Array<{ playerId: string; waivedAmount: number }> | null;
 }
 
 interface TradeDraftKeyParams {
@@ -111,7 +112,13 @@ export function computeTradeDraftKey({
           ? ''
           : `:cash=${cashSent}:${cashToTeamId}`;
 
-      return `${teamId}:${playerIds}:${entitlementIds}:${salaryPath}${cash}`;
+      const waivers = (t.tradeBonusWaivers ?? [])
+        .map((waiver) => `${waiver.playerId}=${waiver.waivedAmount}`)
+        .sort()
+        .join(',');
+      const bonusWaivers = waivers ? `:waive=${waivers}` : '';
+
+      return `${teamId}:${playerIds}:${entitlementIds}:${salaryPath}${cash}${bonusWaivers}`;
     })
     .sort() // Sort team parts for consistency regardless of order
     .join('|');

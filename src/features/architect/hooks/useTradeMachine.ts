@@ -19,6 +19,7 @@ import {
   isUnknownRecord,
   hasTeamSlot,
   pruneRemovedMinimumAcquisitions,
+  pruneRemovedTradeBonusWaivers,
 } from './useTradeMachine.helpers';
 // TM_DATAWARN_UI_E1: Data validation utilities
 import { extractUsedTpeIds } from '@/features/architect/utils/tradeMachine/utils/tradeExportUtils';
@@ -242,6 +243,11 @@ export const useTradeMachine = (
     );
   }, [incomingAssets]);
 
+  // A trade-bonus waiver leaves with its player.
+  useEffect(() => {
+    setTeams((previous) => pruneRemovedTradeBonusWaivers(previous));
+  }, [teams]);
+
   const salaryOut = useMemo(
     () => teams.map((t) => getSalaryForYear(t.sends, yearKey)),
     [teams, yearKey]
@@ -308,6 +314,27 @@ export const useTradeMachine = (
     []
   );
 
+  const setTradeBonusWaiver = useCallback(
+    (teamIndex: number, playerId: string, waivedAmount: number | null) => {
+      setTeams((previous) =>
+        previous.map((slot, index) => {
+          if (index !== teamIndex) return slot;
+          const others = (slot.tradeBonusWaivers ?? []).filter(
+            (waiver) => waiver.playerId !== playerId
+          );
+          return {
+            ...slot,
+            tradeBonusWaivers:
+              waivedAmount && waivedAmount > 0
+                ? [...others, { playerId, waivedAmount }]
+                : others,
+          };
+        })
+      );
+    },
+    []
+  );
+
   const setCashConsideration = useCallback(
     (teamIndex: number, cashSent: number, cashToTeamId: string | null) => {
       setTeams((previous) =>
@@ -354,6 +381,7 @@ export const useTradeMachine = (
           .filter(isUnknownRecord),
         usedTradeExceptions: extractUsedTpeIds(t.sends),
         salaryMatchingElection: t.salaryMatchingElection ?? null,
+        tradeBonusWaivers: t.tradeBonusWaivers ?? [],
         cashSent: t.cashSent ?? 0,
         cashToTeamId: t.cashToTeamId ?? null,
       };
@@ -374,6 +402,7 @@ export const useTradeMachine = (
           sends: [] as UnknownRecord[],
           entitlementsOut: [] as UnknownRecord[],
           salaryMatchingElection: null,
+          tradeBonusWaivers: [],
           cashSent: 0,
           cashToTeamId: null,
         })
@@ -428,6 +457,7 @@ export const useTradeMachine = (
     clearInjectedDevSntPlayers,
     setSalaryMatchingElection,
     setCashConsideration,
+    setTradeBonusWaiver,
     // Expose ref getter for validatedAt (needed since ref doesn't trigger re-render)
     getValidatedAt: () => validatedAtRef.current,
     // Phase 16.3: Expose init error for UI error surfacing

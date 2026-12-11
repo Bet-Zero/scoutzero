@@ -310,3 +310,33 @@ export function pruneRemovedMinimumAcquisitions<
   });
   return changed ? next : slots;
 }
+
+type TradeBonusWaiverSlot = {
+  sends: ReadonlyArray<Record<string, unknown>>;
+  tradeBonusWaivers?: ReadonlyArray<{ playerId: string; waivedAmount: number }>;
+};
+
+/**
+ * A trade-bonus waiver names one of the team's outgoing players. Drops
+ * waivers whose player no longer goes out, returning the same array when
+ * nothing changed (so a React state update settles).
+ */
+export function pruneRemovedTradeBonusWaivers<T extends TradeBonusWaiverSlot>(
+  slots: T[]
+): T[] {
+  let changed = false;
+  const next = slots.map((slot) => {
+    const waivers = slot.tradeBonusWaivers;
+    if (!waivers?.length) return slot;
+    const sent = new Set(
+      slot.sends.map((player) =>
+        String(player.player_id ?? player.playerId ?? player.id ?? '')
+      )
+    );
+    const kept = waivers.filter((waiver) => sent.has(waiver.playerId));
+    if (kept.length === waivers.length) return slot;
+    changed = true;
+    return { ...slot, tradeBonusWaivers: kept };
+  });
+  return changed ? next : slots;
+}
