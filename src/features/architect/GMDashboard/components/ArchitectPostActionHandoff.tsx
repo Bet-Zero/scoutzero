@@ -18,12 +18,25 @@ interface Props {
   onNavigateToRoster: () => void;
   onNavigateToHistory: () => void;
   onDismiss: () => void;
+  /** The world's basketball date (YYYY-MM-DD). A world move happens on that
+   *  date, so it is shown instead of the moment the owner clicked. */
+  worldDate?: string | null;
 }
 
 const MAX_TEAM_CHIPS = 3;
 
 const formatHandoffDate = (iso: string | null): string | null => {
   if (!iso) return null;
+  // A bare date is a calendar day, not a UTC midnight: read it locally so
+  // it never shows as the day before.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    const [year, month, day] = iso.split('-').map(Number);
+    return new Date(year, month - 1, day).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  }
   const parsed = Date.parse(iso);
   if (!Number.isFinite(parsed)) {
     return iso.slice(0, 10) || null;
@@ -41,6 +54,7 @@ export const ArchitectPostActionHandoff = ({
   onNavigateToRoster,
   onNavigateToHistory,
   onDismiss,
+  worldDate = null,
 }: Props) => {
   if (!receipt) {
     return null;
@@ -51,7 +65,7 @@ export const ArchitectPostActionHandoff = ({
     0,
     receipt.changedTeamCodes.length - visibleTeams.length
   );
-  const formattedDate = formatHandoffDate(receipt.occurredAt);
+  const formattedDate = formatHandoffDate(worldDate || receipt.occurredAt);
   const hasCommittedEvidence = receipt.authority === 'committed-world';
 
   return (

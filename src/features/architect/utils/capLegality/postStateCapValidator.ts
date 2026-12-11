@@ -512,13 +512,18 @@ function collectIncompleteSalaryBooks({
     ['apronTeamSalary', getApronTeamSalaryFromTotals(totals)],
     ['taxSalary', getTaxSalaryFromTotals(totals)],
   ] as const;
+  const bookNames = {
+    teamSalary: 'Team Salary',
+    apronTeamSalary: 'Apron Team Salary',
+    taxSalary: 'Tax Salary',
+  } as const;
   for (const [book, value] of books) {
     if (value === null) {
       warnings.push({
         code: 'SALARY_BOOK_NEEDS_INPUT',
         teamCode,
         path: `afterTotalsByTeam.${teamCode}.${book}`,
-        message: `Team ${teamCode} has a partial post-state receipt because ${book} is not complete.`,
+        message: `${teamCode}'s ${bookNames[book]} after this trade isn't fully known yet, so this part of the result is incomplete.`,
         actual: totals[book],
       });
     }

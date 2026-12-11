@@ -1662,7 +1662,7 @@ test('exact-head Trade Machine produces a retained governed apron Trade Receipt'
   await expect(hardCapBanner).toContainText('Hard Capped');
   await expect(hardCapBanner).toContainText('2nd Apron');
   await expect(hardCapBanner).toContainText(
-    'Transaction Restrictions Table Row I hard cap for Salary Cap Year 2027.'
+    'Hard-capped at the Second Apron for Salary Cap Year 2027, because of an earlier move (restriction row I).'
   );
   await expect(hardCapBanner).not.toContainText(
     'malformed or version-incompatible'
@@ -1711,7 +1711,7 @@ test('exact-head Trade Machine produces a retained governed apron Trade Receipt'
         .first()
     ).toBeVisible({ timeout: 30_000 });
     await expect(
-      page.getByText(/Transaction Restrictions Table Row I/)
+      page.getByText(/restriction row I\)/)
     ).toHaveCount(0);
     await page.screenshot({
       path: foreignLedgerScreenshotPath,
@@ -1846,7 +1846,7 @@ test('exact-head Trade Machine produces a retained governed apron Trade Receipt'
   );
   await expect(childHardCapBanner).toContainText('Hard Capped');
   await expect(childHardCapBanner).toContainText(
-    'Transaction Restrictions Table Row I hard cap for Salary Cap Year 2027.'
+    'Hard-capped at the Second Apron for Salary Cap Year 2027, because of an earlier move (restriction row I).'
   );
   await expect(childHardCapBanner).not.toContainText(
     'malformed or version-incompatible'

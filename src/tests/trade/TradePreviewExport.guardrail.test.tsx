@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import React, { createRef } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import {
   cleanup,
   fireEvent,
@@ -467,7 +475,7 @@ describe('E99 TradeExportCapture guardrails', () => {
     expect(screen.getByText('2028 R1')).toBeInTheDocument();
     expect(screen.getByText('BADGE')).toBeInTheDocument();
     expect(screen.getByText('formatted terms')).toBeInTheDocument();
-    expect(screen.getByText('CURRENCY:5000000')).toBeInTheDocument();
+    expect(screen.getByText('+$5,000,000')).toBeInTheDocument();
     expect(
       screen.getByText(
         'Salaries shown are base contract values. Matching values for trade legality may differ (BYC, trade kicker, poison pill adjustments).'
@@ -500,5 +508,31 @@ describe('E99 TradeExportCapture guardrails', () => {
 
     expect(screen.getByText('Trade Failed')).toBeInTheDocument();
     expect(screen.queryByText('Trade Passed')).not.toBeInTheDocument();
+  });
+
+  it('dates a world trade on its basketball date and flags warnings', () => {
+    getYearsRemainingMock.mockReturnValue(1);
+    onTestFinished(() => {
+      getYearsRemainingMock.mockReturnValue(3);
+    });
+    render(
+      <TradeExportCapture
+        teams={buildTeams()}
+        previewAuthority={buildPreviewAuthority(true)}
+        snapshotValidationDetails={buildSnapshotValidationDetails()}
+        yearKey="2027-28"
+        date={new Date('2026-12-11T12:00:00.000Z')}
+        asOfDate="2026-12-08"
+        withWarnings
+      />
+    );
+
+    // The world's date, read as a local date: never today, never a day off.
+    expect(screen.getByText('December 8, 2026')).toBeInTheDocument();
+    expect(screen.queryByText('December 11, 2026')).not.toBeInTheDocument();
+    expect(screen.getByText('SALARY:7500000 • 1 yr')).toBeInTheDocument();
+    expect(screen.getByTestId('trade-export-status')).toHaveTextContent(
+      'Trade Passed with Warnings'
+    );
   });
 });

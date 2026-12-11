@@ -712,6 +712,24 @@ describe('Stage 2B — ArchitectPostActionHandoff', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('dates a world move on the world date, not the click time', () => {
+    render(
+      <ArchitectPostActionHandoff
+        receipt={makeReceipt({ occurredAt: '2026-12-11T00:30:00.000Z' })}
+        onNavigateToCapSheet={vi.fn()}
+        onNavigateToRoster={vi.fn()}
+        onNavigateToHistory={vi.fn()}
+        onDismiss={vi.fn()}
+        worldDate="2026-12-08"
+      />
+    );
+
+    // Read as a calendar day, so no timezone shows it as Dec 7.
+    expect(screen.getByTestId('post-action-handoff-date')).toHaveTextContent(
+      'Dec 8, 2026'
+    );
+  });
+
   it('marks a local-only receipt as local and does not offer History', () => {
     const onNavigateToHistory = vi.fn();
     render(

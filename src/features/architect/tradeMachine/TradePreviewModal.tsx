@@ -13,6 +13,8 @@ const TradePreviewModal = ({
   yearKey,
   simulationNotice,
   swapProgram,
+  asOfDate,
+  withWarnings,
 }: TradePreviewModalProps) => {
   const exportRef = useRef<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(0.6);
@@ -60,6 +62,8 @@ const TradePreviewModal = ({
           yearKey={yearKey}
           simulationNotice={simulationNotice}
           swapProgram={swapProgram}
+          asOfDate={asOfDate}
+          withWarnings={withWarnings}
         />
       </div>
       <div
@@ -92,6 +96,8 @@ const TradePreviewModal = ({
               yearKey={yearKey}
               simulationNotice={simulationNotice}
               swapProgram={swapProgram}
+              asOfDate={asOfDate}
+              withWarnings={withWarnings}
             />
             <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-30">
               <button
