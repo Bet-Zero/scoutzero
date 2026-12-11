@@ -1,0 +1,297 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  computeTradeBonusAllocation,
+  regularSeasonDaysEarned,
+} from '@/features/architect/utils/tradeMachine/utils/tradeBonusAllocation';
+import { findUnsavedTradeBonus } from '@/features/architect/utils/mutationPipeline.compute.trade';
+import type {
+  ContractSalaryTerm,
+  GovernedContractTerms,
+} from '@/schemas/governedContractState';
+
+const NONE = { value: null, status: 'unknown' } as never;
+
+function row(
+  season: string,
+  salary: number,
+  extra: Partial<ContractSalaryTerm> = {}
+): ContractSalaryTerm {
+  return {
+    season,
+    salary,
+    capHit: salary,
+    guaranteed: true,
+    guaranteedAmount: salary,
+    option: null,
+    optionHolder: null,
+    optionUsed: null,
+    optionDecisionDate: NONE,
+    optionDecisionDeadline: NONE,
+    tradeBonus: null,
+    incentives: { likely: null, unlikely: null, criteriaEvidence: 'unknown' },
+    guaranteeSchedule: [],
+    voidedByExtension: null,
+    voidedOn: NONE,
+    ...extra,
+  };
+}
+
+function terms(
+  salaries: ContractSalaryTerm[],
+  extra: Partial<GovernedContractTerms> = {}
+): GovernedContractTerms {
+  return {
+    contractType: 'Veteran',
+    isExtension: false,
+    isRookieScale: false,
+    signedUsing: 'Bird Rights',
+    signingTeam: 'MIN',
+    salaries,
+    bonuses: { tradeKickerPercent: 15 },
+    endSeason: salaries[salaries.length - 1]?.season ?? null,
+    startSeason: salaries[0]?.season ?? null,
+    ...extra,
+  } as GovernedContractTerms;
+}
+
+// 2026-27 Regular Season: Oct 20 to Apr 11 = 174 days.
+const SEASON = {
+  salaryCapYear: 2027,
+  regularSeasonOpening: '2026-10-20',
+  regularSeasonClosing: '2027-04-11',
+};
+
+function run(
+  contract: GovernedContractTerms,
+  overrides: Partial<Parameters<typeof computeTradeBonusAllocation>[0]> = {}
+) {
+  const current = contract.salaries.find((entry) => entry.season === '2026-27');
+  return computeTradeBonusAllocation({
+    terms: contract,
+    teamId: 'MIN',
+    asOfDate: '2026-07-15',
+    salaryCap: 164_961_000,
+    yearsOfService: 12,
+    tradeYearSalary: current?.salary ?? 0,
+    tradeYearUnlikelyBonus: 0,
+    ...SEASON,
+    ...overrides,
+  });
+}
+
+describe('regularSeasonDaysEarned', () => {
+  it('counts Regular Season days before the trade date', () => {
+    expect(
+      regularSeasonDaysEarned('2026-07-15', '2026-10-20', '2027-04-11')
+    ).toEqual({ earned: 0, total: 174 });
+    expect(
+      regularSeasonDaysEarned('2026-10-21', '2026-10-20', '2027-04-11')
+    ).toEqual({ earned: 1, total: 174 });
+    expect(
+      regularSeasonDaysEarned('2027-06-01', '2026-10-20', '2027-04-11')
+    ).toEqual({ earned: 174, total: 174 });
+  });
+});
+
+describe('computeTradeBonusAllocation', () => {
+  it('returns none without a trade bonus', () => {
+    const result = run(
+      terms([row('2026-27', 30_000_000)], {
+        bonuses: { tradeKickerPercent: null },
+      })
+    );
+    expect(result.status).toBe('none');
+  });
+
+  it('pays 15% of remaining Base Compensation, excluding an unexercised Player Option, all in the trade year when fully protected', () => {
+    // Randle-like: 2026-27 and a 2027-28 Player Option.
+    const contract = terms([
+      row('2025-26', 30_000_000),
+      row('2026-27', 31_000_000),
+      row('2027-28', 32_000_000, { option: 'PO', optionHolder: 'player' }),
+    ]);
+    const result = run(contract);
+    expect(result).toMatchObject({
+      status: 'ready',
+      percent: 15,
+      calculationBasis: 31_000_000,
+      statedBonus: 4_650_000,
+      tradeYearAllocation: 4_650_000,
+      maximumReduction: 0,
+      allocations: [
+        { season: '2026-27', amount: 4_650_000 },
+        { season: '2027-28', amount: 0 },
+      ],
+      assumptionIds: ['regular-season-daily-earning', 'trade-bonus-not-waived'],
+    });
+  });
+
+  it('prorates the current season by Regular Season days and splits by protected share', () => {
+    const contract = terms([
+      row('2026-27', 17_400_000),
+      row('2027-28', 20_000_000, {
+        guaranteed: false,
+        guaranteedAmount: 10_000_000,
+      }),
+    ]);
+    // 87 of 174 days earned: half of 2026-27 remains.
+    const result = run(contract, { asOfDate: '2027-01-15' });
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready') return;
+    expect(result.calculationBasis).toBe(8_700_000 + 20_000_000);
+    expect(result.statedBonus).toBe(4_305_000);
+    // Weights 1 : 0.5.
+    expect(result.allocations).toEqual([
+      { season: '2026-27', amount: 2_870_000 },
+      { season: '2027-28', amount: 1_435_000 },
+    ]);
+  });
+
+  it('pays nothing when the Contract was signed by another team (already traded)', () => {
+    const result = run(
+      terms([row('2026-27', 30_000_000)], { signingTeam: 'NYK' })
+    );
+    expect(result).toEqual({
+      status: 'none',
+      assumptionIds: ['trade-bonus-prior-trade'],
+    });
+  });
+
+  it.each([
+    [
+      'an out-of-range percentage',
+      terms([row('2026-27', 1)], { bonuses: { tradeKickerPercent: 0.15 } }),
+      'between 1% and 15%',
+    ],
+    [
+      'no signing team',
+      terms([row('2026-27', 1)], { signingTeam: null }),
+      'no signing team',
+    ],
+    [
+      'a sign-and-trade',
+      terms([row('2026-27', 1)], { signedUsing: 'Sign-and-Trade' }),
+      'second trade',
+    ],
+    [
+      'a Rookie Scale Contract',
+      terms([row('2026-27', 1)], { isRookieScale: true }),
+      '120%',
+    ],
+    [
+      'an Early Termination Option',
+      terms([row('2026-27', 1), row('2027-28', 1, { option: 'ETO' })]),
+      'Early Termination',
+    ],
+    [
+      'a guarantee schedule',
+      terms([row('2026-27', 1, { guaranteeSchedule: [{}] as never })]),
+      'no exact protection',
+    ],
+  ])('needs input for %s', (_label, contract, text) => {
+    const result = run(contract);
+    expect(result.status).toBe('needs-input');
+    if (result.status === 'needs-input')
+      expect(result.reasons.join(' ')).toContain(text);
+  });
+
+  it('needs input when the signing team is not a team code', () => {
+    const result = run(terms([row('2026-27', 1)], { signingTeam: 'team-MIN' }));
+    expect(result.status).toBe('needs-input');
+  });
+
+  it('needs input for a signed Extension that has not started', () => {
+    const contract = terms([row('2026-27', 1)]);
+    const extension = terms([row('2027-28', 1)], { isExtension: true });
+    const result = run(contract, { relatedContracts: [contract, extension] });
+    expect(result.status).toBe('needs-input');
+  });
+
+  // CBA2-SC-005(i): YOS 6, Cap $164,961,000, prior Salary $40M, pre-bonus
+  // Salary $41M, stated bonus $2M -> reduced to $1M. YOS 10 -> no reduction.
+  // The record may lag one season, so YOS 5 here means 5 or 6 at the trade.
+  function maximumCase(yearsOfService: number) {
+    // 2026-27 is $41M; a $13,333,334 basis at 15% gives a $2M stated bonus.
+    const contract = terms([
+      row('2025-26', 40_000_000),
+      row('2026-27', 13_333_334, { guaranteed: true }),
+    ]);
+    return run(contract, {
+      yearsOfService,
+      tradeYearSalary: 41_000_000,
+    });
+  }
+
+  it('reduces the trade-year bonus to the maximum (SC-005(i) P+)', () => {
+    const result = maximumCase(5);
+    expect(result).toMatchObject({
+      status: 'ready',
+      statedBonus: 2_000_000,
+      tradeYearAllocation: 1_000_000,
+      maximumReduction: 1_000_000,
+    });
+  });
+
+  it('does not reduce at ten Years of Service (SC-005(i) P-)', () => {
+    const result = maximumCase(10);
+    expect(result).toMatchObject({
+      status: 'ready',
+      tradeYearAllocation: 2_000_000,
+      maximumReduction: 0,
+    });
+  });
+
+  it('needs input when Years of Service sits on a band boundary', () => {
+    expect(maximumCase(6).status).toBe('needs-input');
+  });
+
+  it('needs input for a labeled contracted-percentage Contract under ten Years of Service', () => {
+    const contract = terms([row('2026-27', 20_000_000)], {
+      contractType: 'Rookie Scale Extension',
+    });
+    const result = run(contract, { yearsOfService: 5 });
+    expect(result.status).toBe('needs-input');
+  });
+
+  it('needs input without the Salary Cap when the bonus could pass 25% of it', () => {
+    const result = run(terms([row('2026-27', 30_000_000)]), {
+      salaryCap: null,
+    });
+    expect(result.status).toBe('needs-input');
+  });
+});
+
+describe('findUnsavedTradeBonus', () => {
+  const sends = [{ sends: [{ player_id: 'randle' }] }];
+  const teamWith = (statedBonus: number) => [
+    {
+      team: {
+        players: [
+          {
+            player_id: 'randle',
+            name: 'Julius Randle',
+            governedTradeSalaryBasis: { tradeBonus: { statedBonus } },
+          },
+          {
+            player_id: 'other',
+            governedTradeSalaryBasis: { tradeBonus: { statedBonus: 9 } },
+          },
+        ],
+      },
+    },
+  ];
+
+  it('refuses to save a trade that pays a trade bonus', () => {
+    expect(findUnsavedTradeBonus(sends, teamWith(4_650_000))).toContain(
+      'Julius Randle'
+    );
+  });
+
+  it('allows a trade with no bonus paid, and ignores players not traded', () => {
+    expect(findUnsavedTradeBonus(sends, teamWith(0))).toBeNull();
+    expect(
+      findUnsavedTradeBonus([{ sends: [] }], teamWith(4_650_000))
+    ).toBeNull();
+  });
+});

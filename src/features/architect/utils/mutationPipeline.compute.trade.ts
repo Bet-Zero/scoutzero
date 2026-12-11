@@ -172,6 +172,14 @@ export function computeTradeResult({
     };
   });
 
+  // CBA2-A04.15: a paid trade bonus becomes Salary on the receiving team's
+  // Contract. Until that write exists, a trade that pays one is not saved.
+  const tradeBonusError = findUnsavedTradeBonus(
+    tradeTeams,
+    currentState.teams as ReadonlyArray<{ team?: unknown }>
+  );
+  if (tradeBonusError) return { success: false, error: tradeBonusError };
+
   // A traded player's contract history goes with him.
   moveTradedContractHistories(
     teamUpdates as Parameters<typeof moveTradedContractHistories>[0],
@@ -1194,6 +1202,43 @@ export function computeTradeResult({
     // Phase 56: Pass through the provided validated context (created externally)
     _validatedTradeContext: validatedContext,
   };
+}
+
+/**
+ * Names the first traded player whose live salary authority pays a trade
+ * bonus, or returns null. Saving the bonus onto the receiving Contract is a
+ * later step, so such a trade is checked but not saved yet.
+ */
+export function findUnsavedTradeBonus(
+  tradeTeams: ReadonlyArray<{ sends?: ReadonlyArray<unknown> | null }>,
+  currentTeams: ReadonlyArray<{ team?: unknown }>
+): string | null {
+  const sentIds = new Set(
+    tradeTeams.flatMap((teamTrade) =>
+      (teamTrade.sends || []).flatMap((sent) => {
+        const row = sent as Record<string, unknown>;
+        const id = row.player_id ?? row.playerId ?? row.id;
+        return id == null ? [] : [String(id)];
+      })
+    )
+  );
+  for (const entry of currentTeams) {
+    const players = (entry.team as { players?: unknown } | undefined)?.players;
+    if (!Array.isArray(players)) continue;
+    for (const player of players as Record<string, unknown>[]) {
+      const id = player.player_id ?? player.playerId ?? player.id;
+      if (id == null || !sentIds.has(String(id))) continue;
+      const basis = player.governedTradeSalaryBasis as
+        | { tradeBonus?: { statedBonus?: unknown } | null }
+        | undefined;
+      const stated = basis?.tradeBonus?.statedBonus;
+      if (typeof stated === 'number' && stated > 0) {
+        const name = String(player.name ?? player.displayName ?? id);
+        return `${name}'s trade bonus ($${stated.toLocaleString('en-US')}) is checked but cannot be saved yet. Saving trades that pay a trade bonus comes in a later update.`;
+      }
+    }
+  }
+  return null;
 }
 
 /**

@@ -44,6 +44,10 @@ import {
 import { getWorldMetadata } from '@/features/architect/utils/worldManager.core';
 import { getLeague } from '@/features/architect/utils/teamLoader';
 import { isTwoWayTradePlayer } from './twoWayTradeSalary';
+import {
+  computeTradeBonusAllocation,
+  TRADE_BONUS_LEAVES,
+} from './tradeBonusAllocation';
 import { governingCalendarDate } from '../../governedSeason/governedTime';
 import { simulationTradeDeadline } from '@/features/architect/utils/governedSeason/simulationTradeDeadline';
 
@@ -403,8 +407,11 @@ function computeReadyBasis({
   relatedContracts = [],
   amendmentContracts,
   historicalContracts = [],
+  yearsOfService,
 }: {
   historicalContracts?: TradeTimingContext['historicalContracts'];
+  /** bio.experience for the CBA2-A04.9 trade-bonus maximum. */
+  yearsOfService?: unknown;
   relatedContracts?: readonly GovernedContractState['terms'][];
   amendmentContracts?: readonly GovernedContractState['terms'][];
   draftYear?: unknown;
@@ -487,11 +494,6 @@ function computeReadyBasis({
   // A zero/one-YOS Minimum uplift (CBA2-C07.3) changes Apron Team Salary,
   // not the Salary used for matching. The team's books carry it, and the
   // trade moves that row with the player (tradeMinimumUplift.ts).
-  if (Number(state.terms.bonuses.tradeKickerPercent ?? 0) !== 0) {
-    reasons.push(
-      'This Contract has a trade bonus whose allocation is outside this governed tranche.'
-    );
-  }
   const evidence = GovernedTradeSalaryBasisEvidenceZ.safeParse(
     state.terms.tradeSalaryBasisEvidence
   );
@@ -797,6 +799,41 @@ function computeReadyBasis({
       leaves.push('CBA2-C06.1', 'CBA2-C06.2');
     }
   }
+  const tradeBonus =
+    salaryWithLikelyBonus === null
+      ? null
+      : computeTradeBonusAllocation({
+          terms: state.terms,
+          teamId,
+          salaryCapYear,
+          asOfDate,
+          regularSeasonOpening: opening,
+          regularSeasonClosing: closing,
+          salaryCap: salaryCapAtTrade,
+          yearsOfService:
+            typeof yearsOfService === 'number' &&
+            Number.isInteger(yearsOfService) &&
+            yearsOfService >= 0
+              ? yearsOfService
+              : null,
+          tradeYearSalary: salaryWithLikelyBonus,
+          tradeYearUnlikelyBonus: unlikelyBonus ?? 0,
+          relatedContracts,
+        });
+  if (tradeBonus?.status === 'needs-input') reasons.push(...tradeBonus.reasons);
+  if (tradeBonus?.status === 'ready') {
+    if (twoWay || poisonPillIncomingSalary !== null) {
+      reasons.push(
+        'This Contract has both a trade bonus and a special incoming Salary (Two-Way or poison pill); that case needs input.'
+      );
+    } else {
+      leaves.push(...TRADE_BONUS_LEAVES);
+    }
+  }
+  const tradeBonusAssumptions =
+    tradeBonus && tradeBonus.status !== 'needs-input'
+      ? tradeBonus.assumptionIds
+      : [];
   if (reasons.length > 0 || currentSalary === null || outgoingSalary === null) {
     return unavailable({
       status: 'needs-input',
@@ -842,7 +879,23 @@ function computeReadyBasis({
     method,
     currentSalary: salaryWithLikelyBonus,
     outgoingSalary,
-    incomingSalary: twoWay ? 0 : salaryWithLikelyBonus,
+    // CBA2-A04.8 / A04.15: the trade-year allocation joins the receiver's Salary.
+    incomingSalary: twoWay
+      ? 0
+      : salaryWithLikelyBonus! +
+        (tradeBonus?.status === 'ready' ? tradeBonus.tradeYearAllocation : 0),
+    ...(tradeBonus?.status === 'ready'
+      ? {
+          tradeBonus: {
+            percent: tradeBonus.percent,
+            calculationBasis: tradeBonus.calculationBasis,
+            statedBonus: tradeBonus.statedBonus,
+            allocations: tradeBonus.allocations,
+            tradeYearAllocation: tradeBonus.tradeYearAllocation,
+            maximumReduction: tradeBonus.maximumReduction,
+          },
+        }
+      : {}),
     poisonPillIncomingSalary,
     ...(twoWay
       ? { twoWayContractEndYear: toEndYear(state.terms.endSeason) }
@@ -868,6 +921,7 @@ function computeReadyBasis({
               ? ['minimum-stacking-classification']
               : []),
             ...(hasPerformanceBonus ? ['bonus-classification-as-labeled'] : []),
+            ...tradeBonusAssumptions,
           ],
         }
       : {}),
@@ -903,6 +957,8 @@ export function resolveGovernedTradeSalaryBasis(input: {
   acquisitionHistory?: unknown;
   /** The extension extended a Rookie Scale Contract proper (CBA VII §7(b)). */
   rookieScaleExtension?: boolean;
+  /** bio.experience for the CBA2-A04.9 trade-bonus maximum. */
+  yearsOfService?: unknown;
 }): GovernedTradeSalaryBasis {
   if (!isDateOnly(input.asOfDate)) {
     throw new Error(
@@ -927,6 +983,7 @@ export function resolveGovernedTradeSalaryBasis(input: {
     salaryCapAtTrade: input.salaryCapAtTrade ?? null,
     acquisitionHistory: input.acquisitionHistory,
     draftYear: input.draftYear,
+    yearsOfService: input.yearsOfService,
     relatedContracts: input.relatedContracts,
     amendmentContracts: input.amendmentContracts,
   });
@@ -1102,7 +1159,9 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
         (player) =>
           [
             resolveTradeSalaryBasisPlayerId(player),
-            player.bio as { draftYear?: unknown } | undefined,
+            player.bio as
+              | { draftYear?: unknown; experience?: unknown }
+              | undefined,
           ] as const
       )
     )
@@ -1140,6 +1199,7 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
         salaryCapYear,
         salaryCapAtTrade,
         draftYear: rosterBios.get(playerId)?.draftYear,
+        yearsOfService: rosterBios.get(playerId)?.experience,
         relatedContracts: relatedContractsByPlayer.get(playerId),
         amendmentContracts: amendmentContractsByPlayer.get(playerId),
         historicalContracts: historicalRelease?.contracts
