@@ -591,6 +591,26 @@ describe('Stage 2B — useArchitectPostActionReceipt', () => {
     expect(result.current.generation).toBe(1);
   });
 
+  it('stamps the world date at publish and keeps it when the date moves', () => {
+    const { result, rerender } = renderHook(
+      ({ worldDate }) => useArchitectPostActionReceipt('world_1:LAL', worldDate),
+      { initialProps: { worldDate: '2026-12-08' as string | null } }
+    );
+    const base = makeReceipt();
+
+    act(() => result.current.publish(base));
+    rerender({ worldDate: '2026-12-20' });
+
+    // Stored on the receipt, so remounting the strip (e.g. collapsing and
+    // reopening the activity rail) can't re-date it either.
+    expect(result.current.receipt?.worldDate).toBe('2026-12-08');
+
+    act(() =>
+      result.current.publish({ ...base, kind: 'seasonAdvance' })
+    );
+    expect(result.current.receipt?.worldDate).toBeUndefined();
+  });
+
   it('replaces the prior receipt on a subsequent publish', () => {
     const { result } = renderHook(() => useArchitectPostActionReceipt());
     act(() => {
@@ -715,57 +735,20 @@ describe('Stage 2B — ArchitectPostActionHandoff', () => {
   it('dates a world move on the world date, not the click time', () => {
     render(
       <ArchitectPostActionHandoff
-        receipt={makeReceipt({ occurredAt: '2026-12-11T00:30:00.000Z' })}
+        receipt={makeReceipt({
+          occurredAt: '2026-12-11T00:30:00.000Z',
+          worldDate: '2026-12-08',
+        })}
         onNavigateToCapSheet={vi.fn()}
         onNavigateToRoster={vi.fn()}
         onNavigateToHistory={vi.fn()}
         onDismiss={vi.fn()}
-        worldDate="2026-12-08"
       />
     );
 
     // Read as a calendar day, so no timezone shows it as Dec 7.
     expect(screen.getByTestId('post-action-handoff-date')).toHaveTextContent(
       'Dec 8, 2026'
-    );
-  });
-
-  it('keeps the date a move happened on when the world date moves later', () => {
-    const receipt = makeReceipt();
-    const props = {
-      onNavigateToCapSheet: vi.fn(),
-      onNavigateToRoster: vi.fn(),
-      onNavigateToHistory: vi.fn(),
-      onDismiss: vi.fn(),
-    };
-    const { rerender } = render(
-      <ArchitectPostActionHandoff
-        {...props}
-        receipt={receipt}
-        worldDate="2026-12-08"
-      />
-    );
-    rerender(
-      <ArchitectPostActionHandoff
-        {...props}
-        receipt={receipt}
-        worldDate="2026-12-20"
-      />
-    );
-    expect(screen.getByTestId('post-action-handoff-date')).toHaveTextContent(
-      'Dec 8, 2026'
-    );
-
-    // A new move is dated on the world date it happened on.
-    rerender(
-      <ArchitectPostActionHandoff
-        {...props}
-        receipt={makeReceipt({ eventId: 'evt_2' })}
-        worldDate="2026-12-20"
-      />
-    );
-    expect(screen.getByTestId('post-action-handoff-date')).toHaveTextContent(
-      'Dec 20, 2026'
     );
   });
 

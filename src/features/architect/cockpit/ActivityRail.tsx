@@ -822,11 +822,6 @@ export const ActivityRail = forwardRef<ActivityRailHandle, ActivityRailProps>(
                   onNavigateToRoster={onNavigateToRoster}
                   onNavigateToHistory={onNavigateReceiptHistory}
                   onDismiss={onDismissReceipt}
-                  worldDate={
-                    workspace.worldDate.status === 'available'
-                      ? workspace.worldDate.value
-                      : null
-                  }
                 />
                 {onNavigateToCompare ||
                 onNavigateToGuide ||

@@ -109,6 +109,9 @@ export interface ArchitectPostActionReceipt {
   actionType: string;
   eventId: string | null;
   occurredAt: string | null;
+  /** The world's basketball date (YYYY-MM-DD) when the move happened.
+   *  Stamped when the receipt is published, so it never moves afterwards. */
+  worldDate?: string | null;
   headline: string;
   changedTeamCodes: string[];
   primaryTeamCode: string | null;

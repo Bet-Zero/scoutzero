@@ -525,7 +525,8 @@ export const GMDashboard = () => {
     resolvedHistoryTeamCode,
   ].join(':');
   const postActionReceipt = useArchitectPostActionReceipt(
-    postActionReceiptScopeKey
+    postActionReceiptScopeKey,
+    typeof worldAsOfDate === 'string' ? worldAsOfDate : null
   );
   const {
     requestedHistoryEventDetail,

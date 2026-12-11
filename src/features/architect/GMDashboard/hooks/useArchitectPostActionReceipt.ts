@@ -22,13 +22,16 @@ export interface UseArchitectPostActionReceiptResult {
 }
 
 export function useArchitectPostActionReceipt(
-  scopeKey?: string | null
+  scopeKey?: string | null,
+  worldDate?: string | null
 ): UseArchitectPostActionReceiptResult {
   const [receipt, setReceipt] = useState<ArchitectPostActionReceipt | null>(
     null
   );
   const [generation, setGeneration] = useState(0);
   const lastScopeKeyRef = useRef<string | null | undefined>(scopeKey);
+  const worldDateRef = useRef<string | null>(worldDate ?? null);
+  worldDateRef.current = worldDate ?? null;
 
   useEffect(() => {
     if (scopeKey === undefined) {
@@ -46,7 +49,13 @@ export function useArchitectPostActionReceipt(
       if (!next) {
         return;
       }
-      setReceipt(next);
+      // Date the move on the world date it happened on. A season advance
+      // moves the date itself, so it keeps its own timestamp.
+      const stamped =
+        next.worldDate !== undefined || next.kind === 'seasonAdvance'
+          ? next
+          : { ...next, worldDate: worldDateRef.current };
+      setReceipt(stamped);
       setGeneration((prev) => prev + 1);
     },
     []
