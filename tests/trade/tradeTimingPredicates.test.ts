@@ -258,6 +258,38 @@ describe('recent veteran extension salary and raise predicates (A10.4/.5/.7)', (
       }).join()
     ).toContain('estimated average');
   });
+  it('ignores an unearned trade bonus but not incentives or an earned trade bonus (VII §8(f)(i))', () => {
+    const contract = {
+      ...extension(),
+      bonuses: { ...extension().bonuses, tradeKickerPercent: 15 },
+    };
+    expect(check(contract)).toEqual([]);
+    expect(
+      check({
+        ...contract,
+        salaries: contract.salaries.map((entry, index) =>
+          index === 0 ? { ...entry, tradeBonus: 500_000 } : entry
+        ),
+      }).join()
+    ).toContain('post-V1');
+    expect(
+      check({
+        ...contract,
+        salaries: contract.salaries.map((entry, index) =>
+          index === 0
+            ? {
+                ...entry,
+                incentives: {
+                  likely: 0,
+                  unlikely: 100_000,
+                  criteriaEvidence: 'known' as const,
+                },
+              }
+            : entry
+        ),
+      }).join()
+    ).toContain('post-V1');
+  });
   it('reads Regular Salary past an Unlikely Bonus but not a Likely Bonus (A10.4)', () => {
     const withBonus = (likely: number, unlikely: number) => ({
       ...row('2025-26', 10_000_000),
@@ -313,9 +345,11 @@ describe('recent veteran extension salary and raise predicates (A10.4/.5/.7)', (
     expect(
       check({ ...extension(), salaries: [row('2026-27', 12_000_000)] }).join()
     ).toContain('complete extended-term');
+    // An unearned trade bonus is not Salary or an Unlikely Bonus; the
+    // incentive and earned-bonus refusals are tested above.
     expect(
-      check({ ...extension(), bonuses: { tradeKickerPercent: 1 } }).join()
-    ).toContain('post-V1');
+      check({ ...extension(), bonuses: { tradeKickerPercent: 1 } })
+    ).toEqual([]);
     expect(
       check({
         ...extension(),

@@ -56,7 +56,8 @@ export function projectAmendmentTimingTerms(
       // would otherwise read as a Rookie Scale Extension.
       const predecessorTerms = predecessor?.resultingState.terms;
       const rookieScaleExtension =
-        predecessorTerms?.isRookieScale === true && predecessorTerms.isExtension !== true;
+        predecessorTerms?.isRookieScale === true &&
+        predecessorTerms.isExtension !== true;
       return {
         ...terms,
         signingDate,
@@ -75,6 +76,13 @@ export function projectAmendmentTimingTerms(
 
 const noBonuses = (terms: Terms) =>
   Number(terms.bonuses.tradeKickerPercent ?? 0) === 0 &&
+  terms.salaries.every(
+    (row) =>
+      !Number(row.tradeBonus ?? 0) &&
+      !Number(row.incentives.likely ?? 0) &&
+      !Number(row.incentives.unlikely ?? 0)
+  );
+const noIncentivesOrEarnedTradeBonus = (terms: Terms) =>
   terms.salaries.every(
     (row) =>
       !Number(row.tradeBonus ?? 0) &&
@@ -317,7 +325,10 @@ export function amendmentTradeRestrictions(
     `This recent extension needs ${detail} before trading within six calendar months (${end}; CBA2-A10.7).`,
   ];
   if (!complete) return needs('complete extended-term salaries and Seasons');
-  if (!noBonuses(terms))
+  // The test reads Salary and Unlikely Bonuses (VII §8(f)(i)). An unearned
+  // trade bonus is neither, so only Incentive Compensation and an earned
+  // trade bonus need the post-V1 check.
+  if (!noIncentivesOrEarnedTradeBonus(terms))
     return needs('incentive/trade-bonus eligibility (post-V1)');
   // With zero incentives, the salary and Regular Salary raise tests coincide.
   const firstSalary = rows[0].salary!;
