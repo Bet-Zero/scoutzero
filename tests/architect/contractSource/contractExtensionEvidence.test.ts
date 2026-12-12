@@ -14,7 +14,36 @@ const salaryRow = (season: string, salary: number) => ({
   incentives: { likely: 0, unlikely: 0 },
 });
 
-async function basePackage(lastRow: Record<string, unknown> = {}) {
+async function basePackage(
+  lastRow: Record<string, unknown> = {},
+  olderLastRow?: Record<string, unknown>
+) {
+  const older = olderLastRow ? await pageObservation(olderLastRow, '2026-11-01T09:00:00Z') : null;
+  const newer = await pageObservation(lastRow, '2026-11-14T09:00:00Z');
+  const input = {
+    releaseId: 'fixture-release',
+    releaseVersion: 1,
+    supersedes: null,
+    effectiveAt: '2026-11-14T09:28:06.158Z',
+    salaryCapYear: 2027,
+    observations: [...(older ? [older] : []), newer],
+  };
+  const releaseDigest = await sha256Digest(canonicalStringify(contractSourceReleaseDigestMaterial(input)));
+  const release = buildContractSourceRelease({ ...input, releaseDigest });
+  const artifact = JSON.stringify(release);
+  return {
+    classification: 'SIMULATION',
+    contractRelease: {
+      descriptor: {
+        releaseId: release.releaseId, releaseVersion: 1, releaseDigest,
+        artifactSha256: `sha256:${'0'.repeat(64)}`, filename: 'private-simulation-contract-release.json',
+      },
+      artifact,
+    },
+  } as Record<string, unknown>;
+}
+
+async function pageObservation(lastRow: Record<string, unknown>, observedAt: string) {
   const artifactContent = JSON.stringify({
     playerId: 'player_one',
     teamCode: 'LAL',
@@ -31,32 +60,12 @@ async function basePackage(lastRow: Record<string, unknown> = {}) {
     version: '1.0',
   });
   const artifactSha256 = await sha256Digest(artifactContent);
-  const input = {
-    releaseId: 'fixture-release',
-    releaseVersion: 1,
-    supersedes: null,
-    effectiveAt: '2026-11-14T09:28:06.158Z',
-    salaryCapYear: 2027,
-    observations: [{
-      observationId: `salaryswish:player_one:${artifactSha256.slice(-12)}`,
-      artifactPath: 'retained/player_one.json', artifactSha256,
-      sourceProvider: 'SalarySwish', sourceRecordVersion: '1.0',
-      observedAt: '2026-11-14T09:00:00Z', playerId: 'player_one', teamId: 'LAL', artifactContent,
-    }],
-  };
-  const releaseDigest = await sha256Digest(canonicalStringify(contractSourceReleaseDigestMaterial(input)));
-  const release = buildContractSourceRelease({ ...input, releaseDigest });
-  const artifact = JSON.stringify(release);
   return {
-    classification: 'SIMULATION',
-    contractRelease: {
-      descriptor: {
-        releaseId: release.releaseId, releaseVersion: 1, releaseDigest,
-        artifactSha256: `sha256:${'0'.repeat(64)}`, filename: 'private-simulation-contract-release.json',
-      },
-      artifact,
-    },
-  } as Record<string, unknown>;
+    observationId: `salaryswish:player_one:${artifactSha256.slice(-12)}`,
+    artifactPath: `retained/player_one-${observedAt.slice(0, 10)}.json`, artifactSha256,
+    sourceProvider: 'SalarySwish', sourceRecordVersion: '1.0',
+    observedAt, playerId: 'player_one', teamId: 'LAL', artifactContent,
+  };
 }
 
 const data = {
@@ -211,6 +220,19 @@ describe('owner-recorded contract corrections', () => {
     onlyRow.corrections[0].changes = onlyRow.corrections[0].changes.slice(0, 2);
     const result = await withExtensionEvidence(fixed, { ...data, contractCorrections: onlyRow });
     expect(releaseOf(result.financial).supplements.contractCorrections).toBeUndefined();
+  });
+
+  it('reads only the newest page: a later page that fixed the figures drops the correction', async () => {
+    const onlyRow = corrections();
+    onlyRow.corrections[0].changes = onlyRow.corrections[0].changes.slice(0, 2);
+    // An older retained page still shows the wrong figures.
+    const fixedLater = await basePackage({ salary: 11500000, capHit: 11500000 }, {});
+    const result = await withExtensionEvidence(fixedLater, { ...data, contractCorrections: onlyRow });
+    expect(releaseOf(result.financial).supplements.contractCorrections).toBeUndefined();
+    // The other way round, the newest page still needs it.
+    const wrongLater = await basePackage({}, { salary: 11500000, capHit: 11500000 });
+    const pending = await withExtensionEvidence(wrongLater, { ...data, contractCorrections: onlyRow });
+    expect(releaseOf(pending.financial).supplements.contractCorrections).toBeDefined();
   });
 
   it('stops when the correction names no contract page', async () => {

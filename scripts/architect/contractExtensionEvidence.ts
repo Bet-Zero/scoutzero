@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import {
   buildContractSourceRelease,
   contractSourceReleaseDigestMaterial,
+  selectedObservations,
 } from '../../src/features/architect/utils/contractSource/contractSourceReleaseBuilder';
 import { verifyContractSourceRelease } from '../../src/features/architect/utils/contractSource/contractSourceRelease';
 import {
@@ -66,7 +67,9 @@ export function pendingContractCorrections(
   file: ContractCorrectionsFile
 ): ContractCorrection[] {
   return correctionsFor(file.corrections, 'contract-pages').filter((correction) => {
-    const pages = release.observations
+    // Only the page each record is built from counts; older retained pages
+    // may still show the figures a later collection fixed.
+    const pages = selectedObservations(release.observations)
       .filter((observation) => observation.playerId === correction.playerId)
       .map((observation) => JSON.parse(observation.artifactContent)[correction.contractPath])
       .filter((contract) => contract && typeof contract === 'object');
@@ -75,7 +78,7 @@ export function pendingContractCorrections(
         `Contract correction for ${correction.playerId} (${correction.contractPath}) matches no contract page.`
       );
     const states = new Set(pages.map((contract) => contractCorrectionState(contract, correction)));
-    if (states.has('conflict') || states.size > 1)
+    if (states.has('conflict'))
       throw new Error(
         `Contract correction for ${correction.playerId} (${correction.contractPath}) conflicts with the contract pages.`
       );

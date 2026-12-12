@@ -234,6 +234,24 @@ describe('contract corrections in the team books', () => {
     ).toThrow(/matches no rostered contract/);
   });
 
+  it('stops when the copies of a contract in the books disagree', () => {
+    const input = financial();
+    const lal = (input.teams as Record<string, ReturnType<typeof team>>).LAL;
+    const fixed = applyContractCorrections(
+      lal.players[0].contract,
+      'player_one',
+      'contract',
+      [correction()]
+    );
+    lal.activeContracts = [
+      { ...lal.activeContracts[0], contract: fixed },
+      lal.activeContracts[1],
+    ];
+    expect(() => withContractCorrections(input, [correction()])).toThrow(
+      /books disagree/
+    );
+  });
+
   it('ignores a correction to the contract records only', () => {
     const input = financial();
     expect(

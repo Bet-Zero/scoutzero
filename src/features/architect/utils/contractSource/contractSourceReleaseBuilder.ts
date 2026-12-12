@@ -727,7 +727,8 @@ function supplementFacts<T>(observation: ContractSupplementObservation): T {
   return parsed as T;
 }
 
-function selectedObservations(
+/** Each player's newest contract page: the one their records are built from. */
+export function selectedObservations(
   observations: readonly ContractSourceObservation[]
 ): ContractSourceObservation[] {
   const byPlayer = new Map<string, ContractSourceObservation[]>();

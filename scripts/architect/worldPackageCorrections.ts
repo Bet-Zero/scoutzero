@@ -17,6 +17,7 @@
  */
 import {
   applyContractCorrections,
+  contractCorrectionState,
   correctionsFor,
   type ContractCorrection,
 } from '../../src/features/architect/utils/contractSource/contractCorrections';
@@ -208,6 +209,29 @@ export function withContractCorrections(
           return next;
         })
       : list;
+
+  // Every copy of a contract in a team's books must be in the same state, so
+  // the totals move once, by the change the copies share.
+  for (const [code, team] of Object.entries(teams)) {
+    const baseline = team.baseline as JsonObject | undefined;
+    const copies = [
+      ...ROSTER_LISTS.flatMap((key) => (Array.isArray(team[key]) ? (team[key] as JsonObject[]) : [])),
+      ...(Array.isArray(baseline?.roster) ? (baseline!.roster as unknown[]) : []).filter(
+        (entry): entry is JsonObject => !!entry && typeof entry === 'object'
+      ),
+    ];
+    for (const correction of corrections) {
+      const states = new Set(
+        copies
+          .filter((entry) => entryPlayerId(entry) === correction.playerId && entry[correction.contractPath])
+          .map((entry) => contractCorrectionState(entry[correction.contractPath], correction))
+      );
+      if (states.has('conflict') || states.size > 1)
+        throw new Error(
+          `The copies of ${correction.playerId}'s contract in ${code}'s books disagree with its correction.`
+        );
+    }
+  }
 
   const nextTeams: Record<string, JsonObject> = {};
   for (const [code, team] of Object.entries(teams)) {
