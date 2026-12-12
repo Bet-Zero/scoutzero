@@ -221,6 +221,28 @@ describe('computeTradeBonusAllocation', () => {
       expect(result.reasons.join(' ')).toContain('CBA2-A04.25');
   });
 
+  it('needs input when a signed Extension adds a trade bonus to a Contract without one (A04.19)', () => {
+    const contract = terms([row('2026-27', 1)], {
+      bonuses: { tradeKickerPercent: null },
+    });
+    const extension = terms([row('2027-28', 1)], {
+      isExtension: true,
+      bonuses: { tradeKickerPercent: 10 },
+    });
+    const result = run(contract, { relatedContracts: [contract, extension] });
+    expect(result.status).toBe('needs-input');
+    if (result.status === 'needs-input')
+      expect(result.reasons.join(' ')).toContain('CBA2-A04.19');
+    // Without the Extension's bonus there is nothing to allocate.
+    const plain = terms([row('2027-28', 1)], {
+      isExtension: true,
+      bonuses: { tradeKickerPercent: null },
+    });
+    expect(run(contract, { relatedContracts: [contract, plain] }).status).toBe(
+      'none'
+    );
+  });
+
   it('uses only the original term when the signed Extension records no trade bonus (A04.11, A04.24)', () => {
     const contract = terms([
       row('2026-27', 20_000_000, { guaranteed: true }),
