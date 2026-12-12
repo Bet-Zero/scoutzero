@@ -47,7 +47,40 @@ export type MaxContractPercentagesFile = {
 
 const MAX_PERCENTS = new Set([25, 30, 35]);
 
-type Page = { startSeason?: unknown; salariesByYear?: unknown };
+type Page = {
+  startSeason?: unknown;
+  salariesByYear?: unknown;
+  statedMaxPercent?: unknown;
+};
+
+/**
+ * Stops when a page that records the "Max" tags tags other Seasons than the
+ * file, or states another percentage than the file's first Max Season.
+ */
+function pageAgrees(page: Page, entry: MaxContractPercentage, label: string) {
+  const rows = (
+    Array.isArray(page.salariesByYear) ? page.salariesByYear : []
+  ) as {
+    season?: unknown;
+    maxSalary?: unknown;
+  }[];
+  if (rows.some((row) => 'maxSalary' in row)) {
+    const tagged = rows
+      .filter((row) => row.maxSalary === true)
+      .map((row) => String(row.season));
+    if (tagged.join(',') !== entry.maxSeasons.join(','))
+      throw new Error(
+        `Maximum-contract percentage for ${label} lists Max Seasons [${entry.maxSeasons.join(', ')}], but the contract page tags [${tagged.join(', ')}].`
+      );
+  }
+  if (
+    typeof page.statedMaxPercent === 'number' &&
+    page.statedMaxPercent !== entry.percent
+  )
+    throw new Error(
+      `Maximum-contract percentage for ${label} is ${entry.percent}, but the contract page states ${page.statedMaxPercent}.`
+    );
+}
 
 function pagesOf(release: ContractSourceRelease) {
   return selectedObservations(release.observations).map(
@@ -97,6 +130,14 @@ export function maxPercentCorrections(
 
   return file.contracts.flatMap((entry): ContractCorrection[] => {
     const label = `${entry.playerId} (${entry.contractPath} from ${entry.startSeason})`;
+    const found = pages.find((raw) => raw.playerId === entry.playerId)?.[
+      entry.contractPath
+    ] as Page | undefined;
+    const page =
+      found && found.startSeason === entry.startSeason ? found : null;
+    // A page collected after the scraper learned the "Max" tags carries them
+    // (and the note's percentage): the file must agree with it.
+    if (page) pageAgrees(page, entry, label);
     if (!entry.maxSeasons.length) {
       if (entry.percent !== null)
         throw new Error(
@@ -112,10 +153,7 @@ export function maxPercentCorrections(
       throw new Error(
         `Maximum contract ${label} has Max Seasons but no collected percentage (25, 30 or 35) and source.`
       );
-    const page = pages.find((raw) => raw.playerId === entry.playerId)?.[
-      entry.contractPath
-    ] as Page | undefined;
-    if (!page || page.startSeason !== entry.startSeason)
+    if (!page)
       throw new Error(
         `Maximum-contract percentage for ${label} matches no contract page.`
       );

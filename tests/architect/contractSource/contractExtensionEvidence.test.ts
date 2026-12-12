@@ -343,6 +343,25 @@ describe('collected maximum-contract percentages', () => {
     await expect(withExtensionEvidence(early, { ...data, maxPercentages: maxFile() })).resolves.toBeDefined();
   });
 
+  it('stops when a page with Max tags disagrees with the file', async () => {
+    // The newest page tags only 2026-27 as Max.
+    const tagged = await basePackage({ maxSalary: true });
+    await expect(
+      withExtensionEvidence(tagged, { ...data, maxPercentages: maxFile() })
+    ).rejects.toThrow(/the contract page tags \[2026-27\]/);
+    await expect(
+      withExtensionEvidence(tagged, {
+        ...data,
+        maxPercentages: maxFile({ maxSeasons: [], percent: null, percentSource: null }),
+      })
+    ).rejects.toThrow(/the contract page tags \[2026-27\]/);
+    const result = await withExtensionEvidence(tagged, {
+      ...data,
+      maxPercentages: maxFile({ maxSeasons: ['2026-27'] }),
+    });
+    expect(rowsOf(result.financial)[2].capPercent).toBe(25);
+  });
+
   it('records nothing for a listed contract without Max Seasons', async () => {
     const result = await withExtensionEvidence(await basePackage(), {
       ...data,
