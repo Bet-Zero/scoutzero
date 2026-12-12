@@ -1,4 +1,5 @@
 {
+  "git": { "deploymentEnabled": false },
   "functions": {
     "api/architect/world.ts": {
       "maxDuration": 120,

@@ -269,6 +269,14 @@ describe('actual change rather than feature responsibility', () => {
       'tests/tooling/claudeIndependentReview.node-test.ts',
     ]);
   });
+  it('checks even a Vercel-only change keeps Git deployments off for every branch', async () => {
+    const plan = await selectTestPlan(['vercel.json'], {
+      discover: async () => empty(),
+    });
+    expect(plan.selected.node).toContain('tests/runTestsByDiff.test.ts');
+    const config = JSON.parse(readFileSync('vercel.json', 'utf8'));
+    expect(config.git?.deploymentEnabled).toBe(false);
+  });
   it('runs the full suite for dependency or runner-script changes, not helper scripts', async () => {
     const base = JSON.stringify(
       {

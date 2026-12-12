@@ -11,6 +11,14 @@ check here first. Nothing listed below is lost: every removed or replaced file
 is still in git history, and any AI can bring it back on request ("restore
 `<file>` as it was before the November 22, 2026 workflow cleanup").
 
+## December 12, 2026 — intentional website releases
+
+Automatic builds used up the Vercel allowance shared with NBA Tools.
+`AGENTS.md` now directs agents to batch reviewed merges, request protected
+Previews only as needed and verify the released site. The previous merge-to-live
+instructions remain in git history. Existing CI, review, Firebase approval and
+starting snapshot publication rules still apply.
+
 ## December 6, 2026: starting snapshots publish on their own
 
 **Why.** Each update of Architect's starting data took six manual steps: a

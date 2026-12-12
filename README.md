@@ -10,7 +10,7 @@ AI agents working on this repository: start with [AGENTS.md](AGENTS.md).
 - **Tailwind CSS 3** for styling
 - **Zod** schemas in `src/schemas/` as the data contracts
 - **Firebase**: Firestore (data), Auth (sign-in) and Cloud Functions (trusted server work)
-- **Vercel** hosts the website; merging to `main` updates the live site
+- **Vercel** hosts [batched website releases](docs/operations/CLOUD_DEVELOPMENT.md#website-releases) from reviewed commits on `main`
 - **Vitest** and **Playwright** for tests
 
 ## Repository Structure
