@@ -64,7 +64,10 @@ function pageAgrees(page: Page, entry: MaxContractPercentage, label: string) {
     season?: unknown;
     maxSalary?: unknown;
   }[];
-  if (rows.some((row) => 'maxSalary' in row)) {
+  // The new scraper writes statedMaxPercent on every contract (null when
+  // the note states none) and maxSalary only on tagged rows: a contract
+  // with the field and no tagged row has no Max Season.
+  if ('statedMaxPercent' in page || rows.some((row) => 'maxSalary' in row)) {
     const tagged = rows
       .filter((row) => row.maxSalary === true)
       .map((row) => String(row.season));

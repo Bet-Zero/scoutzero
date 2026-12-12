@@ -362,6 +362,26 @@ describe('collected maximum-contract percentages', () => {
     expect(rowsOf(result.financial)[2].capPercent).toBe(25);
   });
 
+  it('stops when a newly collected page has lost every Max tag', async () => {
+    const page = await basePackage();
+    const release = releaseOf(page);
+    const observation = release.observations[0];
+    const raw = JSON.parse(observation.artifactContent);
+    raw.contract.statedMaxPercent = null;
+    observation.artifactContent = JSON.stringify(raw);
+    observation.artifactSha256 = await sha256Digest(observation.artifactContent);
+    const input = { ...release };
+    delete input.releaseDigest;
+    const rebuilt = buildContractSourceRelease({
+      ...input,
+      releaseDigest: await sha256Digest(canonicalStringify(contractSourceReleaseDigestMaterial(input))),
+    });
+    (page.contractRelease as { artifact: string }).artifact = JSON.stringify(rebuilt);
+    await expect(withExtensionEvidence(page, { ...data, maxPercentages: maxFile() })).rejects.toThrow(
+      /the contract page tags \[\]/
+    );
+  });
+
   it('records nothing for a listed contract without Max Seasons', async () => {
     const result = await withExtensionEvidence(await basePackage(), {
       ...data,
