@@ -277,7 +277,35 @@ export function computeTradeBonusAllocation(input: {
 }): TradeBonusAllocation {
   const { terms } = input;
   const raw = terms.bonuses.tradeKickerPercent;
-  if (raw === null || raw === 0) return { status: 'none', assumptionIds: [] };
+  if (raw === null || raw === 0) {
+    // A signed Extension that has not started can add a trade bonus to a
+    // Contract without one; it is payable on the first trade after the
+    // Extension, including one before the extended term (CBA2-A04.19).
+    const contractEnd = toEndYear(terms.endSeason);
+    const addedByExtension = (input.relatedContracts ?? []).some((other) => {
+      const signed = other.signingDate?.value?.slice(0, 10) ?? null;
+      const percent = other.bonuses.tradeKickerPercent;
+      return (
+        other !== terms &&
+        other.isExtension === true &&
+        (toEndYear(other.startSeason) ?? 0) > input.salaryCapYear &&
+        (contractEnd === null ||
+          (toEndYear(other.endSeason) ?? 0) > contractEnd) &&
+        (signed === null || signed <= input.asOfDate) &&
+        percent !== null &&
+        percent !== undefined &&
+        percent !== 0
+      );
+    });
+    return addedByExtension
+      ? {
+          status: 'needs-input',
+          reasons: [
+            'A signed Extension that has not started yet adds a trade bonus, payable on the first trade after it (CBA2-A04.19, A04.25 to A04.27); that case needs input.',
+          ],
+        }
+      : { status: 'none', assumptionIds: [] };
+  }
   const reasons: string[] = [];
   if (!Number.isFinite(raw) || raw < 1 || raw > 15) {
     return {

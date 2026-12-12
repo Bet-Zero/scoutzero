@@ -110,6 +110,71 @@
         { "season": "2026-27", "field": "guaranteedAmount", "from": 0, "to": 8237880 },
         { "field": "guaranteedValue", "from": 15226960, "to": 23464840 }
       ]
+    },
+    {
+      "playerId": "georges_niang",
+      "contractPath": "contract",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): Niang signed a one-year minimum at the 10+ YOS amount, $3,876,529 (other trackers agree); the page's $3,876,528 is $1 short. Cap hit stays the two-YOS $2,449,421.",
+      "changes": [
+        { "season": "2026-27", "field": "salary", "from": 3876528, "to": 3876529 },
+        { "field": "totalValue", "from": 3876528, "to": 3876529 },
+        { "field": "averageAnnualValue", "from": 3876528, "to": 3876529 }
+      ]
+    },
+    {
+      "playerId": "amen_thompson",
+      "contractPath": "contract",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): the 10% trade bonus is on Amen Thompson's Rookie Scale Extension, not his Rookie Scale Contract.",
+      "changes": [
+        { "field": "tradeKicker", "from": 10, "to": null }
+      ]
+    },
+    {
+      "playerId": "amen_thompson",
+      "contractPath": "futureContract",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): the 10% trade bonus is on Amen Thompson's Rookie Scale Extension, not his Rookie Scale Contract.",
+      "changes": [
+        { "field": "tradeKicker", "from": null, "to": 10 }
+      ]
+    },
+    {
+      "playerId": "cason_wallace",
+      "contractPath": "contract",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): the 5% trade bonus is on Cason Wallace's Rookie Scale Extension, not his Rookie Scale Contract.",
+      "changes": [
+        { "field": "tradeKicker", "from": 5, "to": null }
+      ]
+    },
+    {
+      "playerId": "cason_wallace",
+      "contractPath": "futureContract",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): the 5% trade bonus is on Cason Wallace's Rookie Scale Extension, not his Rookie Scale Contract.",
+      "changes": [
+        { "field": "tradeKicker", "from": null, "to": 5 }
+      ]
+    },
+    {
+      "playerId": "victor_wembanyama",
+      "contractPath": "contract",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): the 15% trade bonus is on Victor Wembanyama's Rookie Scale Extension, not his Rookie Scale Contract.",
+      "changes": [
+        { "field": "tradeKicker", "from": 15, "to": null }
+      ]
+    },
+    {
+      "playerId": "victor_wembanyama",
+      "contractPath": "futureContract",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): the 15% trade bonus is on Victor Wembanyama's Rookie Scale Extension, not his Rookie Scale Contract.",
+      "changes": [
+        { "field": "tradeKicker", "from": null, "to": 15 }
+      ]
     }
   ]
 }
