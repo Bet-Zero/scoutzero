@@ -1343,6 +1343,8 @@ describe('governed poison-pill incoming basis', () => {
     expect(fixed.poisonPillIncomingSalary).toBe(19_000_000);
     expect(fixed.canonLeafIds).toContain('CBA2-A03.5');
     expect(fixed.assumptionIds).toContain('rookie-extension-fixed-salary');
+    // The acquiring Team takes on the extended Seasons too.
+    expect(fixed.contractSeasonsRemaining).toBe(4);
 
     // Not yet signed at the world date: no poison pill.
     const unsigned = check(
@@ -1350,6 +1352,7 @@ describe('governed poison-pill incoming basis', () => {
     );
     expect(unsigned.status).toBe('ready');
     expect(unsigned.poisonPillIncomingSalary).toBeNull();
+    expect(unsigned.contractSeasonsRemaining).toBe(1);
 
     // A first Salary at 25% of the Cap may be a percentage of a future Cap.
     const maximum = check(extension([41_240_250, 44_539_470]));

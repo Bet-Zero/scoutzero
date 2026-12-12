@@ -434,17 +434,39 @@ function isMinimumExceptionContract(
   );
 }
 
+/**
+ * Seasons left on the player's contract, including a signed Extension the
+ * starting data keeps as its own record: the acquiring Team takes on its
+ * years too (exception term limits, tradeSalaryMatchingPaths.ts).
+ */
 function contractSeasonsRemaining(
   terms: GovernedContractState['terms'],
-  salaryCapYear: number
+  salaryCapYear: number,
+  relatedContracts: readonly GovernedContractState['terms'][] = [],
+  asOfDate?: string
 ): { contractSeasonsRemaining?: number } {
-  const remaining = terms.salaries.filter((row) => {
-    const endYear = toEndYear(row.season);
-    return (
-      !row.voidedByExtension && endYear != null && endYear >= salaryCapYear
-    );
-  }).length;
-  return remaining > 0 ? { contractSeasonsRemaining: remaining } : {};
+  const signedExtensions = relatedContracts.filter((related) => {
+    if (related === terms || related.isExtension !== true) return false;
+    const signed = ['date', 'instant'].includes(related.signingDate.precision)
+      ? related.signingDate.value?.slice(0, 10)
+      : null;
+    return Boolean(signed) && (!asOfDate || signed! <= asOfDate);
+  });
+  const seasons = new Set(
+    [terms, ...signedExtensions].flatMap((contract) =>
+      contract.salaries
+        .filter((row) => {
+          const endYear = toEndYear(row.season);
+          return (
+            !row.voidedByExtension &&
+            endYear != null &&
+            endYear >= salaryCapYear
+          );
+        })
+        .map((row) => row.season)
+    )
+  );
+  return seasons.size > 0 ? { contractSeasonsRemaining: seasons.size } : {};
 }
 
 function hasNonzeroTradeBonus(row: ContractSalaryTerm): boolean {
@@ -1415,7 +1437,12 @@ function computeReadyBasis({
     isMinimumExceptionContract(state.terms, relatedContracts, asOfDate)
       ? { minimumExceptionAcquisition: true }
       : {}),
-    ...contractSeasonsRemaining(state.terms, salaryCapYear),
+    ...contractSeasonsRemaining(
+      state.terms,
+      salaryCapYear,
+      relatedContracts,
+      asOfDate
+    ),
     aggregationFacts,
     ...(deadline
       ? {
