@@ -1445,7 +1445,11 @@ function computeReadyBasis({
     (method === 'ordinary-protection' || method === 'january-8-deemed-full') &&
     outgoingSalary === currentSalary &&
     !twoWay &&
-    poisonPillIncomingSalary === null
+    // A pending Extension's poison-pill average already counts a recorded
+    // bonus (pendingRookieExtensionPoisonPill), so the outgoing Salary may
+    // count it too; an inferred one stays out.
+    (poisonPillIncomingSalary === null ||
+      (pendingPoisonPill !== null && recordedTradeBonus(currentRow) !== null))
   ) {
     const earlierTradeBonus = earlierTradeBonusInCapHit(
       state.terms,

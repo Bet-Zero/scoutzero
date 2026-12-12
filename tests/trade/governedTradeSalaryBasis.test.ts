@@ -1626,6 +1626,47 @@ describe('governed poison-pill incoming basis', () => {
     const mismatch = resolve(amended(3_608_744, 0));
     expect(mismatch.status).toBe('needs-input');
     expect(mismatch.reasons.join(' ')).toContain('does not match its cap hit');
+    // A bonus the earlier trade paid into this Season counts on both sides.
+    const paidNow = makeResultingState({
+      ...state(
+        [
+          {
+            ...row('2026-27', 10_000_000),
+            tradeBonus: 1_000_000,
+            capHit: 11_000_000,
+          },
+        ],
+        {
+          isRookieScale: true,
+          signingDate: '2023-07-05',
+          signingTeam: 'OTH',
+        }
+      ),
+    });
+    paidNow.terms = {
+      ...paidNow.terms,
+      startSeason: '2023-24',
+      endSeason: '2026-27',
+    };
+    const second = resolveGovernedTradeSalaryBasis({
+      contractState: paidNow,
+      contractManifest: manifest(paidNow),
+      relatedContracts: [amended(3_608_744, 3_608_744)],
+      draftYear: 2023,
+      draftPick: 4,
+      yearsOfService: 3,
+      calendar,
+      worldId: WORLD_ID,
+      teamId: TEAM_ID,
+      playerId: PLAYER_ID,
+      asOfDate: '2026-12-12',
+      salaryCapYear: YEAR,
+      salaryCapAtTrade: 164_961_000,
+    });
+    expect(second.status).toBe('ready');
+    expect(second.outgoingSalary).toBe(11_000_000);
+    // (11,000,000 + $208M + 5 x 3,608,744) / 6.
+    expect(second.poisonPillIncomingSalary).toBe(39_507_286);
   });
 
   it('uses 104.5% Cap, no Higher Max credit, and the over-maximum deemed amendment', () => {
