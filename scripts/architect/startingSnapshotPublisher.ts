@@ -33,10 +33,12 @@ import { type HoldRightsFile, withStartingRights } from './startingRights';
 import {
   correctWorldFinancialPackage,
   playersWithLastSeasonContract,
+  withContractCorrections,
   type YearsOfServiceRecord,
 } from './worldPackageCorrections';
 import {
   withExtensionEvidence,
+  type ContractCorrectionsFile,
   type NbaContractHistoryFile,
   type OptionDecisionsFile,
 } from './contractExtensionEvidence';
@@ -59,6 +61,8 @@ export type SnapshotData = {
   optionDecisions?: OptionDecisionsFile;
   /** scripts/architect/data/nba-hold-rights-<date>.json */
   holdRights?: HoldRightsFile;
+  /** scripts/architect/data/contract-corrections-<date>.json */
+  contractCorrections?: ContractCorrectionsFile;
 };
 
 async function readPackage(db: Firestore, kind: 'financial' | 'draft', digest: string) {
@@ -190,12 +194,18 @@ export async function prepareStartingSnapshot(args: {
     playersWithLastSeasonContract(args.data.june5Release, String(baseFinancialJson.seasonId))
   );
   assertNoPlaceholderHolds(corrected.financial);
+  // Owner-recorded contract corrections on the team books; the contract
+  // release gets the same ones in withExtensionEvidence below.
+  const contractCorrected = withContractCorrections(
+    corrected.financial,
+    args.data.contractCorrections?.corrections ?? []
+  );
   const yearsOfService = new Map(
     yearsOfServiceRecords.map((record) => [record.playerId, record.yearsOfService])
   );
   // Rights history for each current-Season cap hold (startingRights.ts).
   const withRights = args.data.holdRights
-    ? withStartingRights(corrected.financial, {
+    ? withStartingRights(contractCorrected.financial, {
         holdRights: args.data.holdRights,
         june5Release: args.data.june5Release,
         yearsOfService,
@@ -203,12 +213,13 @@ export async function prepareStartingSnapshot(args: {
           args.data.leagueSeason.salaryCaps[String(args.data.leagueSeason.signingSalaryCapYear)]
         ),
       })
-    : corrected.financial;
+    : contractCorrected.financial;
   const extended = await withExtensionEvidence(withRights, {
     history: refreshed?.contractHistory ?? args.data.contractHistory,
     yearsOfService,
     league: args.data.leagueSeason,
     optionDecisions: args.data.optionDecisions,
+    contractCorrections: args.data.contractCorrections,
   });
   const financialBytes = Buffer.from(JSON.stringify(extended.financial));
 
@@ -276,6 +287,7 @@ export async function prepareStartingSnapshot(args: {
       startSha256: publicStart.sha256,
       mleSlotsMoved: corrected.mleMoved.map((entry) => `${entry.team}:${entry.slot}`),
       rosteredYearsOfServiceChanged: corrected.yearsOfServiceChanges.length,
+      contractCorrections: contractCorrected.changes,
       contractReleaseRebuilt: extended.releaseChanged,
       contractsWithExtensionEvidence: extended.contractsWithEvidence,
       freeAgents: freeAgents.length,

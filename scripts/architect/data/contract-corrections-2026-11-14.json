@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "throughDate": "2026-11-14",
+  "recordedAt": "2026-12-12T12:00:00-05:00",
+  "note": "Contract figures the collected contract pages got wrong. Recorded from the owner (2026-12-12). Each correction lists every figure it changes with the page's value (from) and the right one (to); it applies only while the page still shows every 'from' value. The contract records and the team books were collected separately, so a correction may fix only one of them (appliesTo).",
+  "corrections": [
+    {
+      "playerId": "luka_doncic",
+      "contractPath": "contract",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): the 2026-27 Salary is $49,488,300, 30% of the official $164,961,000 Salary Cap; the pages' $51,033,600 is 30% of an earlier cap projection. The later Seasons keep the Contract's 8% raises on the corrected first Season ($3,959,064 a year), as the pages' figures do on theirs.",
+      "changes": [
+        { "season": "2026-27", "field": "salary", "from": 51033600, "to": 49488300 },
+        { "season": "2026-27", "field": "capHit", "from": 51033600, "to": 49488300 },
+        { "season": "2026-27", "field": "guaranteedAmount", "from": 51033600, "to": 49488300 },
+        { "season": "2027-28", "field": "salary", "from": 55116288, "to": 53447364 },
+        { "season": "2027-28", "field": "capHit", "from": 55116288, "to": 53447364 },
+        { "season": "2027-28", "field": "guaranteedAmount", "from": 55116288, "to": 53447364 },
+        { "season": "2028-29", "field": "salary", "from": 59198976, "to": 57406428 },
+        { "season": "2028-29", "field": "capHit", "from": 59198976, "to": 57406428 },
+        { "season": "2028-29", "field": "guaranteedAmount", "from": 59198976, "to": 57406428 },
+        { "field": "totalValue", "from": 165348864, "to": 160342092 },
+        { "field": "guaranteedValue", "from": 165348864, "to": 160342092 },
+        { "field": "averageAnnualValue", "from": 55116288, "to": 53447364 }
+      ]
+    },
+    {
+      "playerId": "braden_smith",
+      "contractPath": "contract",
+      "appliesTo": "contract-pages",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): Braden Smith is on a Two-Way Contract (signed as Two-Way, $0 cap hit).",
+      "changes": [
+        { "field": "contractType", "from": "ROOKIE CONTRACT", "to": "TWO-WAY" }
+      ]
+    },
+    {
+      "playerId": "braden_smith",
+      "contractPath": "contract",
+      "appliesTo": "team-books",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): Braden Smith is on a Two-Way Contract, not a Rookie Scale Contract.",
+      "changes": [
+        { "field": "contractType", "from": "ROOKIE CONTRACT", "to": "TWO-WAY" },
+        { "field": "isRookieScale", "from": true, "to": false }
+      ]
+    },
+    {
+      "playerId": "devin_booker",
+      "contractPath": "contract",
+      "appliesTo": "contract-pages",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): the guaranteed figures above Salary are a data artifact; the Contract is fully guaranteed at its Salary.",
+      "changes": [
+        { "season": "2024-25", "field": "guaranteedAmount", "from": 49350000, "to": 49205800 },
+        { "season": "2025-26", "field": "guaranteedAmount", "from": 53298000, "to": 53142264 },
+        { "season": "2026-27", "field": "guaranteedAmount", "from": 57246000, "to": 57078728 },
+        { "season": "2027-28", "field": "guaranteedAmount", "from": 61194000, "to": 61015192 },
+        { "field": "guaranteedValue", "from": 221088000, "to": 220441984 }
+      ]
+    },
+    {
+      "playerId": "devin_booker",
+      "contractPath": "contract",
+      "appliesTo": "team-books",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): the Contract is fully guaranteed at its Salary.",
+      "changes": [
+        { "field": "guaranteedValue", "from": 221088000, "to": 220441984 }
+      ]
+    },
+    {
+      "playerId": "anthony_davis",
+      "contractPath": "contract",
+      "appliesTo": "contract-pages",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): the guaranteed figures above Salary are a data artifact; the Contract is fully guaranteed at its Salary.",
+      "changes": [
+        { "season": "2025-26", "field": "guaranteedAmount", "from": 57604893, "to": 54126450 },
+        { "season": "2026-27", "field": "guaranteedAmount", "from": 62213285, "to": 58456566 },
+        { "field": "guaranteedValue", "from": 182604860, "to": 175369698 }
+      ]
+    },
+    {
+      "playerId": "anthony_davis",
+      "contractPath": "contract",
+      "appliesTo": "team-books",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): the Contract is fully guaranteed at its Salary.",
+      "changes": [
+        { "field": "guaranteedValue", "from": 182604860, "to": 175369698 }
+      ]
+    }
+  ]
+}

@@ -71,7 +71,12 @@ export const ContractSourceObservationZ = z.strictObject({
  */
 export const ContractSupplementObservationZ = z.strictObject({
   observationId: NonEmptyStringZ,
-  kind: z.enum(['player-history', 'league-season', 'option-decisions']),
+  kind: z.enum([
+    'player-history',
+    'league-season',
+    'option-decisions',
+    'contract-corrections',
+  ]),
   artifactPath: NonEmptyStringZ,
   artifactSha256: Sha256Z,
   sourceProvider: NonEmptyStringZ,
@@ -88,6 +93,8 @@ export const ContractSourceSupplementsZ = z.strictObject({
   playerHistories: z.array(ContractSupplementObservationZ),
   /** Option decisions the contract pages missed; also turns on CBA option terms. */
   optionDecisions: ContractSupplementObservationZ.optional(),
+  /** Owner-recorded corrections to contract figures the pages got wrong (contractCorrections.ts). */
+  contractCorrections: ContractSupplementObservationZ.optional(),
 });
 
 export const ContractSourceBaselineRecordZ = z.strictObject({

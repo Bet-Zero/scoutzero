@@ -26,7 +26,8 @@
  *
  * - extension-trade-bonus-original-term: a signed Extension still to start
  *   that records no trade bonus leaves the original bonus off its years, so
- *   only the original term counts (A04.11, A04.24).
+ *   only the original term counts (A04.11, A04.24). Owner said in chat
+ *   (2026-12-12): this assumption is approved.
  *
  * Cases outside this ordinary path stay needs-input: Rookie Scale Contracts
  * (A04.4), Early Termination Options (A04.21), a signed Extension still to
