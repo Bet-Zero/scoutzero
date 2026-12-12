@@ -91,6 +91,13 @@ const TRADES: readonly SimulationAssumption[] = [
       'Some Contracts gain protection at the Team’s first Regular Season game. The record names the game, not its date, and Team schedules are not stored. Before the League’s opening day the protection has not started. From seven days after opening day every Team is treated as having played its first game, so the protection counts. In the first week it still needs input.',
   },
   {
+    id: 'minimum-scale-yearly-rounding',
+    area: 'Trades',
+    title: 'Minimum salary table rounding',
+    statement:
+      'Each season\u2019s Minimum Annual Salary Scale is the previous one grown by that season\u2019s Salary Cap increase, starting from the CBA\u2019s Exhibit C baseline and the 2022-23 Salary Cap of $123.655 million (CBA I \u00a71(jj)). The CBA does not say how to round, so each season\u2019s amounts are rounded to the whole dollar before the next increase. This reproduces the minimum amounts recorded in the contract data. The League repays a one-year Minimum Contract\u2019s Salary above the two-YOS minimum for players with three or more Years of Service (CBA2-C05.3), and that repayment is left out of the unearned Salary a trade can remove (CBA2-A03.12).',
+  },
+  {
     id: 'trade-bonus-not-waived',
     area: 'Trades',
     title: 'Trade bonus not waived',

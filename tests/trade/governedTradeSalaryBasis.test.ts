@@ -214,6 +214,7 @@ function resolve(
     extensionEffectiveAt?: string | null;
     salaryCapAtTrade?: number | null;
     rookieScaleExtension?: boolean;
+    yearsOfService?: number;
   } = {}
 ) {
   return resolveGovernedTradeSalaryBasis({
@@ -228,6 +229,7 @@ function resolve(
     asOfDate,
     salaryCapYear: YEAR,
     salaryCapAtTrade: options.salaryCapAtTrade,
+    yearsOfService: options.yearsOfService,
   });
 }
 
@@ -850,6 +852,59 @@ describe('governed ordinary Trade Machine salary basis', () => {
       'CBA2-A03.12',
       'CBA2-A03.1',
     ]);
+  });
+
+  describe('League reimbursement from the Minimum Annual Salary Scale', () => {
+    // 2026-27 nine-YOS and two-YOS minimums: $3,524,115 and $2,449,421.
+    const minimumState = (capHit = 2_449_421, salary = 3_524_115) => {
+      const minimumRow = row('2026-27', salary, 0, [
+        protectionStep('2027-01-10', salary),
+      ]);
+      minimumRow.capHit = capHit;
+      return state([minimumRow], {
+        signedUsing: 'Minimum Salary Exception',
+        contractLength: 1,
+        signingDate: '2026-07-10',
+      });
+    };
+
+    it('leaves the unearned League repayment out of the reducible Salary', () => {
+      const result = resolve(minimumState(), '2026-12-15', {
+        yearsOfService: 9,
+      });
+
+      // Earned 3,524,115 - floor(3,524,115 x 118 / 174) = 1,134,198; the
+      // $1,074,694 repayment's unearned part is floor(x 118 / 174) = 728,815.
+      expect(result.status).toBe('ready');
+      expect(result.outgoingSalary).toBe(1_863_013);
+      expect(result.canonLeafIds).toEqual(
+        expect.arrayContaining(['CBA2-A03.12', 'CBA2-C05.1', 'CBA2-C05.3'])
+      );
+      expect(result.assumptionIds).toEqual(
+        expect.arrayContaining([
+          'minimum-scale-yearly-rounding',
+          'regular-season-daily-earning',
+        ])
+      );
+    });
+
+    it('needs input below three Years of Service or off the scale', () => {
+      const twoYos = resolve(minimumState(2_449_421, 2_449_421), '2026-12-15', {
+        yearsOfService: 2,
+      });
+      expect(twoYos.status).toBe('needs-input');
+      expect(twoYos.reasons.join(' ')).toContain('fewer than three Years');
+
+      const wrongCapHit = resolve(minimumState(2_500_000), '2026-12-15', {
+        yearsOfService: 9,
+      });
+      expect(wrongCapHit.status).toBe('needs-input');
+      expect(wrongCapHit.reasons.join(' ')).toContain('does not match');
+
+      const noYos = resolve(minimumState(), '2026-12-15');
+      expect(noYos.status).toBe('needs-input');
+      expect(noYos.reasons.join(' ')).toContain('Years of Service');
+    });
   });
 
   it('does not invent trade-bonus treatment outside the tranche', () => {
