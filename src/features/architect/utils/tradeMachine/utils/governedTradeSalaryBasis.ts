@@ -793,17 +793,27 @@ function pendingRookieExtensionPoisonPill({
       'This Rookie Scale Extension may be a percentage of a future Salary Cap; the poison-pill Salary needs its contracted percentage (CBA2-A03.5, CBA2-A03.6).'
     );
   }
+  // A trade bonus an earlier saved trade recorded on a Season is Salary in
+  // that Season (CBA2-A04.15), so it stays in the average.
+  const earned = [currentRow, ...rows].map((row) =>
+    hasNonzeroTradeBonus(row) ? recordedTradeBonus(row) : 0
+  );
+  if (earned.some((amount) => amount === null))
+    return fail(
+      'A Season in the poison-pill average has a trade bonus that does not match its cap hit; the poison-pill Salary needs input (CBA2-A03.5).'
+    );
   const assumedCap = recorded
     ? salaryCap! * POISON_PILL_ASSUMED_CAP_MULTIPLIER
     : null;
-  const total = rows.reduce(
-    (sum, row) =>
-      sum +
-      (row.capPercent !== undefined
-        ? (assumedCap! * row.capPercent) / 100
-        : row.salary!),
-    currentRow.salary
-  );
+  const total =
+    rows.reduce(
+      (sum, row) =>
+        sum +
+        (row.capPercent !== undefined
+          ? (assumedCap! * row.capPercent) / 100
+          : row.salary!),
+      currentRow.salary
+    ) + earned.reduce<number>((sum, amount) => sum + amount!, 0);
   leaves.push('CBA2-A03.5');
   if (recorded) leaves.push('CBA2-A03.6', 'CBA2-A03.14');
   return {
@@ -1603,6 +1613,14 @@ function computeReadyBasis({
                   extension: {
                     firstSeason: tradeBonus.spanningExtension.startSeason,
                     ...extensionProof,
+                  },
+                }
+              : {}),
+            ...(poisonPillWithTradeBonus && pendingPoisonPill
+              ? {
+                  poisonPillBase: {
+                    total: pendingPoisonPill.total,
+                    seasons: pendingPoisonPill.seasons.length,
                   },
                 }
               : {}),

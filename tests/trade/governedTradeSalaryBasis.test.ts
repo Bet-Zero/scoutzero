@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { projectAmendmentTimingTerms } from '@/features/architect/utils/tradeMachine/utils/tradeSigningTiming';
+import { waiveTradeBonus } from '@/features/architect/utils/tradeMachine/utils/tradeBonusWaiver';
+import type { GovernedTradeSalaryBasis } from '@/schemas/governedTradeSalaryBasis';
 
 import type { ContractSalaryTerm } from '@/schemas/governedContractState';
 import type { GovernedCalendarResolution } from '@/features/architect/utils/governedSeason';
@@ -1553,6 +1555,77 @@ describe('governed poison-pill incoming basis', () => {
     });
     expect(unknownPick.status).toBe('needs-input');
     expect(unknownPick.reasons.join(' ')).toContain('120%');
+    // Waiving the whole bonus takes it out of the average too:
+    // (12,258,609 + $208M) / 6.
+    const waived = waiveTradeBonus(
+      result as GovernedTradeSalaryBasis,
+      21_652_466
+    );
+    expect(waived.ok).toBe(true);
+    if (waived.ok) {
+      expect(waived.basis.poisonPillIncomingSalary).toBe(36_709_768);
+    }
+  });
+
+  it('keeps a trade bonus an earlier trade recorded in the poison-pill average (CBA2-A04.15, A03.5)', () => {
+    // The same Contract after one trade: the bonus is on the extended
+    // Seasons and is not paid again.
+    const original = makeResultingState({
+      ...state([row('2026-27', 12_258_609)], {
+        isRookieScale: true,
+        signingDate: '2023-07-05',
+        signingTeam: 'OTH',
+      }),
+    });
+    original.terms = {
+      ...original.terms,
+      startSeason: '2023-24',
+      endSeason: '2026-27',
+    };
+    const salaries = [
+      35_862_069, 38_731_034, 41_600_000, 44_468_966, 47_337_931,
+    ];
+    const amended = (bonus: number, capHitExtra: number) => ({
+      ...state(
+        salaries.map((salary, index) => ({
+          ...row(`${2027 + index}-${String(28 + index).slice(-2)}`, salary),
+          tradeBonus: bonus,
+          capHit: salary + capHitExtra,
+        })),
+        {
+          isExtension: true,
+          isRookieScale: true,
+          signingDate: '2026-09-03',
+          signingTeam: 'OTH',
+          tradeKickerPercent: 10,
+        }
+      ).terms,
+      startSeason: '2027-28',
+      endSeason: '2031-32',
+    });
+    const resolve = (extension: ReturnType<typeof amended>) =>
+      resolveGovernedTradeSalaryBasis({
+        contractState: original,
+        contractManifest: manifest(original),
+        relatedContracts: [extension],
+        draftYear: 2023,
+        draftPick: 4,
+        yearsOfService: 3,
+        calendar,
+        worldId: WORLD_ID,
+        teamId: TEAM_ID,
+        playerId: PLAYER_ID,
+        asOfDate: '2026-12-12',
+        salaryCapYear: YEAR,
+        salaryCapAtTrade: 164_961_000,
+      });
+    const result = resolve(amended(3_608_744, 3_608_744));
+    expect(result.status).toBe('ready');
+    // (12,258,609 + $208M + 5 x 3,608,744) / 6.
+    expect(result.poisonPillIncomingSalary).toBe(39_717_054);
+    const mismatch = resolve(amended(3_608_744, 0));
+    expect(mismatch.status).toBe('needs-input');
+    expect(mismatch.reasons.join(' ')).toContain('does not match its cap hit');
   });
 
   it('uses 104.5% Cap, no Higher Max credit, and the over-maximum deemed amendment', () => {

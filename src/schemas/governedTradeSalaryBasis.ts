@@ -143,6 +143,16 @@ export const GovernedTradeSalaryBasisZ = z
             stateDigest: z.string().regex(/^fnv1a64:[0-9a-f]{16}$/),
           })
           .optional(),
+        /**
+         * The poison-pill average before this trade's bonus (CBA2-A03.5):
+         * Salaries summed over its Seasons, so a waiver can recompute it.
+         */
+        poisonPillBase: z
+          .strictObject({
+            total: z.number().finite().nonnegative(),
+            seasons: z.number().int().min(2),
+          })
+          .optional(),
       })
       .optional(),
     /** Named SIMULATION assumptions this result depends on (for example the trade deadline). */
