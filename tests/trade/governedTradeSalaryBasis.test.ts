@@ -523,8 +523,26 @@ describe('governed ordinary Trade Machine salary basis', () => {
     expect(result.proof?.stateDigest).toBe(contractState.stateDigest);
   });
 
-  it('fails closed when partially protected in-season Salary lacks exact earned compensation', () => {
-    const result = resolve(
+  it('earns partially protected in-season Salary evenly by Regular Season day under a labeled assumption', () => {
+    // 2026-10-20 to 2027-04-11 is 174 days; 56 fall before 2026-12-15.
+    // Unearned = floor(10,000,000 x 118 / 174) = 6,781,609; earned = 3,218,391.
+    const lowProtection = resolve(
+      state([
+        row('2026-27', 10_000_000, 2_000_000, [
+          protectionStep('2027-01-10', 10_000_000),
+        ]),
+      ]),
+      '2026-12-15'
+    );
+    expect(lowProtection.status).toBe('ready');
+    expect(lowProtection.outgoingSalary).toBe(3_218_391);
+    expect(lowProtection.assumptionIds).toContain(
+      'regular-season-daily-earning'
+    );
+    expect(lowProtection.canonLeafIds).toContain('CBA2-A03.1');
+
+    // Protection above the earned amount still sets the floor.
+    const highProtection = resolve(
       state([
         row('2026-27', 10_000_000, 6_000_000, [
           protectionStep('2027-01-10', 10_000_000),
@@ -532,6 +550,28 @@ describe('governed ordinary Trade Machine salary basis', () => {
       ]),
       '2026-12-15'
     );
+    expect(highProtection.outgoingSalary).toBe(6_000_000);
+  });
+
+  it('fails closed on a software-test calendar when partially protected Salary lacks exact earned compensation', () => {
+    const contractState = state([
+      row('2026-27', 10_000_000, 6_000_000, [
+        protectionStep('2027-01-10', 10_000_000),
+      ]),
+    ]);
+    const result = resolveGovernedTradeSalaryBasis({
+      contractState,
+      contractManifest: manifest(contractState),
+      calendar: {
+        ...calendar,
+        record: { ...calendar.record!, authority: 'software-test' },
+      },
+      worldId: WORLD_ID,
+      teamId: TEAM_ID,
+      playerId: PLAYER_ID,
+      asOfDate: '2026-12-15',
+      salaryCapYear: YEAR,
+    });
 
     expect(result.status).toBe('needs-input');
     expect(result.reasons.join(' ')).toContain(
