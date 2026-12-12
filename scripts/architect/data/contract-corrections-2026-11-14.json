@@ -175,30 +175,6 @@
       "changes": [
         { "field": "tradeKicker", "from": null, "to": 15 }
       ]
-    },
-    {
-      "playerId": "victor_wembanyama",
-      "contractPath": "futureContract",
-      "appliesTo": "contract-pages",
-      "source": "owner, 2026-12-12",
-      "note": "Owner said in chat (2026-12-12): Victor Wembanyama's Rookie Scale Extension is 25% of the Salary Cap. Each later Season keeps the Contract's 8% raise on the first Season (the pages show $3,480,000 a year, 8% of $43,500,000), so each Season is two more points of the first Season's Salary Cap: 25%, 27%, 29%, 31%, 33%.",
-      "changes": [
-        { "season": "2027-28", "field": "capPercent", "from": null, "to": 25 },
-        { "season": "2028-29", "field": "capPercent", "from": null, "to": 27 },
-        { "season": "2029-30", "field": "capPercent", "from": null, "to": 29 },
-        { "season": "2030-31", "field": "capPercent", "from": null, "to": 31 },
-        { "season": "2031-32", "field": "capPercent", "from": null, "to": 33 }
-      ]
-    },
-    {
-      "playerId": "brandon_miller",
-      "contractPath": "futureContract",
-      "appliesTo": "contract-pages",
-      "source": "owner, 2026-12-12",
-      "note": "Owner said in chat (2026-12-12): Brandon Miller's Rookie Scale Extension is 25% of the Salary Cap in its first Season only; Seasons two to five are the fixed dollar amounts the pages show (the deal is not a true maximum).",
-      "changes": [
-        { "season": "2027-28", "field": "capPercent", "from": null, "to": 25 }
-      ]
     }
   ]
 }
