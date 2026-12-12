@@ -395,6 +395,35 @@ describe('computeTradeBonusAllocation', () => {
     expect(result.status).toBe('needs-input');
   });
 
+  it('reports the contracted percentage with the other problems, not after them', () => {
+    const contract = terms(
+      [
+        row('2026-27', 20_000_000),
+        row('2027-28', 21_000_000, { option: 'ETO' }),
+      ],
+      { contractType: 'Rookie Scale Extension' }
+    );
+    const result = run(contract, { yearsOfService: 5 });
+    expect(result.status).toBe('needs-input');
+    const reasons = result.status === 'needs-input' ? result.reasons : [];
+    expect(reasons).toEqual([
+      expect.stringMatching(/Early Termination Option/),
+      expect.stringMatching(/contracted Salary-Cap percentage/),
+    ]);
+  });
+
+  it('does not add the maximum test to other problems on an unlabeled Contract', () => {
+    const contract = terms([
+      row('2026-27', 40_000_000),
+      row('2027-28', 42_000_000, { option: 'ETO' }),
+    ]);
+    const result = run(contract, { yearsOfService: 5, salaryCap: null });
+    const reasons = result.status === 'needs-input' ? result.reasons : [];
+    expect(reasons).toEqual([
+      expect.stringMatching(/Early Termination Option/),
+    ]);
+  });
+
   it('needs input without the Salary Cap when the bonus could pass 25% of it', () => {
     const result = run(terms([row('2026-27', 30_000_000)]), {
       salaryCap: null,

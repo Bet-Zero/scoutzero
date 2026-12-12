@@ -116,6 +116,13 @@ const TRADES: readonly SimulationAssumption[] = [
       'Each season\u2019s Minimum Annual Salary Scale is the previous one grown by that season\u2019s Salary Cap increase, starting from the CBA\u2019s Exhibit C baseline and the 2022-23 Salary Cap of $123.655 million (CBA I \u00a71(jj)). The CBA does not say how to round, so each season\u2019s amounts are rounded to the whole dollar before the next increase. This reproduces the minimum amounts recorded in the contract data. The League repays a one-year Minimum Contract\u2019s Salary above the two-YOS minimum for players with three or more Years of Service (CBA2-C05.3), and that repayment is left out of the unearned Salary a trade can remove (CBA2-A03.12).',
   },
   {
+    id: 'rest-of-season-minimum-rounding',
+    area: 'Trades',
+    title: 'Minimum salary for a mid-season signing',
+    statement:
+      'A one-year Minimum Contract signed after the Regular Season began pays the minimum multiplied by the Regular Season days left from the signing day, divided by all Regular Season days (CBA2-C19.16). The CBA does not say how to round, so the result is rounded to the whole dollar, half up. This reproduces the amounts recorded in the contract data. The player earns his Salary from the signing day.',
+  },
+  {
     id: 'extension-trade-bonus-original-term',
     area: 'Trades',
     title: 'Trade bonus and a signed Extension',
