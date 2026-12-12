@@ -61,6 +61,7 @@ import {
   SALARY_CAP_2022_23,
 } from '../../governedSeason/minimumAnnualSalaryScale';
 import { simulationTradeDeadline } from '@/features/architect/utils/governedSeason/simulationTradeDeadline';
+import { rookieScaleMaximumFor } from '@/features/architect/data/rookieScale';
 
 const SALARY_BASIS_LEAVES = Object.freeze([
   'CBA2-A03.1',
@@ -115,6 +116,21 @@ function contractSalaryCap(salaryCapYear: number): number | null {
 }
 
 type SalaryBasisStatus = GovernedTradeSalaryBasis['status'];
+
+/** A related Contract's identity and history version. */
+type RelatedContractProof = {
+  contractId: string;
+  ledgerId: string;
+  ledgerVersion: number;
+  contractVersion: number;
+  stateDigest: string;
+};
+
+/** A Draft year or pick from a roster bio, or null. */
+function bioInteger(value: unknown): number | null {
+  const number = Number(String(value ?? '').slice(0, 4));
+  return Number.isInteger(number) && number > 0 ? number : null;
+}
 
 type ProjectedContract = {
   state: GovernedContractState;
@@ -674,7 +690,12 @@ function pendingRookieExtensionPoisonPill({
   salaryCap: number | null;
   reasons: string[];
   leaves: string[];
-}): { salary: number; assumed: boolean } | null {
+}): {
+  salary: number;
+  assumed: boolean;
+  total: number;
+  seasons: string[];
+} | null {
   const signedDay = (terms: GovernedContractState['terms']) =>
     ['date', 'instant'].includes(terms.signingDate.precision)
       ? (terms.signingDate.value?.slice(0, 10) ?? null)
@@ -760,7 +781,8 @@ function pendingRookieExtensionPoisonPill({
     if (
       rows.some(
         (row) =>
-          row.capPercent !== undefined && Number(row.incentives.unlikely ?? 0) !== 0
+          row.capPercent !== undefined &&
+          Number(row.incentives.unlikely ?? 0) !== 0
       )
     )
       return fail(
@@ -771,20 +793,35 @@ function pendingRookieExtensionPoisonPill({
       'This Rookie Scale Extension may be a percentage of a future Salary Cap; the poison-pill Salary needs its contracted percentage (CBA2-A03.5, CBA2-A03.6).'
     );
   }
+  // A trade bonus an earlier saved trade recorded on a Season is Salary in
+  // that Season (CBA2-A04.15), so it stays in the average.
+  const earned = [currentRow, ...rows].map((row) =>
+    hasNonzeroTradeBonus(row) ? recordedTradeBonus(row) : 0
+  );
+  if (earned.some((amount) => amount === null))
+    return fail(
+      'A Season in the poison-pill average has a trade bonus that does not match its cap hit; the poison-pill Salary needs input (CBA2-A03.5).'
+    );
   const assumedCap = recorded
     ? salaryCap! * POISON_PILL_ASSUMED_CAP_MULTIPLIER
     : null;
-  const total = rows.reduce(
-    (sum, row) =>
-      sum +
-      (row.capPercent !== undefined
-        ? (assumedCap! * row.capPercent) / 100
-        : row.salary!),
-    currentRow.salary
-  );
+  const total =
+    rows.reduce(
+      (sum, row) =>
+        sum +
+        (row.capPercent !== undefined
+          ? (assumedCap! * row.capPercent) / 100
+          : row.salary!),
+      currentRow.salary
+    ) + earned.reduce<number>((sum, amount) => sum + amount!, 0);
   leaves.push('CBA2-A03.5');
   if (recorded) leaves.push('CBA2-A03.6', 'CBA2-A03.14');
-  return { salary: Math.floor(total / (1 + rows.length)), assumed: !recorded };
+  return {
+    salary: Math.floor(total / (1 + rows.length)),
+    assumed: !recorded,
+    total,
+    seasons: [currentRow.season!, ...rows.map((row) => row.season!)],
+  };
 }
 
 /**
@@ -901,12 +938,21 @@ function computeReadyBasis({
   salaryCapAtTrade,
   acquisitionHistory,
   draftYear,
+  draftPick,
   relatedContracts = [],
+  relatedProofs,
   amendmentContracts,
   historicalContracts = [],
   yearsOfService,
 }: {
   historicalContracts?: TradeTimingContext['historicalContracts'];
+  /** bio.draftPick, for the Rookie Scale trade-bonus limit (CBA2-A04.4). */
+  draftPick?: unknown;
+  /** Each related Contract's history version, for recording a trade bonus on it. */
+  relatedProofs?: ReadonlyMap<
+    GovernedContractState['terms'],
+    RelatedContractProof
+  >;
   /** bio.experience for the CBA2-A04.9 trade-bonus maximum. */
   yearsOfService?: unknown;
   relatedContracts?: readonly GovernedContractState['terms'][];
@@ -1399,7 +1445,11 @@ function computeReadyBasis({
     (method === 'ordinary-protection' || method === 'january-8-deemed-full') &&
     outgoingSalary === currentSalary &&
     !twoWay &&
-    poisonPillIncomingSalary === null
+    // A pending Extension's poison-pill average already counts a recorded
+    // bonus (pendingRookieExtensionPoisonPill), so the outgoing Salary may
+    // count it too; an inferred one stays out.
+    (poisonPillIncomingSalary === null ||
+      (pendingPoisonPill !== null && recordedTradeBonus(currentRow) !== null))
   ) {
     const earlierTradeBonus = earlierTradeBonusInCapHit(
       state.terms,
@@ -1452,15 +1502,49 @@ function computeReadyBasis({
             playerId,
             teamId
           ),
+          rookieScaleMaximum: (() => {
+            const year = bioInteger(draftYear);
+            const pick = bioInteger(draftPick);
+            return year === null || pick === null
+              ? null
+              : rookieScaleMaximumFor({ draftYear: year, pick, season });
+          })(),
         });
   if (tradeBonus?.status === 'needs-input') reasons.push(...tradeBonus.reasons);
+  let poisonPillWithTradeBonus = false;
+  let extensionProof: RelatedContractProof | null = null;
   if (tradeBonus?.status === 'ready') {
-    if (twoWay || poisonPillIncomingSalary !== null) {
+    const paid = tradeBonus.allocations.filter((entry) => entry.amount > 0);
+    if (
+      !twoWay &&
+      poisonPillIncomingSalary !== null &&
+      pendingPoisonPill &&
+      tradeBonus.spanningExtension &&
+      paid.every((entry) => pendingPoisonPill.seasons.includes(entry.season))
+    ) {
+      // The acquiring Team's poison-pill average (CBA2-A03.5) counts each
+      // Season's trade-bonus allocation as Salary in that Season (CBA2-A04.15),
+      // as the Contract stands once the trade pays the bonus (SIMULATION
+      // assumption poison-pill-with-trade-bonus).
+      poisonPillIncomingSalary = Math.floor(
+        (pendingPoisonPill.total +
+          paid.reduce((sum, entry) => sum + entry.amount, 0)) /
+          pendingPoisonPill.seasons.length
+      );
+      poisonPillWithTradeBonus = true;
+    }
+    if (
+      twoWay ||
+      (poisonPillIncomingSalary !== null && !poisonPillWithTradeBonus)
+    ) {
       reasons.push(
         'This Contract has both a trade bonus and a special incoming Salary (Two-Way or poison pill); that case needs input.'
       );
     } else {
       leaves.push(...TRADE_BONUS_LEAVES, ...tradeBonus.canonLeafIds);
+    }
+    if (tradeBonus.spanningExtension) {
+      extensionProof = relatedProofs?.get(tradeBonus.spanningExtension) ?? null;
     }
   }
   const tradeBonusAssumptions =
@@ -1528,6 +1612,22 @@ function computeReadyBasis({
             maximumReduction: tradeBonus.maximumReduction,
             allocationWeights: tradeBonus.allocationWeights,
             tradeYearRoom: tradeBonus.tradeYearRoom,
+            ...(tradeBonus.spanningExtension?.startSeason && extensionProof
+              ? {
+                  extension: {
+                    firstSeason: tradeBonus.spanningExtension.startSeason,
+                    ...extensionProof,
+                  },
+                }
+              : {}),
+            ...(poisonPillWithTradeBonus && pendingPoisonPill
+              ? {
+                  poisonPillBase: {
+                    total: pendingPoisonPill.total,
+                    seasons: pendingPoisonPill.seasons.length,
+                  },
+                }
+              : {}),
           },
         }
       : {}),
@@ -1571,6 +1671,9 @@ function computeReadyBasis({
             ...(pendingPoisonPill?.assumed
               ? ['rookie-extension-fixed-salary']
               : []),
+            ...(poisonPillWithTradeBonus
+              ? ['poison-pill-with-trade-bonus']
+              : []),
             ...(minimumScaleAssumed
               ? [MINIMUM_SCALE_ROUNDING_ASSUMPTION_ID]
               : []),
@@ -1609,6 +1712,11 @@ export function resolveGovernedTradeSalaryBasis(input: {
   relatedContracts?: readonly GovernedContractState['terms'][];
   amendmentContracts?: readonly GovernedContractState['terms'][];
   draftYear?: unknown;
+  draftPick?: unknown;
+  relatedProofs?: ReadonlyMap<
+    GovernedContractState['terms'],
+    RelatedContractProof
+  >;
   contractState: GovernedContractState;
   contractManifest: LifecycleProjectionManifest;
   extensionEffectiveAt?: string | null;
@@ -1651,6 +1759,8 @@ export function resolveGovernedTradeSalaryBasis(input: {
     salaryCapAtTrade: input.salaryCapAtTrade ?? null,
     acquisitionHistory: input.acquisitionHistory,
     draftYear: input.draftYear,
+    draftPick: input.draftPick,
+    relatedProofs: input.relatedProofs,
     yearsOfService: input.yearsOfService,
     relatedContracts: input.relatedContracts,
     amendmentContracts: input.amendmentContracts,
@@ -1666,6 +1776,7 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
   worldAsOfDate,
   salaryCapYear,
   tradeBonusLedgers,
+  tradeBonusExtensionLedgers,
 }: {
   worldId: string;
   teamId: string;
@@ -1675,6 +1786,11 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
   salaryCapYear: number;
   /** Receives the current Contract history of each player with a payable trade bonus. */
   tradeBonusLedgers?: Map<string, ContractEventLedgerPayload>;
+  /**
+   * Receives the history of the signed Extension still to start that a
+   * payable trade bonus also covers (CBA2-A04.25), by player.
+   */
+  tradeBonusExtensionLedgers?: Map<string, ContractEventLedgerPayload>;
 }): Promise<ReadonlyMap<string, GovernedTradeSalaryBasis>> {
   if (!isDateOnly(worldAsOfDate)) {
     throw new Error(
@@ -1742,6 +1858,14 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
     string,
     GovernedContractState['terms'][]
   >();
+  const relatedProofs = new Map<
+    GovernedContractState['terms'],
+    RelatedContractProof
+  >();
+  const relatedLedgers = new Map<
+    GovernedContractState['terms'],
+    ContractEventLedgerPayload
+  >();
   const rosterPlayerIdSet = new Set(
     rosterPlayerIds.map((playerId) => playerId.trim()).filter(Boolean)
   );
@@ -1779,6 +1903,14 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
       const related = relatedContractsByPlayer.get(candidatePlayerId) ?? [];
       related.push(projection.contractState.terms);
       relatedContractsByPlayer.set(candidatePlayerId, related);
+      relatedProofs.set(projection.contractState.terms, {
+        contractId: projection.contractState.contractId,
+        ledgerId: ledger.ledgerId,
+        ledgerVersion: ledger.ledgerVersion,
+        contractVersion: projection.contractState.contractVersion,
+        stateDigest: projection.contractState.stateDigest,
+      });
+      relatedLedgers.set(projection.contractState.terms, input);
       const amendments =
         amendmentContractsByPlayer.get(candidatePlayerId) ?? [];
       amendments.push(
@@ -1834,7 +1966,11 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
           [
             resolveTradeSalaryBasisPlayerId(player),
             player.bio as
-              | { draftYear?: unknown; experience?: unknown }
+              | {
+                  draftYear?: unknown;
+                  draftPick?: unknown;
+                  experience?: unknown;
+                }
               | undefined,
           ] as const
       )
@@ -1871,8 +2007,10 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
       salaryCapYear,
       salaryCapAtTrade,
       draftYear: rosterBios.get(playerId)?.draftYear,
+      draftPick: rosterBios.get(playerId)?.draftPick,
       yearsOfService: rosterBios.get(playerId)?.experience,
       relatedContracts: relatedContractsByPlayer.get(playerId),
+      relatedProofs,
       amendmentContracts: amendmentContractsByPlayer.get(playerId),
       historicalContracts: historicalRelease?.contracts
         .filter((record) => record.playerId === playerId)
@@ -1894,6 +2032,17 @@ export async function loadWorldGovernedTradeSalaryBasisEntries({
       basis.tradeBonus?.allocations.some((entry) => entry.amount > 0)
     ) {
       tradeBonusLedgers.set(playerId, projected[0].ledger);
+      const extension = basis.tradeBonus?.extension;
+      const extensionLedger = extension
+        ? [...relatedLedgers.entries()].find(
+            ([terms, ledger]) =>
+              ledger.ledgerId === extension.ledgerId &&
+              relatedContractsByPlayer.get(playerId)?.includes(terms)
+          )?.[1]
+        : undefined;
+      if (tradeBonusExtensionLedgers && extensionLedger) {
+        tradeBonusExtensionLedgers.set(playerId, extensionLedger);
+      }
     }
   }
   return result;

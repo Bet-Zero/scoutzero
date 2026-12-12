@@ -68,10 +68,22 @@ export function waiveTradeBonus(
     tradeSeason,
     bonus.tradeYearRoom
   );
+  // The poison-pill average counts the bonus paid into its Seasons, so a
+  // smaller bonus lowers it too (CBA2-A03.5).
+  const pill = bonus.poisonPillBase;
+  const poisonPillIncomingSalary =
+    pill && basis.poisonPillIncomingSalary !== null
+      ? Math.floor(
+          (pill.total +
+            reduced.allocations.reduce((sum, row) => sum + row.amount, 0)) /
+            pill.seasons
+        )
+      : basis.poisonPillIncomingSalary;
   return {
     ok: true,
     basis: {
       ...basis,
+      poisonPillIncomingSalary,
       incomingSalary:
         basis.incomingSalary -
         bonus.tradeYearAllocation +

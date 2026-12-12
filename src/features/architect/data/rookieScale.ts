@@ -13,9 +13,9 @@
 // CONSTANTS
 // ============================================================================
 
-export const ROOKIE_SCALE_MIN_PCT = 0.80; // 80%
-export const ROOKIE_SCALE_MAX_PCT = 1.20; // 120%
-export const ROOKIE_SCALE_TOLERANCE = 1;  // $1 tolerance for rounding differences
+export const ROOKIE_SCALE_MIN_PCT = 0.8; // 80%
+export const ROOKIE_SCALE_MAX_PCT = 1.2; // 120%
+export const ROOKIE_SCALE_TOLERANCE = 1; // $1 tolerance for rounding differences
 
 // ============================================================================
 // DATA TABLES (100% amounts)
@@ -28,7 +28,7 @@ export const ROOKIE_SCALE_TOLERANCE = 1;  // $1 tolerance for rounding differenc
 const ROOKIE_SCALE_2024_25: Record<number, number> = {
   1: 10_474_200,
   2: 9_371_400,
-  3: 8_677_000, 
+  3: 8_677_000,
   4: 8_067_200,
   5: 7_399_800,
   6: 6_790_000,
@@ -65,8 +65,76 @@ export const ROOKIE_SCALE_BY_SEASON: Record<string, Record<number, number>> = {
 /**
  * Get 100% Rookie Scale amount for a specific slot and season.
  */
-export function getRookieScaleAmount({ seasonKey, pick }: { seasonKey: string; pick: number }): number | null {
+export function getRookieScaleAmount({
+  seasonKey,
+  pick,
+}: {
+  seasonKey: string;
+  pick: number;
+}): number | null {
   const table = ROOKIE_SCALE_BY_SEASON[seasonKey];
   if (!table) return null;
   return table[pick] || null;
+}
+
+/**
+ * 120% of each first-round slot's 2026-27 Rookie Scale Amount for the 2023
+ * draft class (its fourth Season), the most a 2023 Rookie Scale Contract may
+ * pay that Season. Collected from the published 2023-24 rookie scale table
+ * (hoopsrumors.com, July 2023, from RealGM data); it matches the CBA's
+ * Exhibit B Baseline Rookie Salary Scale raised by the 2023-24 Salary Cap
+ * increase, with the 4th Year Option percentage (CBA Article I §1(iii)).
+ * Used for the Rookie Scale trade-bonus limit (CBA2-A04.4).
+ */
+const ROOKIE_SCALE_120_2023_CLASS_2026_27: Record<number, number> = {
+  1: 16_868_246,
+  2: 15_104_626,
+  3: 13_585_523,
+  4: 12_258_609,
+  5: 11_117_925,
+  6: 10_106_315,
+  7: 9_240_012,
+  8: 8_478_541,
+  9: 7_805_900,
+  10: 7_420_806,
+  11: 7_337_938,
+  12: 7_239_130,
+  13: 7_131_510,
+  14: 7_021_895,
+  15: 6_904_203,
+  16: 6_563_925,
+  17: 6_243_287,
+  18: 5_939_141,
+  19: 5_679_458,
+  20: 5_458_310,
+  21: 5_414_034,
+  22: 5_366_911,
+  23: 5_315_004,
+  24: 5_259_383,
+  25: 5_198_983,
+  26: 5_031_668,
+  27: 4_890_067,
+  28: 4_862_237,
+  29: 4_826_931,
+  30: 4_792_058,
+};
+
+/**
+ * 120% of a first-round pick's Rookie Scale Amount for a Season, or null when
+ * not collected. `draftYear` is the year of the player's Draft (his Rookie
+ * Scale Contract starts that Salary Cap Year).
+ */
+export function rookieScaleMaximumFor({
+  draftYear,
+  pick,
+  season,
+}: {
+  draftYear: number;
+  pick: number;
+  season: string;
+}): number | null {
+  if (draftYear === 2023 && season === '2026-27') {
+    return ROOKIE_SCALE_120_2023_CLASS_2026_27[pick] ?? null;
+  }
+  return null;
 }
