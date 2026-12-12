@@ -68,6 +68,19 @@ function protectionStep(date: string, amount: number) {
   };
 }
 
+function firstGameStep(season: string, amount: number) {
+  return {
+    effectiveDate: {
+      precision: 'unknown' as const,
+      value: null,
+      rawValue: `first regular season game ${season}`,
+    },
+    guaranteedAmount: amount,
+    status: 'Decision Pending',
+    note: null,
+  };
+}
+
 function instantProtectionStep(instant: string, amount: number) {
   return {
     effectiveDate: {
@@ -577,6 +590,68 @@ describe('governed ordinary Trade Machine salary basis', () => {
     expect(result.reasons.join(' ')).toContain(
       'exact earned Base Compensation'
     );
+  });
+
+  it('reads a first-game protection step against the governed opening day', () => {
+    // Opening day is 2026-10-20; fully protected from the first game.
+    const contractState = state(
+      [
+        row('2025-26', 2_800_000),
+        row('2026-27', 3_000_000, 250_000, [
+          firstGameStep('2026-27', 3_000_000),
+        ]),
+      ],
+      { signingDate: '2025-07-05' }
+    );
+
+    const before = resolve(contractState, '2026-10-19');
+    expect(before.status).toBe('ready');
+    expect(before.outgoingSalary).toBe(250_000);
+    expect(before.assumptionIds ?? []).not.toContain(
+      'first-game-within-first-week'
+    );
+
+    const openingWeek = resolve(contractState, '2026-10-26');
+    expect(openingWeek.status).toBe('needs-input');
+    expect(openingWeek.reasons.join(' ')).toContain(
+      "Team's first Regular Season game"
+    );
+
+    const weekLater = resolve(contractState, '2026-10-27');
+    expect(weekLater.status).toBe('ready');
+    expect(weekLater.outgoingSalary).toBe(3_000_000);
+    expect(weekLater.assumptionIds).toContain('first-game-within-first-week');
+  });
+
+  it('treats a later Season first-game step as not reached', () => {
+    const result = resolve(
+      state([
+        row('2026-27', 3_000_000),
+        row('2027-28', 3_200_000, 0, [firstGameStep('2027-28', 3_200_000)]),
+      ]),
+      '2026-12-15'
+    );
+    expect(result.status).toBe('ready');
+  });
+
+  it('keeps a first-game step open on a software-test calendar', () => {
+    const contractState = state([
+      row('2026-27', 3_000_000, 250_000, [firstGameStep('2026-27', 3_000_000)]),
+    ]);
+    const result = resolveGovernedTradeSalaryBasis({
+      contractState,
+      contractManifest: manifest(contractState),
+      calendar: {
+        ...calendar,
+        record: { ...calendar.record!, authority: 'software-test' },
+      },
+      worldId: WORLD_ID,
+      teamId: TEAM_ID,
+      playerId: PLAYER_ID,
+      asOfDate: '2026-12-15',
+      salaryCapYear: YEAR,
+    });
+    expect(result.status).toBe('needs-input');
   });
 
   it('compares offset protection instants on their UTC date', () => {

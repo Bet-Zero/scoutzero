@@ -185,11 +185,50 @@ function exactMoney(value: number | null, label: string, reasons: string[]) {
   return value;
 }
 
+/**
+ * Reads a protection step dated "first regular season game YYYY-YY" against
+ * the governed calendar. Before the League's opening day the step has not
+ * happened. From a week after it, every team has played, under the labeled
+ * SIMULATION assumption first-game-within-first-week; opening week stays open.
+ */
+export type FirstGameGuarantee = {
+  seasonKey: string;
+  opening: string;
+  assumptionAllowed: boolean;
+  assumed: boolean;
+};
+
+const FIRST_GAME_PATTERN = /^first regular season game (\d{4}-\d{2})$/i;
+const FIRST_GAME_WEEK_DAYS = 7;
+
+function firstGameStepReached(
+  rawValue: string | null | undefined,
+  asOfDate: string,
+  firstGame: FirstGameGuarantee | undefined
+): boolean | 'open' | null {
+  const season = rawValue?.trim().match(FIRST_GAME_PATTERN)?.[1];
+  if (!season || !firstGame) return null;
+  // A later Season's first game is after any date in this Season.
+  if (season > firstGame.seasonKey) return false;
+  if (season !== firstGame.seasonKey) return null;
+  if (asOfDate < firstGame.opening) return false;
+  const weekLater = new Date(
+    Date.parse(`${firstGame.opening}T00:00:00Z`) +
+      FIRST_GAME_WEEK_DAYS * 86_400_000
+  )
+    .toISOString()
+    .slice(0, 10);
+  if (asOfDate < weekLater || !firstGame.assumptionAllowed) return 'open';
+  firstGame.assumed = true;
+  return true;
+}
+
 function protectedAmountAsOf(
   row: ContractSalaryTerm,
   asOfDate: string,
   label: string,
-  reasons: string[]
+  reasons: string[],
+  firstGame?: FirstGameGuarantee
 ): number | null {
   const salary = exactMoney(row.salary, `${label} Base Compensation`, reasons);
   const guaranteed = exactMoney(
@@ -209,6 +248,27 @@ function protectedAmountAsOf(
   let protectedAmount = guaranteed;
   for (const step of row.guaranteeSchedule) {
     const date = step.effectiveDate.value;
+    const firstGameReached =
+      step.effectiveDate.precision === 'unknown'
+        ? firstGameStepReached(step.effectiveDate.rawValue, asOfDate, firstGame)
+        : null;
+    if (firstGameReached === false) continue;
+    if (firstGameReached === true) {
+      const amount = exactMoney(
+        step.guaranteedAmount,
+        `${label} protection step`,
+        reasons
+      );
+      if (amount === null) return null;
+      protectedAmount = Math.max(protectedAmount, amount);
+      continue;
+    }
+    if (firstGameReached === 'open') {
+      reasons.push(
+        `${label} gains protection at the Team's first Regular Season game, whose date is not exact yet.`
+      );
+      return null;
+    }
     if (
       (step.effectiveDate.precision !== 'date' &&
         step.effectiveDate.precision !== 'instant') ||
@@ -716,6 +776,12 @@ function computeReadyBasis({
   const deadlineLeaves = afterDeadline ? ['CBA2-L03.14', 'CBA2-L03.15'] : [];
   let method: GovernedTradeSalaryBasis['method'] = 'ordinary-protection';
   let dailyEarningAssumed = false;
+  const firstGame: FirstGameGuarantee = {
+    seasonKey: season,
+    opening,
+    assumptionAllowed: deadline !== null,
+    assumed: false,
+  };
   let outgoingSalary: number | null = null;
   const twoWay = isTwoWayTradePlayer(state.terms);
   if (twoWay) {
@@ -821,7 +887,8 @@ function computeReadyBasis({
           nextRow,
           asOfDate,
           nextSeason,
-          reasons
+          reasons,
+          firstGame
         );
         if (nextSalary !== null && nextProtected !== null) {
           outgoingSalary = Math.min(currentSalary, nextProtected);
@@ -833,7 +900,8 @@ function computeReadyBasis({
         currentRow,
         asOfDate,
         season,
-        reasons
+        reasons,
+        firstGame
       );
       if (protectedAmount !== null) {
         let earnedAmount = asOfDate < opening ? 0 : null;
@@ -853,7 +921,9 @@ function computeReadyBasis({
           if (days) {
             earnedAmount =
               currentSalary -
-              Math.floor((currentSalary * (days.total - days.earned)) / days.total);
+              Math.floor(
+                (currentSalary * (days.total - days.earned)) / days.total
+              );
             dailyEarningAssumed = true;
           }
         }
@@ -1114,9 +1184,11 @@ function computeReadyBasis({
               : []),
             ...(hasPerformanceBonus ? ['bonus-classification-as-labeled'] : []),
             ...tradeBonusAssumptions.filter(
-              (id) => !dailyEarningAssumed || id !== 'regular-season-daily-earning'
+              (id) =>
+                !dailyEarningAssumed || id !== 'regular-season-daily-earning'
             ),
             ...(dailyEarningAssumed ? ['regular-season-daily-earning'] : []),
+            ...(firstGame.assumed ? ['first-game-within-first-week'] : []),
             ...(rookieBonus.applied ? ['rookie-likely-bonus-in-salary'] : []),
             ...(earlierTradeBonusAssumed
               ? ['earlier-trade-bonus-in-cap-hit']

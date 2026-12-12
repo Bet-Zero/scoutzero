@@ -84,6 +84,13 @@ const TRADES: readonly SimulationAssumption[] = [
       'A trade bonus is figured on the Salary a player has left to earn (CBA2-A04.16), and a partly protected Salary is reduced by its unearned unprotected part before January 8 (CBA2-A03.1). The CBA does not spell out how much of the current season’s Salary is already earned on a given date, so it is treated as earned evenly across the Regular Season’s days: earned share = Regular Season days before the trade ÷ all Regular Season days. This is the same day count the CBA uses for prorated amounts (CBA2-C19.16, CBA2-C13.23).',
   },
   {
+    id: 'first-game-within-first-week',
+    area: 'Trades',
+    title: 'Guarantee at the first game',
+    statement:
+      'Some Contracts gain protection at the Team’s first Regular Season game. The record names the game, not its date, and Team schedules are not stored. Before the League’s opening day the protection has not started. From seven days after opening day every Team is treated as having played its first game, so the protection counts. In the first week it still needs input.',
+  },
+  {
     id: 'trade-bonus-not-waived',
     area: 'Trades',
     title: 'Trade bonus not waived',
