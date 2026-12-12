@@ -63,8 +63,9 @@ salary rows from a June 5 roster does not establish this state.
   future draft conveyance and rookie-scale calculation during a Season move are
   deferred.
 
-**Delivery** (owner, November 28): reviewed merges to `main` deliver Architect on
-the normal ScoutZero site, with normal accounts and account-owned worlds. The
+**Delivery** (owner, November 28 and December 12): [batched releases](../operations/CLOUD_DEVELOPMENT.md#website-releases)
+from reviewed `main` commits deliver Architect on the normal ScoutZero site,
+with normal accounts and account-owned worlds. The
 first hosted installation of the private baseline, shared Firebase deployments,
 permission changes, existing-world migration, provider outreach and purchases
 each need the owner's OK, as AGENTS.md lists.

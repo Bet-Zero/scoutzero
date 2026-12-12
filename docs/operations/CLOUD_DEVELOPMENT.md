@@ -18,12 +18,46 @@ Samsung T7 SSD; its precise inventory is unverified. Do not imply it was lost,
 reconstruct the entire SSD, or make roster cleanup, a new bucket or Enterprise
 OIDC prerequisites for ordinary remote NBA data work.
 
+## Website releases
+
+Keep the ScoutZero Git connection and `git.deploymentEnabled: false` in
+`vercel.json`. Pushes and merges still run the applicable GitHub checks.
+Use the existing Vercel connection or [Deployments](https://vercel.com/zeros-projects-686e97fc/scoutzero/deployments)
+→ **Create Deployment** with the full commit SHA. Check the branch and target
+before submitting. Never redeploy the previous build to pick up new code.
+
+- **Preview** only when a check needs Vercel, such as testing hosted routes.
+  Reuse an existing protected Preview for the same commit or create one from
+  the exact feature branch commit. Keep Vercel Authentication on. Google
+  sign-in needs an authorized domain. The live World and snapshot endpoints
+  require Production. Never copy Production credentials into Preview.
+- **Production** when a batch is ready. Compare the live SHA with the chosen
+  `main` SHA. Check the whole batch for required reviews, green CI, applicable
+  release tests and approvals. Check recent team usage and deployments in
+  progress to avoid duplicates. Target at most 2–5 releases per active day,
+  fewer when practical. Skip docs-only changes. Urgent fixes can ship sooner.
+  If quota runs out, keep developing and defer release until it resets.
+- **Deploy once** via the connected Vercel API using project `scoutzero` and
+  `gitSource` with `type: github`, `repoId: 997820257`, branch `ref` and full
+  `sha`, or use the dashboard above. Omit `target` for a feature Preview.
+  Use `ref: main` and `target: production` for a Production build with its
+  own settings. Never point the live domain at a Preview build.
+- **Verify** the target, SHA, Ready status and actual serving URL. On
+  Production confirm `scoutzero.vercel.app` serves that deployment and check
+  every affected flow, including sign-in, save/reload and History when touched.
+  Record the result in the existing PR or Linear issue. If a release breaks
+  the site, restore the previous good deployment and verify it. Keep data
+  rollback separate.
+
+Compatible Firestore refreshes and [starting snapshots](SANDBOX_STARTING_DATA.md)
+publish independently. The snapshot job can run on merge while older code
+is live. Release compatible readers **before** merging a publisher that needs
+them. Changes to bundled fallbacks, build variables or runtime code still
+need a website release.
+
 ## Architect delivery
 
-Reviewed `main` merges deploy through the existing ScoutZero Vercel Git
-integration. Verify the deployed commit and the affected flow through the
-normal site when the required data and access are available. Use local demo
-emulators for development and save/reload checks. The former owner-only
+Use local demo emulators for development and save/reload checks. The former owner-only
 Preview remains available as historical proof in [draft #668]. Its branch
 hold, private build inputs and workspace-specific sign-ins were temporary.
 

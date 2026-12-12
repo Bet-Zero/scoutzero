@@ -23,7 +23,7 @@ const FILE_READ_TESTS = [
     { native: ['tests/tooling/phase3aWorkflow.node-test.ts'] },
   ],
   [
-    /^\.github\/workflows\/ci\.yml$/,
+    /^(?:\.github\/workflows\/ci\.yml|vercel\.json)$/,
     { node: ['tests/runTestsByDiff.test.ts'] },
   ],
   [

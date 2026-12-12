@@ -157,6 +157,8 @@ is in `.github/pull_request_template.md`. In short:
 3. Run `npm run test:diff -- --reporter=dot` (the same check CI runs).
 4. Open a pull request with the template and merge it when CI is green and any
    required second review has passed.
+5. Pushes and merges do not deploy the website. For hosted testing and batched
+   releases, follow [Website releases](../operations/CLOUD_DEVELOPMENT.md#website-releases).
 
 ---
 
