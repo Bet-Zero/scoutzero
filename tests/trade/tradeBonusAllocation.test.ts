@@ -151,6 +151,48 @@ describe('computeTradeBonusAllocation', () => {
     ]);
   });
 
+  it('reads a dated protection schedule as it stands on the trade date (CBA2-A04.22)', () => {
+    const schedule = [
+      {
+        effectiveDate: {
+          value: '2027-07-15',
+          precision: 'date',
+          rawValue: 'July 15, 2027',
+        },
+        guaranteedAmount: 20_000_000,
+      },
+    ] as never;
+    const contract = terms([
+      row('2026-27', 17_400_000),
+      row('2027-28', 20_000_000, {
+        guaranteed: false,
+        guaranteedAmount: 10_000_000,
+        guaranteeSchedule: schedule,
+      }),
+    ]);
+    const seen: string[] = [];
+    const result = run(contract, {
+      asOfDate: '2027-01-15',
+      protectedAmountAt: (entry) => {
+        seen.push(entry.season ?? '');
+        return 10_000_000;
+      },
+    });
+    expect(seen).toEqual(['2027-28']);
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready') return;
+    // Half of 2027-28 is protected on the trade date: weights 1 : 0.5.
+    expect(result.allocations).toEqual([
+      { season: '2026-27', amount: 2_870_000 },
+      { season: '2027-28', amount: 1_435_000 },
+    ]);
+    const unread = run(contract, {
+      asOfDate: '2027-01-15',
+      protectedAmountAt: () => null,
+    });
+    expect(unread.status).toBe('needs-input');
+  });
+
   it('pays nothing when the Contract was signed by another team (already traded)', () => {
     const result = run(
       terms([row('2026-27', 30_000_000)], { signingTeam: 'NYK' })

@@ -1509,6 +1509,14 @@ function computeReadyBasis({
               ? null
               : rookieScaleMaximumFor({ draftYear: year, pick, season });
           })(),
+          protectedAmountAt: (row) =>
+            protectedAmountAsOf(
+              row,
+              asOfDate,
+              row.season ?? 'season',
+              [],
+              firstGame
+            ),
         });
   if (tradeBonus?.status === 'needs-input') reasons.push(...tradeBonus.reasons);
   let poisonPillWithTradeBonus = false;
