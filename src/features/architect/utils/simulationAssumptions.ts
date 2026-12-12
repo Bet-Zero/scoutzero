@@ -98,6 +98,13 @@ const TRADES: readonly SimulationAssumption[] = [
       'Each season\u2019s Minimum Annual Salary Scale is the previous one grown by that season\u2019s Salary Cap increase, starting from the CBA\u2019s Exhibit C baseline and the 2022-23 Salary Cap of $123.655 million (CBA I \u00a71(jj)). The CBA does not say how to round, so each season\u2019s amounts are rounded to the whole dollar before the next increase. This reproduces the minimum amounts recorded in the contract data. The League repays a one-year Minimum Contract\u2019s Salary above the two-YOS minimum for players with three or more Years of Service (CBA2-C05.3), and that repayment is left out of the unearned Salary a trade can remove (CBA2-A03.12).',
   },
   {
+    id: 'extension-trade-bonus-original-term',
+    area: 'Trades',
+    title: 'Trade bonus and a signed Extension',
+    statement:
+      'When a player with a trade bonus has signed an Extension that has not started, the CBA lets the two sides keep the bonus off the Extension\u2019s years (CBA2-A04.10). If the Extension record lists no trade bonus, the bonus is treated as not covering the Extension: a trade now uses only the Base Compensation left in the original Contract (CBA2-A04.11) and spreads the bonus over the original Contract\u2019s years (CBA2-A04.24). An Extension that lists a trade bonus still needs input.',
+  },
+  {
     id: 'trade-bonus-not-waived',
     area: 'Trades',
     title: 'Trade bonus not waived',
