@@ -918,6 +918,51 @@ describe('governed ordinary Trade Machine salary basis', () => {
       );
     });
 
+    it('prorates the minimums for a mid-season signing (CBA2-C19.16)', () => {
+      // Signed November 23: 140 of 174 Regular Season days left. Seven-YOS
+      // $3,286,399 x 140 / 174 = $2,644,229; two-YOS $2,449,421 x 140 / 174
+      // = $1,970,798.50, rounded half up to $1,970,799.
+      const minimumRow = row('2026-27', 2_644_229, 0, [
+        protectionStep('2027-01-10', 2_644_229),
+      ]);
+      minimumRow.capHit = 1_970_799;
+      const restOfSeason = state([minimumRow], {
+        signedUsing: 'Minimum Salary Exception',
+        contractLength: 1,
+        signingDate: '2026-11-23',
+      });
+      // The three-month bar on a new signing (CBA2-L03.17) runs to February
+      // 23, after January 8 deems the Salary fully protected, so a trade never
+      // reaches the reimbursement. The prorated amounts must not add a second,
+      // false problem.
+      const result = resolve(restOfSeason, '2026-12-15', {
+        yearsOfService: 7,
+      });
+      expect(result.status).toBe('needs-input');
+      expect(result.reasons).toEqual([
+        expect.stringContaining('(CBA2-L03.17)'),
+      ]);
+
+      // The full-season amounts do not match a mid-season signing.
+      const fullSeason = row('2026-27', 3_286_399, 0, [
+        protectionStep('2027-01-10', 3_286_399),
+      ]);
+      fullSeason.capHit = 2_449_421;
+      const wrong = resolve(
+        state([fullSeason], {
+          signedUsing: 'Minimum Salary Exception',
+          contractLength: 1,
+          signingDate: '2026-11-23',
+        }),
+        '2026-12-15',
+        { yearsOfService: 7 }
+      );
+      expect(wrong.status).toBe('needs-input');
+      expect(wrong.reasons.join(' ')).toContain(
+        'prorated for 140 of 174 Regular Season days'
+      );
+    });
+
     it('needs input below three Years of Service or off the scale', () => {
       const twoYos = resolve(minimumState(2_449_421, 2_449_421), '2026-12-15', {
         yearsOfService: 2,
@@ -1321,7 +1366,10 @@ describe('governed poison-pill incoming basis', () => {
         endSeason: rows.at(-1)!.season,
       };
     };
-    const check = (terms: ReturnType<typeof extension>, asOfDate = '2026-11-14') =>
+    const check = (
+      terms: ReturnType<typeof extension>,
+      asOfDate = '2026-11-14'
+    ) =>
       resolveGovernedTradeSalaryBasis({
         contractState: original,
         contractManifest: manifest(original),

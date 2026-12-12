@@ -335,12 +335,41 @@ function protectedAmountAsOf(
 }
 
 /**
+ * The first Regular Season day a Contract pays for: its signing day when it
+ * was signed after the Regular Season began this Season (a Rest-of-Season
+ * Contract, CBA2-C19.13), else the opening day. Null when a Contract that
+ * starts this Season has no exact signing date.
+ */
+function regularSeasonPayStart(
+  terms: GovernedContractState['terms'],
+  salaryCapYear: number,
+  opening: string,
+  closing: string
+): string | null {
+  if (toEndYear(terms.startSeason) !== salaryCapYear) return opening;
+  const signed = ['date', 'instant'].includes(terms.signingDate.precision)
+    ? governingCalendarDate(terms.signingDate.value)
+    : null;
+  if (!signed) return null;
+  return signed > opening && signed <= closing ? signed : opening;
+}
+
+/** Whole dollars, half up (the minimum scale's own rounding). */
+function prorated(amount: number, days: number, total: number): number {
+  return Math.floor((amount * days * 2 + total) / (total * 2));
+}
+
+/**
  * League reimbursement on a one-year Minimum Contract (CBA IV §6(h), VII
  * §6(j)(6)(ii)), from the retained terms: a player with three or more Years of
  * Service, Salary equal to his applicable Minimum Annual Salary Scale amount,
  * no bonuses, and a cap hit equal to the two-YOS amount (VII §3(f)). The
  * League repays Salary above that amount; the unearned part of the repayment
- * is taken by Regular Season day, like earned Base Compensation.
+ * is taken by Regular Season day, like earned Base Compensation. A
+ * Rest-of-Season Contract (signed after the Regular Season began) qualifies
+ * too (CBA2-C05.1); its minimums are prorated by the Regular Season days left
+ * from signing (CBA2-C19.16), rounded half up (SIMULATION assumption
+ * rest-of-season-minimum-rounding).
  */
 function derivedOneYearMinimumReimbursement(input: {
   terms: GovernedContractState['terms'];
@@ -351,7 +380,7 @@ function derivedOneYearMinimumReimbursement(input: {
   asOfDate: string;
   opening: string;
   closing: string;
-}): { amount: number } | { reason: string } {
+}): { amount: number; restOfSeason: boolean } | { reason: string } {
   const yos = input.yearsOfService;
   if (typeof yos !== 'number' || !Number.isInteger(yos) || yos < 0) {
     return {
@@ -381,24 +410,40 @@ function derivedOneYearMinimumReimbursement(input: {
         'The Minimum Annual Salary Scale for this Season is unavailable (CBA2-S01.7).',
     };
   }
-  const applicable = firstYearMinimum(scale, yos);
-  const twoYos = firstYearMinimum(scale, 2);
-  if (input.salary !== applicable || input.row.capHit !== twoYos) {
-    return {
-      reason: `One-year Minimum Contract Salary $${input.salary} or cap hit $${input.row.capHit ?? 'missing'} does not match the ${yos}-YOS minimum $${applicable} and two-YOS minimum $${twoYos}.`,
-    };
-  }
-  const days = regularSeasonDaysEarned(
-    input.asOfDate,
+  const payStart = regularSeasonPayStart(
+    input.terms,
+    input.salaryCapYear,
     input.opening,
     input.closing
   );
+  const season = regularSeasonDaysEarned(
+    payStart ?? input.opening,
+    input.opening,
+    input.closing
+  );
+  if (!payStart || !season) {
+    return {
+      reason:
+        'This one-year Minimum Contract needs an exact signing date and Regular Season calendar.',
+    };
+  }
+  const restOfSeason = payStart > input.opening;
+  const left = season.total - season.earned;
+  const applicable = prorated(firstYearMinimum(scale, yos), left, season.total);
+  const twoYos = prorated(firstYearMinimum(scale, 2), left, season.total);
+  if (input.salary !== applicable || input.row.capHit !== twoYos) {
+    return {
+      reason: `One-year Minimum Contract Salary $${input.salary} or cap hit $${input.row.capHit ?? 'missing'} does not match the ${yos}-YOS minimum $${applicable} and two-YOS minimum $${twoYos}${restOfSeason ? ` prorated for ${left} of ${season.total} Regular Season days` : ''}.`,
+    };
+  }
+  const days = regularSeasonDaysEarned(input.asOfDate, payStart, input.closing);
   if (!days) {
     return { reason: 'The Regular Season calendar is not exact.' };
   }
   const reimbursed = input.salary - twoYos;
   return {
     amount: Math.floor((reimbursed * (days.total - days.earned)) / days.total),
+    restOfSeason,
   };
 }
 
@@ -1005,6 +1050,7 @@ function computeReadyBasis({
   let method: GovernedTradeSalaryBasis['method'] = 'ordinary-protection';
   let dailyEarningAssumed = false;
   let minimumScaleAssumed = false;
+  let restOfSeasonMinimumAssumed = false;
   const firstGame: FirstGameGuarantee = {
     seasonKey: season,
     opening,
@@ -1147,9 +1193,18 @@ function computeReadyBasis({
         if (earnedAmount === null) {
           // Labeled SIMULATION assumption: earned evenly by Regular Season day,
           // the day count the trade-bonus basis already uses (CBA2-A04.16).
-          const days = deadline
-            ? regularSeasonDaysEarned(asOfDate, opening, closing)
-            : null;
+          // A Contract signed after the Regular Season began earns from its
+          // signing day (CBA2-C19.13).
+          const payStart = regularSeasonPayStart(
+            state.terms,
+            salaryCapYear,
+            opening,
+            closing
+          );
+          const days =
+            deadline && payStart
+              ? regularSeasonDaysEarned(asOfDate, payStart, closing)
+              : null;
           if (days) {
             earnedAmount =
               currentSalary -
@@ -1191,6 +1246,10 @@ function computeReadyBasis({
             } else if (derived && 'amount' in derived) {
               reimbursement = derived.amount;
               leaves.push('CBA2-A03.12', 'CBA2-C05.1', 'CBA2-C05.3');
+              if (derived.restOfSeason) {
+                leaves.push('CBA2-C19.13', 'CBA2-C19.16');
+                restOfSeasonMinimumAssumed = true;
+              }
               dailyEarningAssumed = true;
               minimumScaleAssumed = true;
             } else {
@@ -1471,6 +1530,9 @@ function computeReadyBasis({
               : []),
             ...(minimumScaleAssumed
               ? [MINIMUM_SCALE_ROUNDING_ASSUMPTION_ID]
+              : []),
+            ...(restOfSeasonMinimumAssumed
+              ? ['rest-of-season-minimum-rounding']
               : []),
             ...(rookieBonus.applied ? ['rookie-likely-bonus-in-salary'] : []),
             ...(earlierTradeBonusAssumed

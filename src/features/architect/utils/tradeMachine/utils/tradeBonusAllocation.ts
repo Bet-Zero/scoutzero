@@ -424,6 +424,33 @@ export function computeTradeBonusAllocation(input: {
     input.regularSeasonClosing
   );
   if (!days) reasons.push('The Regular Season calendar is not exact.');
+  // A contracted Salary-Cap percentage may sit below the 25% band, so a
+  // labeled Higher Max, Designated or Rookie Scale Extension Contract under
+  // ten Years of Service always takes the full test.
+  const labeledContracted =
+    (CONTRACTED_PERCENT_TYPE.test(terms.contractType ?? '') ||
+      terms.extensionHigherMax != null) &&
+    (input.yearsOfService === null || input.yearsOfService + 1 < 10);
+  // For such a Contract the CBA2-A04.9 test below needs the Salary Cap, Years
+  // of Service and the contracted percentage whatever the bonus amount, so a
+  // missing one is reported here with the other problems, not after them.
+  if (reasons.length > 0 && labeledContracted) {
+    if (input.salaryCap === null || input.yearsOfService === null) {
+      reasons.push(
+        'The trade bonus may exceed the maximum salary (CBA2-A04.9), which needs the Salary Cap and Years of Service.'
+      );
+    } else if (
+      contractedCapPercent(
+        terms,
+        input.salaryCapFor,
+        input.amendedInWorld === true
+      ) === 'unknown'
+    ) {
+      reasons.push(
+        'This Contract may use a contracted Salary-Cap percentage for its maximum (CBA2-A04.9); that percentage needs input.'
+      );
+    }
+  }
   if (reasons.length > 0 || !currentRow || !days) {
     return { status: 'needs-input', reasons };
   }
@@ -462,13 +489,6 @@ export function computeTradeBonusAllocation(input: {
   let usedContractedPercent = false;
   const cap = input.salaryCap;
   const lowestMaximum = cap === null ? null : Math.floor(cap * 0.25);
-  // A contracted Salary-Cap percentage may sit below the 25% band, so a
-  // labeled Higher Max, Designated or Rookie Scale Extension Contract under
-  // ten Years of Service always takes the full test.
-  const labeledContracted =
-    (CONTRACTED_PERCENT_TYPE.test(terms.contractType ?? '') ||
-      terms.extensionHigherMax != null) &&
-    (input.yearsOfService === null || input.yearsOfService + 1 < 10);
   if (
     labeledContracted ||
     lowestMaximum === null ||
