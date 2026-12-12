@@ -81,7 +81,7 @@ const TRADES: readonly SimulationAssumption[] = [
     area: 'Trades',
     title: 'Salary earned by trade date',
     statement:
-      'A trade bonus is figured on the Salary a player has left to earn (CBA2-A04.16). The CBA does not spell out how much of the current season’s Salary is already earned on a given date, so it is treated as earned evenly across the Regular Season’s days: earned share = Regular Season days before the trade ÷ all Regular Season days. This is the same day count the CBA uses for prorated amounts (CBA2-C19.16, CBA2-C13.23).',
+      'A trade bonus is figured on the Salary a player has left to earn (CBA2-A04.16), and a partly protected Salary is reduced by its unearned unprotected part before January 8 (CBA2-A03.1). The CBA does not spell out how much of the current season’s Salary is already earned on a given date, so it is treated as earned evenly across the Regular Season’s days: earned share = Regular Season days before the trade ÷ all Regular Season days. This is the same day count the CBA uses for prorated amounts (CBA2-C19.16, CBA2-C13.23).',
   },
   {
     id: 'trade-bonus-not-waived',

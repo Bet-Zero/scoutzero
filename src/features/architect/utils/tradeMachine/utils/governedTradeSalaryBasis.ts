@@ -49,6 +49,7 @@ import { getLeague } from '@/features/architect/utils/teamLoader';
 import { isTwoWayTradePlayer } from './twoWayTradeSalary';
 import {
   computeTradeBonusAllocation,
+  regularSeasonDaysEarned,
   TRADE_BONUS_LEAVES,
 } from './tradeBonusAllocation';
 import { governingCalendarDate } from '../../governedSeason/governedTime';
@@ -714,6 +715,7 @@ function computeReadyBasis({
   }
   const deadlineLeaves = afterDeadline ? ['CBA2-L03.14', 'CBA2-L03.15'] : [];
   let method: GovernedTradeSalaryBasis['method'] = 'ordinary-protection';
+  let dailyEarningAssumed = false;
   let outgoingSalary: number | null = null;
   const twoWay = isTwoWayTradePlayer(state.terms);
   if (twoWay) {
@@ -841,6 +843,19 @@ function computeReadyBasis({
             evidence.data.earnedBaseCompensation.find(
               (entry) => entry.season === season && entry.asOfDate === asOfDate
             )?.amount ?? null;
+        }
+        if (earnedAmount === null) {
+          // Labeled SIMULATION assumption: earned evenly by Regular Season day,
+          // the day count the trade-bonus basis already uses (CBA2-A04.16).
+          const days = deadline
+            ? regularSeasonDaysEarned(asOfDate, opening, closing)
+            : null;
+          if (days) {
+            earnedAmount =
+              currentSalary -
+              Math.floor((currentSalary * (days.total - days.earned)) / days.total);
+            dailyEarningAssumed = true;
+          }
         }
         if (earnedAmount === null) {
           reasons.push(
@@ -1098,7 +1113,10 @@ function computeReadyBasis({
               ? ['minimum-stacking-classification']
               : []),
             ...(hasPerformanceBonus ? ['bonus-classification-as-labeled'] : []),
-            ...tradeBonusAssumptions,
+            ...tradeBonusAssumptions.filter(
+              (id) => !dailyEarningAssumed || id !== 'regular-season-daily-earning'
+            ),
+            ...(dailyEarningAssumed ? ['regular-season-daily-earning'] : []),
             ...(rookieBonus.applied ? ['rookie-likely-bonus-in-salary'] : []),
             ...(earlierTradeBonusAssumed
               ? ['earlier-trade-bonus-in-cap-hit']
