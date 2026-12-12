@@ -297,10 +297,16 @@ league's official release; the build stops if the release does not state
 them. The copy is an NBA source copy, so it stays out of this public
 repository; the file records the release's address and SHA-256, so anyone
 can download it again and check it. First game days come from the
-NBA's game log. The league does not publish the Estimated Average Player
-Salary, so it is recorded as unknown: the rules then allow a first extended
-salary up to 140% of the player's own final salary, and say why when a
-proposal is above that. A later season's Salary Cap is not set until that
+NBA's game log. The release does not state the Estimated Average Player
+Salary. The league sends it to teams, and the yearly "salary cap set" reports
+repeat it (for example Hoops Rumors' "Salary Cap, Tax Line Set For <season>
+NBA Season"). Record it by hand: `estimatedAveragePlayerSalary` for the
+season, and `estimatedAveragePlayerSalaries` by Salary Cap Year ("2027" for
+2026-27), keeping earlier years so extensions signed last season are checked
+against their own season's figure. Recorded so far: 2025-26 $13,870,000 and
+2026-27 $15,163,000 (retrieved 2026-12-12). Without it the rules allow a
+first extended salary up to 140% of the player's own final salary only, and
+a recent extension's trade timing needs input. A later season's Salary Cap is not set until that
 season, so the current one stands in for it, marked as unpublished. It is
 used only as a ceiling (maximum salaries come out a little low, never high).
 A Designated Veteran salary must be an exact share of that season's cap, so

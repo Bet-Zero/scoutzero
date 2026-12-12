@@ -90,6 +90,26 @@
       "changes": [
         { "field": "guaranteedValue", "from": 182604860, "to": 175369698 }
       ]
+    },
+    {
+      "playerId": "john_collins",
+      "contractPath": "contract",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): Detroit acquired John Collins by sign-and-trade (a Bird re-signing with the Clippers, July 2026), and a sign-and-trade Contract's first Season must be fully protected for lack of skill (CBA2-A07.4). 2026-27 is fully guaranteed; the page's partial amount is wrong.",
+      "changes": [
+        { "season": "2026-27", "field": "guaranteedAmount", "from": 15740741, "to": 17000000 },
+        { "field": "guaranteedValue", "from": 15740741, "to": 17000000 }
+      ]
+    },
+    {
+      "playerId": "tidjane_salaun",
+      "contractPath": "contract",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): Charlotte exercised the third-Season Rookie Scale option (October 2025), and an exercised Rookie Scale option Season is fully protected. 2026-27 is fully guaranteed; the page shows $0.",
+      "changes": [
+        { "season": "2026-27", "field": "guaranteedAmount", "from": 0, "to": 8237880 },
+        { "field": "guaranteedValue", "from": 15226960, "to": 23464840 }
+      ]
     }
   ]
 }

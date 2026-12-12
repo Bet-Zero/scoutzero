@@ -41,6 +41,12 @@ export type LeagueSeasonFacts = {
   salaryCaps: Readonly<Record<string, number>>;
   /** Null when no published figure is retained. */
   estimatedAveragePlayerSalary: number | null;
+  /**
+   * Estimated Average Player Salary by Salary Cap Year ("2027" for 2026-27),
+   * for extensions signed in earlier seasons. Recorded by hand from the
+   * yearly published cap figures; absent for older releases.
+   */
+  estimatedAveragePlayerSalaries?: Readonly<Record<string, number>>;
   moratoriumEndsAt: string;
   regularSeasonFirstDay: string;
   /** First regular-season game day by season ("2026-27": "2026-10-20"). */
@@ -336,6 +342,9 @@ export function buildExtensionEvidence(input: ExtensionEvidenceInput): {
     salaryCap: publishedCap ?? league.salaryCaps[String(league.signingSalaryCapYear)],
     ...(publishedCap === undefined ? { salaryCapPublished: false } : {}),
     estimatedAveragePlayerSalary: league.estimatedAveragePlayerSalary,
+    ...(league.estimatedAveragePlayerSalaries
+      ? { estimatedAveragePlayerSalaries: { ...league.estimatedAveragePlayerSalaries } }
+      : {}),
     moratoriumEndsAt: { precision: 'instant', value: league.moratoriumEndsAt, rawValue: league.moratoriumEndsAt },
     regularSeasonFirstDay: {
       precision: 'date',

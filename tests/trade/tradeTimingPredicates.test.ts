@@ -258,6 +258,38 @@ describe('recent veteran extension salary and raise predicates (A10.4/.5/.7)', (
       }).join()
     ).toContain('estimated average');
   });
+  it('uses the signing Season figure from the per-year record', () => {
+    // Signed 2026-07-06: the 2026-27 Salary Cap Year (2027).
+    const contract = {
+      ...extension(),
+      salaries: [row('2026-27', 18_000_000), row('2027-28', 18_000_000)],
+      extensionLeagueEvidence: {
+        ...league(1),
+        signingSalaryCapYear: 2028,
+        estimatedAveragePlayerSalaries: { '2026': 1, '2027': 15_000_000 },
+      },
+    };
+    expect(check(contract)).toEqual([]);
+    expect(
+      check({
+        ...contract,
+        salaries: [
+          row('2026-27', 18_000_000.01),
+          row('2027-28', 18_000_000.01),
+        ],
+      }).join()
+    ).toContain('first-year salary above');
+    // No figure for the signing Season: still needs input.
+    expect(
+      check({
+        ...contract,
+        extensionLeagueEvidence: {
+          ...contract.extensionLeagueEvidence,
+          estimatedAveragePlayerSalaries: { '2026': 15_000_000 },
+        },
+      }).join()
+    ).toContain('estimated average');
+  });
   it('preserves rich-term, renegotiation, missing-row, bonus and rookie-extension refusals', () => {
     expect(check({ ...extension(), endSeason: '2030-31' }).join()).toContain(
       'extension term'
