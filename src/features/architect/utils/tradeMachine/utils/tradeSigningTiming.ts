@@ -108,13 +108,13 @@ function previousSalary(
         )
         .map((entry) => entry.terms)
     );
+  // Regular Salary leaves out Incentive Compensation, so an Unlikely Bonus
+  // does not change it. A Likely Bonus may be folded into a row's Salary
+  // (rookie-likely-bonus-in-salary), so that row stays unreadable.
   if (
     !candidates.length ||
     candidates.some(
-      (row) =>
-        !money(row.salary) ||
-        Number(row.incentives.likely ?? 0) !== 0 ||
-        Number(row.incentives.unlikely ?? 0) !== 0
+      (row) => !money(row.salary) || Number(row.incentives.likely ?? 0) !== 0
     )
   )
     return { value: null, conflict: candidates.length > 0 };
@@ -281,13 +281,10 @@ export function amendmentTradeRestrictions(
       'Extension/renegotiation trade eligibility needs its signing date (CBA2-A10.7).',
     ];
   if (day > asOfDate) return []; // Not signed at this world date.
-  if (terms.isRookieScale && !renegotiation) {
-    return (toEndYear(terms.startSeason) ?? salaryCapYear + 1) > salaryCapYear
-      ? [
-          'A signed future Rookie Scale Extension needs poison-pill inputs before the original Contract can be traded (CBA2-A03.5; post-V1).',
-        ]
-      : [];
-  }
+  // A Rookie Scale Extension sets no trade waiting period; before it starts,
+  // the acquiring Team's poison-pill Salary (CBA2-A03.5) is set by the
+  // salary basis (governedTradeSalaryBasis.ts).
+  if (terms.isRookieScale && !renegotiation) return [];
   const end = calendarMonthsAfter(day, 6)!;
   if (asOfDate > end) return [];
   const signingYear =

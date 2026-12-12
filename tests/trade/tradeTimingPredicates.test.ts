@@ -258,6 +258,19 @@ describe('recent veteran extension salary and raise predicates (A10.4/.5/.7)', (
       }).join()
     ).toContain('estimated average');
   });
+  it('reads Regular Salary past an Unlikely Bonus but not a Likely Bonus (A10.4)', () => {
+    const withBonus = (likely: number, unlikely: number) => ({
+      ...row('2025-26', 10_000_000),
+      incentives: { likely, unlikely, criteriaEvidence: 'known' as const },
+    });
+    const original = (likely: number, unlikely: number) =>
+      terms([withBonus(likely, unlikely)]);
+    // 12,000,000 is exactly 120% of the 10,000,000 Regular Salary.
+    expect(check(extension(), [original(0, 1_000_000)])).toEqual([]);
+    expect(check(extension(), [original(1_000_000, 0)]).join()).toContain(
+      'unambiguous original-term Regular Salary'
+    );
+  });
   it('uses the signing Season figure from the per-year record', () => {
     // Signed 2026-07-06: the 2026-27 Salary Cap Year (2027).
     const contract = {
@@ -290,7 +303,7 @@ describe('recent veteran extension salary and raise predicates (A10.4/.5/.7)', (
       }).join()
     ).toContain('estimated average');
   });
-  it('preserves rich-term, renegotiation, missing-row, bonus and rookie-extension refusals', () => {
+  it('preserves rich-term, renegotiation, missing-row, bonus refusals, and sets no waiting period for a Rookie Scale Extension', () => {
     expect(check({ ...extension(), endSeason: '2030-31' }).join()).toContain(
       'extension term'
     );
@@ -309,7 +322,7 @@ describe('recent veteran extension salary and raise predicates (A10.4/.5/.7)', (
         isRookieScale: true,
         startSeason: '2027-28',
       }).join()
-    ).toContain('poison-pill');
+    ).toEqual(''); // The salary basis sets the poison pill (CBA2-A03.5).
   });
   it('uses prior accepted compensation only when current terms omit it and it predates signing', () => {
     const contract = extension();

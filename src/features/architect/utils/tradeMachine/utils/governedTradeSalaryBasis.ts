@@ -434,17 +434,39 @@ function isMinimumExceptionContract(
   );
 }
 
+/**
+ * Seasons left on the player's contract, including a signed Extension the
+ * starting data keeps as its own record: the acquiring Team takes on its
+ * years too (exception term limits, tradeSalaryMatchingPaths.ts).
+ */
 function contractSeasonsRemaining(
   terms: GovernedContractState['terms'],
-  salaryCapYear: number
+  salaryCapYear: number,
+  relatedContracts: readonly GovernedContractState['terms'][] = [],
+  asOfDate?: string
 ): { contractSeasonsRemaining?: number } {
-  const remaining = terms.salaries.filter((row) => {
-    const endYear = toEndYear(row.season);
-    return (
-      !row.voidedByExtension && endYear != null && endYear >= salaryCapYear
-    );
-  }).length;
-  return remaining > 0 ? { contractSeasonsRemaining: remaining } : {};
+  const signedExtensions = relatedContracts.filter((related) => {
+    if (related === terms || related.isExtension !== true) return false;
+    const signed = ['date', 'instant'].includes(related.signingDate.precision)
+      ? related.signingDate.value?.slice(0, 10)
+      : null;
+    return Boolean(signed) && (!asOfDate || signed! <= asOfDate);
+  });
+  const seasons = new Set(
+    [terms, ...signedExtensions].flatMap((contract) =>
+      contract.salaries
+        .filter((row) => {
+          const endYear = toEndYear(row.season);
+          return (
+            !row.voidedByExtension &&
+            endYear != null &&
+            endYear >= salaryCapYear
+          );
+        })
+        .map((row) => row.season)
+    )
+  );
+  return seasons.size > 0 ? { contractSeasonsRemaining: seasons.size } : {};
 }
 
 function hasNonzeroTradeBonus(row: ContractSalaryTerm): boolean {
@@ -572,6 +594,109 @@ function computePoisonPillSalary({
     leaves.push('CBA2-A03.6', 'CBA2-A03.10', 'CBA2-A03.14');
   }
   return Math.floor(total / (1 + poison.extendedTerms.length));
+}
+
+/**
+ * A Rookie Scale Extension signed before the world date but starting next
+ * Season, kept as its own Contract record beside the original (the starting
+ * data). Until the following Salary Cap Year begins, the acquiring Team
+ * counts the original's last-Season Salary as the average of that Season's
+ * Salary and each extended Season's (CBA2-A03.5); the sending Team's amount
+ * is unchanged. A first extended Salary below 25% of the Salary Cap at the
+ * trade is read as a fixed dollar amount (SIMULATION assumption
+ * rookie-extension-fixed-salary); a larger one may be a percentage of a
+ * future Salary Cap (CBA2-A03.6) and needs input. Returns null when no such
+ * extension exists.
+ */
+function pendingRookieExtensionPoisonPill({
+  state,
+  currentRow,
+  relatedContracts,
+  asOfDate,
+  salaryCapYear,
+  salaryCap,
+  reasons,
+  leaves,
+}: {
+  state: GovernedContractState;
+  currentRow: ContractSalaryTerm;
+  relatedContracts: readonly GovernedContractState['terms'][];
+  asOfDate: string;
+  salaryCapYear: number;
+  salaryCap: number | null;
+  reasons: string[];
+  leaves: string[];
+}): { salary: number; assumed: boolean } | null {
+  const signedDay = (terms: GovernedContractState['terms']) =>
+    ['date', 'instant'].includes(terms.signingDate.precision)
+      ? (terms.signingDate.value?.slice(0, 10) ?? null)
+      : null;
+  const pending = relatedContracts.filter(
+    (terms) =>
+      terms !== state.terms &&
+      terms.isExtension === true &&
+      terms.isRookieScale === true &&
+      !/renegotiat/i.test(terms.contractType ?? '') &&
+      (toEndYear(terms.startSeason) ?? 0) > salaryCapYear
+  );
+  if (!pending.length) return null;
+  const fail = (reason: string) => {
+    reasons.push(reason);
+    return null;
+  };
+  if (pending.length > 1)
+    return fail(
+      'More than one signed Rookie Scale Extension follows this Contract; the poison-pill Salary needs input (CBA2-A03.5).'
+    );
+  const extension = pending[0];
+  const signed = signedDay(extension);
+  if (!signed || !isDateOnly(signed))
+    return fail(
+      'The Rookie Scale Extension needs its signing date for the poison-pill Salary (CBA2-A03.5).'
+    );
+  if (signed > asOfDate) return null; // Not signed at this world date.
+  const firstYear = toEndYear(extension.startSeason);
+  if (
+    state.terms.isRookieScale !== true ||
+    state.terms.isExtension === true ||
+    state.terms.endSeason !== toSeasonCode(salaryCapYear) ||
+    firstYear !== salaryCapYear + 1
+  )
+    return fail(
+      'The Rookie Scale Extension does not directly follow a Rookie Scale Contract ending this Season; the poison-pill Salary needs input (CBA2-A03.5).'
+    );
+  const lastYear = toEndYear(extension.endSeason);
+  const rows = extension.salaries
+    .filter(
+      (row) =>
+        !row.voidedByExtension && Number(toEndYear(row.season)) >= firstYear
+    )
+    .sort((a, b) => String(a.season).localeCompare(String(b.season)));
+  const exact = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+  if (
+    lastYear == null ||
+    rows.length !== lastYear - firstYear + 1 ||
+    rows.some(
+      (row, index) =>
+        toEndYear(row.season) !== firstYear + index || !exact(row.salary)
+    ) ||
+    !exact(currentRow.salary)
+  )
+    return fail(
+      'The Rookie Scale Extension needs complete exact Salaries for every extended Season to set the poison-pill Salary (CBA2-A03.5).'
+    );
+  if (rows.some((row) => Number(row.incentives.likely ?? 0) !== 0))
+    return fail(
+      'The Rookie Scale Extension has a Likely Bonus; its poison-pill Salary needs input (CBA2-A03.5).'
+    );
+  if (salaryCap === null || rows[0].salary! >= salaryCap * 0.25)
+    return fail(
+      'This Rookie Scale Extension may be a percentage of a future Salary Cap; the poison-pill Salary needs its contracted percentage (CBA2-A03.5, CBA2-A03.6).'
+    );
+  const total = rows.reduce((sum, row) => sum + row.salary!, currentRow.salary);
+  leaves.push('CBA2-A03.5');
+  return { salary: Math.floor(total / (1 + rows.length)), assumed: true };
 }
 
 /**
@@ -1086,7 +1211,7 @@ function computeReadyBasis({
   }
 
   const asOfInstant = `${asOfDate}T23:59:59Z`;
-  const poisonPillIncomingSalary = computePoisonPillSalary({
+  let poisonPillIncomingSalary = computePoisonPillSalary({
     projected: { ...projected, state },
     currentRow,
     evidence: state.terms.tradeSalaryBasisEvidence,
@@ -1096,6 +1221,22 @@ function computeReadyBasis({
     reasons,
     leaves,
   });
+  // Starting data keeps a signed future Rookie Scale Extension as its own
+  // record; an in-world extension is handled above from its evidence.
+  const pendingPoisonPill =
+    poisonPillIncomingSalary === null && !twoWay
+      ? pendingRookieExtensionPoisonPill({
+          state,
+          currentRow,
+          relatedContracts,
+          asOfDate,
+          salaryCapYear,
+          salaryCap: salaryCapAtTrade ?? officialSalaryCap(salaryCapYear),
+          reasons,
+          leaves,
+        })
+      : null;
+  if (pendingPoisonPill) poisonPillIncomingSalary = pendingPoisonPill.salary;
   let salaryWithLikelyBonus = currentSalary;
   let earlierTradeBonusAssumed = false;
   if (hasPerformanceBonus && currentSalary !== null) {
@@ -1296,7 +1437,12 @@ function computeReadyBasis({
     isMinimumExceptionContract(state.terms, relatedContracts, asOfDate)
       ? { minimumExceptionAcquisition: true }
       : {}),
-    ...contractSeasonsRemaining(state.terms, salaryCapYear),
+    ...contractSeasonsRemaining(
+      state.terms,
+      salaryCapYear,
+      relatedContracts,
+      asOfDate
+    ),
     aggregationFacts,
     ...(deadline
       ? {
@@ -1320,6 +1466,9 @@ function computeReadyBasis({
             ...(dailyEarningAssumed ? ['regular-season-daily-earning'] : []),
             ...(firstGame.assumed ? ['first-game-within-first-week'] : []),
             ...(unlisted.assumed ? ['unlisted-protection-steps-none'] : []),
+            ...(pendingPoisonPill?.assumed
+              ? ['rookie-extension-fixed-salary']
+              : []),
             ...(minimumScaleAssumed
               ? [MINIMUM_SCALE_ROUNDING_ASSUMPTION_ID]
               : []),
