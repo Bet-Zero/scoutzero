@@ -212,8 +212,10 @@ export function contractedCapPercent(
     : [];
   if (firstRows.length !== 1) return 'unknown';
   const first = firstRows[0];
-  // An owner-recorded percentage is the Contract's own term.
-  if (first.capPercent !== undefined) return first.capPercent / 100;
+  // An owner-recorded percentage is the Contract's own term; no maximum
+  // percentage exceeds 35% (CBA2-A04.9).
+  if (first.capPercent !== undefined)
+    return first.capPercent <= 35 ? first.capPercent / 100 : 'unknown';
   const endYear = toEndYear(first.season);
   // Salary includes the Likely Bonus (CBA2-C06.1); an unknown one leaves it unknown.
   const base = money(first.salary);

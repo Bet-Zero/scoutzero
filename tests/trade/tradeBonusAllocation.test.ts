@@ -553,6 +553,12 @@ describe('contracted Salary-Cap percentage maximum (CBA2-A04.9)', () => {
     expect(result.assumptionIds).not.toContain(
       'contracted-cap-percent-from-salary'
     );
+    // No first Season is above 35% (CBA2-A04.9).
+    const over = terms(
+      [row('2025-26', 42_000_000, { capPercent: 36 }), row('2026-27', 43_000_000)],
+      { contractType: 'Rookie Scale Extension' }
+    );
+    expect(contractedCapPercent(over, noFirstCap, false)).toBe('unknown');
   });
 
   it('reads the percentage from the first Season only', () => {

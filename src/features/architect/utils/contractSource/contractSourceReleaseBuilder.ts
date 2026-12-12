@@ -262,7 +262,7 @@ function capPercentValue(value: unknown): number | null {
   return typeof value === 'number' &&
     Number.isFinite(value) &&
     value > 0 &&
-    value <= 35
+    value <= 50
     ? value
     : null;
 }

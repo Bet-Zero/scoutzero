@@ -210,10 +210,12 @@ export const ContractSalaryTermZ = z.strictObject({
   /**
    * This Season's Salary as a percentage of the Salary Cap for the
    * Contract's first Season, when the Contract sets it that way (e.g. 25 for
-   * a maximum Rookie Scale Extension). Owner-recorded; absent means the
-   * Season's Salary is a fixed dollar amount or not known to be a percentage.
+   * a maximum Rookie Scale Extension's first Season and 27 for its second,
+   * with an 8% raise). Owner-recorded; absent means the Season's Salary is a
+   * fixed dollar amount or not known to be a percentage. At most 50: a 35%
+   * first Season with 8% raises reaches 43.4% in its fifth.
    */
-  capPercent: z.number().finite().gt(0).max(35).optional(),
+  capPercent: z.number().finite().gt(0).max(50).optional(),
 });
 
 export const GovernedContractTermsZ = z.strictObject({
