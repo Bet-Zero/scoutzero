@@ -17,6 +17,8 @@ on:
       - scripts/architect/data/league-season-*.json
       - scripts/architect/data/option-decisions-*.json
       - scripts/architect/data/contract-corrections-*.json
+      - scripts/architect/data/contract-max-percentages-*.json
+      - scripts/architect/maxContractPercentages.ts
       - scripts/architect/data/nba-hold-rights-*.json
       - scripts/architect/data/nba-new-player-facts.json
       - scripts/architect/startingRights.ts

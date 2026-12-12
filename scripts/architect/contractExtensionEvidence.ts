@@ -37,6 +37,10 @@ import {
   type ContractCorrection,
   type ContractCorrectionFacts,
 } from '../../src/features/architect/utils/contractSource/contractCorrections';
+import {
+  maxPercentCorrections,
+  type MaxContractPercentagesFile,
+} from './maxContractPercentages';
 
 type JsonObject = Record<string, unknown>;
 
@@ -56,6 +60,8 @@ export type ContractCorrectionsFile = {
 
 const CONTRACT_CORRECTIONS_LIMITATION =
   'Some contract figures the pages got wrong are replaced by owner-recorded corrections (contract-corrections data file); each applies only while the page still shows the figure it replaces.';
+const MAX_PERCENTAGES_LIMITATION =
+  "The Salary-Cap percentage of a maximum contract starting after this Season is recorded from the contract pages' notes, or from the owner where a note gives none (contract-max-percentages data file).";
 
 /**
  * The recorded corrections the contract pages still need. One whose page
@@ -113,6 +119,7 @@ export function extensionSupplements(args: {
   league: LeagueSeasonFacts;
   optionDecisions?: OptionDecisionsFile;
   contractCorrections?: ContractCorrectionsFile;
+  maxPercentages?: MaxContractPercentagesFile;
 }): NonNullable<ContractSourceRelease['supplements']> {
   const rostered = new Set(args.release.records.map((record) => record.playerId));
   const histories = args.history.players.filter((player) => rostered.has(player.playerId));
@@ -142,21 +149,51 @@ export function extensionSupplements(args: {
         : `Option decision for ${decision.playerId} ${decision.season} ${decision.option} matches no undecided option.`
     );
   });
-  const corrections = args.contractCorrections
-    ? pendingContractCorrections(args.release, args.contractCorrections)
+  // Collected maximum-contract percentages travel with the owner's
+  // corrections: both are figures the contract pages lack.
+  const collected = args.maxPercentages
+    ? maxPercentCorrections(args.release, args.maxPercentages)
     : [];
+  const latest = (values: (string | undefined)[]) =>
+    values.filter((value): value is string => !!value).sort().at(-1)!;
+  const recorded: ContractCorrectionsFile | null =
+    args.contractCorrections || collected.length
+      ? {
+          throughDate: latest([
+            args.contractCorrections?.throughDate,
+            collected.length ? args.maxPercentages?.throughDate : undefined,
+          ]),
+          recordedAt: latest([
+            args.contractCorrections?.recordedAt,
+            collected.length ? args.maxPercentages?.recordedAt : undefined,
+          ]),
+          corrections: [...(args.contractCorrections?.corrections ?? []), ...collected],
+        }
+      : null;
+  const corrections = recorded ? pendingContractCorrections(args.release, recorded) : [];
+  const fromOwner = corrections.some((correction) => correction.source.startsWith('owner'));
+  const fromPages = corrections.some((correction) => !correction.source.startsWith('owner'));
   return {
-    ...(args.contractCorrections && corrections.length
+    ...(recorded && corrections.length
       ? {
           contractCorrections: observation(
             {
-              observationId: `contract-corrections:${args.contractCorrections.throughDate}`,
+              observationId: `contract-corrections:${recorded.throughDate}`,
               kind: 'contract-corrections',
-              artifactPath: `scripts/architect/data/contract-corrections-${args.contractCorrections.throughDate}.json`,
-              sourceProvider: 'owner',
-              sourceUrl: 'owner-recorded contract corrections',
-              observedAt: args.contractCorrections.recordedAt,
-              factsThrough: args.contractCorrections.throughDate,
+              artifactPath: [
+                ...(args.contractCorrections
+                  ? [`scripts/architect/data/contract-corrections-${args.contractCorrections.throughDate}.json`]
+                  : []),
+                ...(fromPages
+                  ? [`scripts/architect/data/contract-max-percentages-${args.maxPercentages!.throughDate}.json`]
+                  : []),
+              ].join(' + '),
+              sourceProvider: fromPages ? (fromOwner ? 'owner and contract pages' : 'contract pages') : 'owner',
+              sourceUrl: fromPages
+                ? 'owner-recorded contract corrections and collected maximum-contract percentages'
+                : 'owner-recorded contract corrections',
+              observedAt: recorded.recordedAt,
+              factsThrough: recorded.throughDate,
               playerId: null,
             },
             { corrections } satisfies ContractCorrectionFacts
@@ -230,6 +267,9 @@ async function build(
     EXTENSION_LIMITATION,
     ...(supplements.optionDecisions ? [OPTION_TERMS_PLACEHOLDER_NOTE] : []),
     ...(supplements.contractCorrections ? [CONTRACT_CORRECTIONS_LIMITATION] : []),
+    ...(supplements.contractCorrections?.sourceProvider.includes('contract pages')
+      ? [MAX_PERCENTAGES_LIMITATION]
+      : []),
   ])
     if (!limitations.includes(note)) limitations.push(note);
   const input = {
@@ -259,6 +299,7 @@ export async function withExtensionEvidence(
     league: LeagueSeasonFacts;
     optionDecisions?: OptionDecisionsFile;
     contractCorrections?: ContractCorrectionsFile;
+    maxPercentages?: MaxContractPercentagesFile;
   }
 ): Promise<{ financial: JsonObject; releaseChanged: boolean; contractsWithEvidence: number }> {
   const packaged = financial.contractRelease as

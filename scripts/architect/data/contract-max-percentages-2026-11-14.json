@@ -1,0 +1,268 @@
+{
+  "throughDate": "2026-11-14",
+  "recordedAt": "2026-12-12T12:00:00-05:00",
+  "source": "salary site contract pages, read 2026-12-12",
+  "note": "Every rostered contract starting 2027-28 or later: the Seasons its contract page tags \"Max\", and the Salary-Cap percentage of the first Max Season from the page note, or from the owner where the note gives none. Read by scripts/architect/maxContractPercentages.ts.",
+  "contracts": [
+    {
+      "playerId": "aaron_nesmith",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "October 20, 2025",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "TRADE KICKER : 7.5% of the remaining Base Salary"
+    },
+    {
+      "playerId": "amen_thompson",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "September 3, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "TRADE KICKER : 10% of the remaining Base Salary"
+    },
+    {
+      "playerId": "andrew_wiggins",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "July 6, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "no note"
+    },
+    {
+      "playerId": "ausar_thompson",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "September 22, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "no note"
+    },
+    {
+      "playerId": "brandin_podziemski",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "October 10, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "TRADE KICKER : Lower of: (a) 15% of the remaining Base Salary (b) $1,000,000"
+    },
+    {
+      "playerId": "brandon_miller",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "October 19, 2026",
+      "maxSeasons": ["2027-28"],
+      "percent": 25,
+      "percentSource": "owner",
+      "note": "contract page note: none; Owner said in chat (2026-12-12): Brandon Miller's Rookie Scale Extension is 25% of the Salary Cap in its first Season only."
+    },
+    {
+      "playerId": "cason_wallace",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "October 19, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "TRADE KICKER : 5% of the remaining Base Salary"
+    },
+    {
+      "playerId": "devin_booker",
+      "contractPath": "futureContract",
+      "startSeason": "2028-29",
+      "signingDate": "July 10, 2025",
+      "maxSeasons": ["2028-29", "2029-30"],
+      "percent": 35,
+      "percentSource": "contract note (estimated)",
+      "note": "Estimated max contract (35% of the cap)"
+    },
+    {
+      "playerId": "dillon_brooks",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "August 8, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "no note"
+    },
+    {
+      "playerId": "donovan_mitchell",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "July 8, 2026",
+      "maxSeasons": ["2027-28", "2028-29", "2029-30", "2030-31"],
+      "percent": 35,
+      "percentSource": "owner",
+      "note": "contract page note: none; Owner said in chat (2026-12-12): Donovan Mitchell's Veteran Extension is the 35% maximum."
+    },
+    {
+      "playerId": "herbert_jones",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "July 12, 2025",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "no note"
+    },
+    {
+      "playerId": "jaden_mcdaniels",
+      "contractPath": "futureContract",
+      "startSeason": "2029-30",
+      "signingDate": "October 17, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "no note"
+    },
+    {
+      "playerId": "jakob_poeltl",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "July 7, 2025",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "TRADE KICKER : 5% of the remaining Base Salary | For the 2029–30 season, the player is guaranteed $5 million. Starting in the 2026–27 season, that amount can go up: By $5 million each season the player plays at least 1,400 minutes. Plus another $2,433,333 each season the player plays at least 1,400 minutes and the team makes the playoffs."
+    },
+    {
+      "playerId": "jamal_shead",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "October 1, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "no note"
+    },
+    {
+      "playerId": "jordan_walsh",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "July 23, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "no note"
+    },
+    {
+      "playerId": "kawhi_leonard",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "September 22, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "no note"
+    },
+    {
+      "playerId": "keyonte_george",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "September 18, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "no note"
+    },
+    {
+      "playerId": "naji_marshall",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "August 2, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "no note"
+    },
+    {
+      "playerId": "neemias_queta",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "July 6, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "no note"
+    },
+    {
+      "playerId": "oso_ighodaro",
+      "contractPath": "futureContract",
+      "startSeason": "2028-29",
+      "signingDate": "October 19, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "no note"
+    },
+    {
+      "playerId": "payton_pritchard",
+      "contractPath": "futureContract",
+      "startSeason": "2028-29",
+      "signingDate": "October 16, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "no note"
+    },
+    {
+      "playerId": "pelle_larsson",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "September 22, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "no note"
+    },
+    {
+      "playerId": "saddiq_bey",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "September 17, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "TRADE KICKER : Lower of: (a) 15% of the remaining Base Salary (b) $1,000,000"
+    },
+    {
+      "playerId": "shai_gilgeous_alexander",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "July 7, 2025",
+      "maxSeasons": ["2027-28", "2028-29", "2029-30", "2030-31"],
+      "percent": 35,
+      "percentSource": "contract note (estimated)",
+      "note": "Estimated 35% Maximum Salary"
+    },
+    {
+      "playerId": "stephen_curry",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "September 25, 2026",
+      "maxSeasons": [],
+      "percent": null,
+      "percentSource": null,
+      "note": "no note"
+    },
+    {
+      "playerId": "victor_wembanyama",
+      "contractPath": "futureContract",
+      "startSeason": "2027-28",
+      "signingDate": "July 10, 2026",
+      "maxSeasons": ["2027-28", "2028-29", "2029-30", "2030-31", "2031-32"],
+      "percent": 25,
+      "percentSource": "contract note",
+      "note": "TRADE KICKER : 15% of the remaining Base Salary | 25% Maximum Contract"
+    }
+  ]
+}

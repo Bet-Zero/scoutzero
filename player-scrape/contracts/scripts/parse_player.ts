@@ -701,6 +701,13 @@ function parseSalaryTable(
       tradeBonus: null,
       incentives: { likely, unlikely },
     };
+    // The page tags each Season paid at the Maximum Annual Salary ("Max").
+    if (
+      cells.eq(idxSeason).find('.contract_maximum').length > 0 ||
+      /\bMax\b/.test(rawSeason)
+    ) {
+      rec.maxSalary = true;
+    }
 
     const kicker = $(tr)
       .text()
@@ -1463,109 +1470,57 @@ function extractOptionSummary(salariesByYear: any[]) {
   };
 }
 
-/** Detect if a contract is a max contract and calculate cap percentage estimates */
+/**
+ * The maximum-contract facts the page states for one contract: whether any
+ * Season is tagged "Max", and the percentage of the Salary Cap its note
+ * gives, with whether the note calls it an estimate. Nothing is derived
+ * here: a contract whose note names no percentage records null.
+ */
 function detectMaxContractInfo(
   $: cheerio.CheerioAPI,
   salariesByYear: any[],
-  contractType: string,
   table?: cheerio.Cheerio<AnyNode>
 ) {
-  if (!salariesByYear.length) {
-    return {
-      isMaxContract: false,
-      maxType: null,
-      estimatedCapPercentage: null,
-    };
+  const isMaxContract = salariesByYear.some((row) => row.maxSalary === true);
+  let stated: { percent: number; estimated: boolean } | null = null;
+  if (isMaxContract && table) {
+    const note = table
+      .closest('.sw_playerContract__wrapper')
+      .find('.sw_playerContract__notes')
+      .text();
+    stated = statedMaxPercentFromNote(note);
   }
-
-  const isMax = /max|supermax|designated/i.test(contractType);
-  const isSupermax = /supermax|designated.*extension/i.test(contractType);
-  const isRookieMax = /designated.*rookie/i.test(contractType);
-
-  // NBA salary cap is roughly $140M for 2024-25 (adjust as needed)
-  const ESTIMATED_CAP = 140_000_000;
-  const firstYearSalary = salariesByYear[0]?.salary || 0;
-
-  let maxType: string | null = null;
-  let estimatedCapPercentage: number | null = null;
-
-  // Try to extract cap% from the page (e.g., "Cap %: 30.00")
-  let pageCapPercentage: number | null = null;
-  if (table) {
-    const tableContainer = table.closest(
-      '.sw_playerContract, section, article, div'
-    );
-    const containerText = tableContainer.text();
-    const capMatch = containerText.match(/Cap\s*%\s*:\s*(\d+(?:\.\d+)?)/i);
-    if (capMatch) {
-      pageCapPercentage = parseFloat(capMatch[1]);
-    }
-  }
-  // Fallback to searching entire page
-  if (pageCapPercentage === null) {
-    const pageText = $.root().text();
-    const capMatch = pageText.match(/Cap\s*%\s*:\s*(\d+(?:\.\d+)?)/i);
-    if (capMatch) {
-      pageCapPercentage = parseFloat(capMatch[1]);
-    }
-  }
-
-  // Use page cap% if found, otherwise estimate from salary
-  estimatedCapPercentage =
-    pageCapPercentage ?? Math.round((firstYearSalary / ESTIMATED_CAP) * 100);
-
-  if (isMax) {
-    // Determine maxType based on cap percentage
-    // Always prefer page cap% if available, regardless of "Supermax" label
-    if (pageCapPercentage !== null) {
-      if (pageCapPercentage >= 32.5) {
-        maxType = 'Max-35';
-        estimatedCapPercentage = 35; // Normalize to standard value
-      } else if (pageCapPercentage >= 27.5) {
-        maxType = 'Max-30';
-        estimatedCapPercentage = 30;
-      } else if (pageCapPercentage >= 22.5) {
-        maxType = 'Max-25';
-        estimatedCapPercentage = 25;
-      } else {
-        // Unknown max type, use generic
-        maxType = 'Max';
-      }
-    } else {
-      // Fallback to old logic based on contract type
-      if (isSupermax) {
-        maxType = 'Max-35'; // Supermax is typically 35%
-        estimatedCapPercentage = 35;
-      } else if (isRookieMax) {
-        maxType = 'Max-30'; // Rookie max is typically 30%
-        estimatedCapPercentage = 30;
-      } else {
-        maxType = 'Max-30'; // Default veteran max
-        estimatedCapPercentage = 30;
-      }
-    }
-  } else {
-    // Check if salary amounts suggest max contract even if not explicitly labeled
-    // Rough thresholds: $45M+ likely max
-    if (firstYearSalary > 45_000_000) {
-      if (estimatedCapPercentage >= 32.5) {
-        maxType = 'Max-35';
-        estimatedCapPercentage = 35;
-      } else if (estimatedCapPercentage >= 27.5) {
-        maxType = 'Max-30';
-        estimatedCapPercentage = 30;
-      } else {
-        maxType = 'Max-25';
-        estimatedCapPercentage = 25;
-      }
-    }
-  }
-
+  const statedMaxPercent = stated?.percent ?? null;
   return {
-    isMaxContract: !!maxType,
-    maxType,
-    estimatedCapPercentage,
+    isMaxContract,
+    statedMaxPercent,
+    statedMaxPercentEstimated: stated?.estimated ?? null,
+    // Kept for the roster view: only what the page states.
+    maxType: !isMaxContract
+      ? null
+      : statedMaxPercent !== null
+        ? `Max-${statedMaxPercent}`
+        : 'Max',
+    estimatedCapPercentage: statedMaxPercent,
   };
+}
+
+/**
+ * The Salary-Cap percentage a contract note states for a maximum contract,
+ * and whether the note calls it an estimate. Reads wordings such as
+ * "25% Maximum Contract", "Estimated 35% Maximum Salary",
+ * "Maximum Contract (25%)" and "Estimated max contract (35% of the cap)".
+ */
+export function statedMaxPercentFromNote(
+  note: string
+): { percent: number; estimated: boolean } | null {
+  const pattern =
+    /(Estimated\s+)?(?:(\d{2}(?:\.\d+)?)\s*%\s*Max(?:imum)?\s+(?:Contract|Salary)|Max(?:imum)?\s+Contract\s*\(\s*(\d{2}(?:\.\d+)?)\s*%(?:\s+of\s+the\s+cap)?\s*\))/i;
+  const match = note.match(pattern);
+  if (!match) return null;
+  const percent = Number(match[2] ?? match[3]);
+  if (!(percent >= 25 && percent <= 35)) return null;
+  return { percent, estimated: match[1] !== undefined };
 }
 
 /**
@@ -1962,7 +1917,6 @@ export async function parsePlayer(
         const futureMaxContractInfo = detectMaxContractInfo(
           $,
           futureSalariesByYear,
-          futureContractTypeInfo.contractType,
           futureTable.table
         );
 
@@ -2008,7 +1962,6 @@ export async function parsePlayer(
   const maxContractInfo = detectMaxContractInfo(
     $,
     salariesByYear,
-    contractType,
     found?.table
   );
 
