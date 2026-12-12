@@ -176,11 +176,19 @@ function money(value: unknown): number | null {
 }
 
 /** Share of a season's Base Compensation protected for lack of skill. */
-function protectedShare(row: ContractSalaryTerm): number | null {
+function protectedShare(
+  row: ContractSalaryTerm,
+  protectedAmountAt?: (row: ContractSalaryTerm) => number | null
+): number | null {
   const salary = money(row.salary);
   if (salary === null) return null;
   if (salary === 0) return 0;
-  if (row.guaranteeSchedule.length > 0) return null;
+  if (row.guaranteeSchedule.length > 0) {
+    // Protection that grows on later dates counts as it stands on the trade
+    // date: the share is protected "at allocation" (CBA2-A04.22).
+    const amount = protectedAmountAt?.(row) ?? null;
+    return amount === null ? null : Math.min(1, amount / salary);
+  }
   if (row.guaranteed === true && (row.guaranteedAmount ?? salary) >= salary) {
     return 1;
   }
@@ -319,6 +327,12 @@ export function computeTradeBonusAllocation(input: {
    * (CBA2-A04.4), or null when it is not collected.
    */
   rookieScaleMaximum?: number | null;
+  /**
+   * Base Compensation of a season protected for lack of skill on the trade
+   * date, read through its protection schedule, or null when not exact. The
+   * allocation uses protection "at allocation" (CBA2-A04.22).
+   */
+  protectedAmountAt?: (row: ContractSalaryTerm) => number | null;
 }): TradeBonusAllocation {
   const { terms } = input;
   const contractEnd = toEndYear(terms.endSeason);
@@ -618,7 +632,7 @@ export function computeTradeBonusAllocation(input: {
   const baseOf = (row: ContractSalaryTerm) =>
     percentSalary.get(row) ?? money(row.salary);
   const shares = remaining.map((row) =>
-    isUnexercisedOption(row) ? 0 : protectedShare(row)
+    isUnexercisedOption(row) ? 0 : protectedShare(row, input.protectedAmountAt)
   );
   if (shares.some((share) => share === null)) {
     reasons.push(
