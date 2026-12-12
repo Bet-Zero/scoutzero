@@ -6,6 +6,7 @@ import {
   regularSeasonDaysEarned,
 } from '@/features/architect/utils/tradeMachine/utils/tradeBonusAllocation';
 import { officialSalaryCap } from '@/features/architect/utils/tradeMachine/utils/governedTradeSalaryBasis';
+import { SALARY_CAP_2022_23 } from '@/features/architect/utils/governedSeason/minimumAnnualSalaryScale';
 import type {
   ContractSalaryTerm,
   GovernedContractTerms,
@@ -210,11 +211,39 @@ describe('computeTradeBonusAllocation', () => {
     expect(result.status).toBe('needs-input');
   });
 
-  it('needs input for a signed Extension that has not started', () => {
+  it('needs input for a signed Extension that has not started and carries a trade bonus', () => {
     const contract = terms([row('2026-27', 1)]);
     const extension = terms([row('2027-28', 1)], { isExtension: true });
     const result = run(contract, { relatedContracts: [contract, extension] });
     expect(result.status).toBe('needs-input');
+    if (result.status === 'needs-input')
+      expect(result.reasons.join(' ')).toContain('CBA2-A04.25');
+  });
+
+  it('uses only the original term when the signed Extension records no trade bonus (A04.11, A04.24)', () => {
+    const contract = terms([
+      row('2026-27', 20_000_000, { guaranteed: true }),
+      row('2027-28', 21_000_000, { guaranteed: true }),
+    ]);
+    const extension = terms(
+      [row('2028-29', 40_000_000), row('2029-30', 42_000_000)],
+      { isExtension: true, bonuses: { tradeKickerPercent: null } }
+    );
+    const alone = run(contract);
+    const result = run(contract, { relatedContracts: [contract, extension] });
+
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready' || alone.status !== 'ready') return;
+    expect(result.calculationBasis).toBe(alone.calculationBasis);
+    expect(result.allocations.map((entry) => entry.season)).toEqual([
+      '2026-27',
+      '2027-28',
+    ]);
+    expect(result.assumptionIds).toContain(
+      'extension-trade-bonus-original-term'
+    );
+    expect(result.canonLeafIds).toEqual(['CBA2-A04.11', 'CBA2-A04.24']);
+    expect(alone.canonLeafIds).toEqual([]);
   });
 
   // CBA2-SC-005(i): YOS 6, Cap $164,961,000, prior Salary $40M, pre-bonus
@@ -475,5 +504,22 @@ describe('contracted Salary-Cap percentage maximum (CBA2-A04.9)', () => {
       { yearsOfService: 7, salaryCapFor }
     );
     expect(result).toMatchObject({ status: 'ready', maximumReduction: 0 });
+  });
+});
+
+describe('contracted Salary-Cap percentage from a 2022-23 first Season', () => {
+  it('reads 25% from the CBA 2022-23 Salary Cap', () => {
+    // $30,913,750 is exactly 25% of the $123,655,000 2022-23 Salary Cap.
+    const contract = terms([row('2022-23', 30_913_750)], {
+      contractType: 'DESIGNATED ROOKIE SCALE EXTENSION',
+      isExtension: true,
+    });
+    expect(
+      contractedCapPercent(
+        contract,
+        (year) => (year === 2023 ? SALARY_CAP_2022_23 : null),
+        false
+      )
+    ).toBe(0.25);
   });
 });

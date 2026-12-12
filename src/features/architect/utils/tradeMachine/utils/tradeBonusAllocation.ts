@@ -24,9 +24,13 @@
  * - trade-bonus-prior-trade: a Contract signed by a different team than the
  *   one holding it was traded before, so its bonus was already payable.
  *
+ * - extension-trade-bonus-original-term: a signed Extension still to start
+ *   that records no trade bonus leaves the original bonus off its years, so
+ *   only the original term counts (A04.11, A04.24).
+ *
  * Cases outside this ordinary path stay needs-input: Rookie Scale Contracts
  * (A04.4), Early Termination Options (A04.21), a signed Extension still to
- * start (A04.10-A04.12, A04.24-A04.27), sign-and-trade Contracts (A04.17), and
+ * start that carries a trade bonus (A04.25-A04.27), sign-and-trade Contracts (A04.17), and
  * the maximum test for a contracted Salary-Cap percentage (Higher Max,
  * Designated or Rookie Scale Extension) under ten Years of Service.
  */
@@ -38,6 +42,12 @@ import {
   toEndYear,
   toSeasonCode,
 } from '@/features/architect/utils/seasonFormat';
+
+/** Original-term branch for a signed Extension still to start. */
+export const EXTENSION_ORIGINAL_TERM_LEAVES = Object.freeze([
+  'CBA2-A04.11',
+  'CBA2-A04.24',
+]);
 
 export const TRADE_BONUS_LEAVES = Object.freeze([
   'CBA2-A04.1',
@@ -72,6 +82,8 @@ export type TradeBonusAllocation =
        */
       tradeYearRoom: number | null;
       assumptionIds: string[];
+      /** Leaves beyond TRADE_BONUS_LEAVES this result relied on. */
+      canonLeafIds: string[];
     };
 
 /**
@@ -304,18 +316,32 @@ export function computeTradeBonusAllocation(input: {
     );
   }
   const contractEnd = toEndYear(terms.endSeason);
-  const pendingExtension = (input.relatedContracts ?? []).some(
+  const pendingExtensions = (input.relatedContracts ?? []).filter(
     (other) =>
       other !== terms &&
       other.isExtension === true &&
       (toEndYear(other.startSeason) ?? 0) > input.salaryCapYear &&
       (contractEnd === null || (toEndYear(other.endSeason) ?? 0) > contractEnd)
   );
-  if (pendingExtension) {
+  // A signed Extension still to start. When it records a trade bonus, the
+  // bonus may cover both terms (VII §3(b)(3)(iv), CBA2-A04.25 to A04.27),
+  // which needs input. When it records none, the original bonus is treated
+  // as not applying to the extended term (labeled SIMULATION assumption
+  // extension-trade-bonus-original-term): the first trade during the
+  // original term uses only original-term Base Compensation (CBA2-A04.11)
+  // and the original-term horizon (CBA2-A04.24), as computed below.
+  // Any recorded value other than none or 0% is treated as a carried bonus.
+  const extensionBonusCovers = pendingExtensions.some((other) => {
+    const percent = other.bonuses.tradeKickerPercent;
+    return percent !== null && percent !== undefined && percent !== 0;
+  });
+  if (extensionBonusCovers) {
     reasons.push(
-      'A signed Extension has not started yet, so the trade bonus may cover its years (CBA2-A04.10 to A04.12, A04.24 to A04.27); that case needs input.'
+      'A signed Extension that has not started yet carries a trade bonus, so the bonus may cover its years (CBA2-A04.25 to A04.27); that case needs input.'
     );
   }
+  const extensionOriginalTermOnly =
+    pendingExtensions.length > 0 && !extensionBonusCovers;
   const shares = remaining.map((row) =>
     isUnexercisedOption(row) ? 0 : protectedShare(row)
   );
@@ -493,6 +519,12 @@ export function computeTradeBonusAllocation(input: {
       'regular-season-daily-earning',
       'trade-bonus-not-waived',
       ...(usedContractedPercent ? ['contracted-cap-percent-from-salary'] : []),
+      ...(extensionOriginalTermOnly
+        ? ['extension-trade-bonus-original-term']
+        : []),
     ],
+    canonLeafIds: extensionOriginalTermOnly
+      ? [...EXTENSION_ORIGINAL_TERM_LEAVES]
+      : [],
   };
 }

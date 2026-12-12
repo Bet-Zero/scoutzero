@@ -57,6 +57,7 @@ import {
   firstYearMinimum,
   MINIMUM_SCALE_ROUNDING_ASSUMPTION_ID,
   minimumAnnualSalaryScale,
+  SALARY_CAP_2022_23,
 } from '../../governedSeason/minimumAnnualSalaryScale';
 import { simulationTradeDeadline } from '@/features/architect/utils/governedSeason/simulationTradeDeadline';
 
@@ -98,6 +99,18 @@ export function officialSalaryCap(salaryCapYear: number): number | null {
       record.recordStatus === 'current'
   );
   return records.length === 1 ? records[0].amount : null;
+}
+
+/**
+ * A Contract's first-Season Salary Cap for reading its contracted percentage:
+ * the governed record, or for 2022-23 the CBA's own figure (SRC2-001 VII §2(a),
+ * printed p. 172), which the registry does not hold.
+ */
+function contractSalaryCap(salaryCapYear: number): number | null {
+  return (
+    officialSalaryCap(salaryCapYear) ??
+    (salaryCapYear === 2023 ? SALARY_CAP_2022_23 : null)
+  );
 }
 
 type SalaryBasisStatus = GovernedTradeSalaryBasis['status'];
@@ -1165,7 +1178,7 @@ function computeReadyBasis({
           tradeYearSalary: salaryWithLikelyBonus,
           tradeYearUnlikelyBonus: unlikelyBonus ?? 0,
           relatedContracts,
-          salaryCapFor: officialSalaryCap,
+          salaryCapFor: contractSalaryCap,
           amendedInWorld: projected.extensionEffectiveAt !== null,
           tradeAcquisitionDates: tradeAcquisitionDatesFor(
             acquisitionHistory,
@@ -1180,7 +1193,7 @@ function computeReadyBasis({
         'This Contract has both a trade bonus and a special incoming Salary (Two-Way or poison pill); that case needs input.'
       );
     } else {
-      leaves.push(...TRADE_BONUS_LEAVES);
+      leaves.push(...TRADE_BONUS_LEAVES, ...tradeBonus.canonLeafIds);
     }
   }
   const tradeBonusAssumptions =
