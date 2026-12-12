@@ -89,10 +89,10 @@ describe('extensions in the Sandbox', { timeout: 300_000 }, () => {
     // Lu Dort, final season 2026-27 at $17,722,222.
     const dort = await entry('ATL', 'luguentz_dort');
     expect(dort.availability).toMatchObject({ status: 'ready', allowedRoutes: ['veteran'] });
-    // Refused: 150% of the final salary, with nothing saved.
+    // Refused: 150% of the final salary, above both 140% arms (his own salary and the league average), with nothing saved.
     const tooRich = await extend('ATL', 'luguentz_dort', dort.contractId, 26_583_333, 'ext_dort_rich');
     expect(tooRich.success).toBe(false);
-    expect(tooRich.error).toMatch(/140% of the final original salary/);
+    expect(tooRich.error).toMatch(/controlling Veteran Extension ceiling/);
     expect(store.version.revision).toBe(0);
     // A 5% raise is allowed.
     const ok = await extend('ATL', 'luguentz_dort', dort.contractId, 18_608_333, 'ext_dort');

@@ -109,6 +109,14 @@ export const GovernedExtensionLeagueEvidenceZ = z.strictObject({
    * against the player's own final salary (the other arm cannot be confirmed).
    */
   estimatedAveragePlayerSalary: MoneyZ.nullable(),
+  /**
+   * Estimated Average Player Salary by Salary Cap Year ("2027" for 2026-27),
+   * so an extension signed in an earlier season is checked against that
+   * season's figure. Absent in older evidence.
+   */
+  estimatedAveragePlayerSalaries: z
+    .record(z.string().regex(/^\d{4}$/), MoneyZ)
+    .optional(),
   moratoriumEndsAt: ContractTemporalValueZ,
   regularSeasonFirstDay: ContractTemporalValueZ,
   source: z.strictObject({

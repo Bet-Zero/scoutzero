@@ -10,9 +10,12 @@
  *   NODE_USE_ENV_PROXY=1 npx tsx scripts/architect/buildLeagueSeasonFacts.cli.ts \
  *     <downloaded-release.html> <release-url> <published-date> <season> <output.json>
  *
- * The Estimated Average Player Salary is not published by the league, so it
- * is recorded as null; the extension rules then allow only the raise based
- * on the player's own salary.
+ * The league's release does not state the Estimated Average Player Salary,
+ * so it is written as null. Record it by hand afterwards from the yearly
+ * published cap figures: `estimatedAveragePlayerSalary` for this season and
+ * `estimatedAveragePlayerSalaries` by Salary Cap Year, keeping the earlier
+ * years. Until then the extension rules allow only the raise based on the
+ * player's own salary.
  */
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';

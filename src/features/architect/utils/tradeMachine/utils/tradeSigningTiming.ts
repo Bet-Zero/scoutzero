@@ -340,12 +340,15 @@ export function amendmentTradeRestrictions(
   const league = GovernedExtensionLeagueEvidenceZ.safeParse(
     terms.extensionLeagueEvidence
   );
+  // The signing Season's figure: from the per-year record when present,
+  // else the single figure when this evidence was built for that Season.
   const eaps =
-    league.success &&
-    ['known', 'derived'].includes(league.data.status) &&
-    league.data.signingSalaryCapYear === signingYear &&
-    league.data.firstExtendedSalaryCapYear === firstYear
-      ? league.data.estimatedAveragePlayerSalary
+    league.success && ['known', 'derived'].includes(league.data.status)
+      ? (league.data.estimatedAveragePlayerSalaries?.[String(signingYear)] ??
+        (league.data.signingSalaryCapYear === signingYear &&
+        league.data.firstExtendedSalaryCapYear === firstYear
+          ? league.data.estimatedAveragePlayerSalary
+          : null))
       : null;
   // Either known arm of the greater-of limit can establish that salary fits.
   // Both are needed to establish that salary exceeds the limit.
