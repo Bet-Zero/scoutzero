@@ -242,12 +242,21 @@ function firstGameStepReached(
   return true;
 }
 
+/**
+ * Tracks a row whose record lists no protection step. Its Season's Base
+ * Compensation becomes fully protected on January 10 (CBA2-R02.2); before
+ * then the recorded amount holds, under the labeled SIMULATION assumption
+ * unlisted-protection-steps-none.
+ */
+export type UnlistedProtection = { assumed: boolean; january10: boolean };
+
 function protectedAmountAsOf(
   row: ContractSalaryTerm,
   asOfDate: string,
   label: string,
   reasons: string[],
-  firstGame?: FirstGameGuarantee
+  firstGame?: FirstGameGuarantee,
+  unlisted?: UnlistedProtection
 ): number | null {
   const salary = exactMoney(row.salary, `${label} Base Compensation`, reasons);
   const guaranteed = exactMoney(
@@ -258,10 +267,17 @@ function protectedAmountAsOf(
   if (salary === null || guaranteed === null) return null;
   if (row.guaranteed === true && guaranteed >= salary) return salary;
   if (guaranteed < salary && row.guaranteeSchedule.length === 0) {
-    reasons.push(
-      `${label} is not fully protected and has no authenticated protection schedule.`
-    );
-    return null;
+    const endYear = toEndYear(row.season);
+    if (!unlisted || endYear == null) {
+      reasons.push(
+        `${label} is not fully protected and has no authenticated protection schedule.`
+      );
+      return null;
+    }
+    unlisted.january10 = true;
+    if (asOfDate >= `${endYear}-01-10`) return salary;
+    unlisted.assumed = true;
+    return guaranteed;
   }
 
   let protectedAmount = guaranteed;
@@ -870,6 +886,7 @@ function computeReadyBasis({
     assumptionAllowed: deadline !== null,
     assumed: false,
   };
+  const unlisted: UnlistedProtection = { assumed: false, january10: false };
   let outgoingSalary: number | null = null;
   const twoWay = isTwoWayTradePlayer(state.terms);
   if (twoWay) {
@@ -976,7 +993,8 @@ function computeReadyBasis({
           asOfDate,
           nextSeason,
           reasons,
-          firstGame
+          firstGame,
+          unlisted
         );
         if (nextSalary !== null && nextProtected !== null) {
           outgoingSalary = Math.min(currentSalary, nextProtected);
@@ -989,7 +1007,8 @@ function computeReadyBasis({
         asOfDate,
         season,
         reasons,
-        firstGame
+        firstGame,
+        unlisted
       );
       if (protectedAmount !== null) {
         let earnedAmount = asOfDate < opening ? 0 : null;
@@ -1300,6 +1319,7 @@ function computeReadyBasis({
             ),
             ...(dailyEarningAssumed ? ['regular-season-daily-earning'] : []),
             ...(firstGame.assumed ? ['first-game-within-first-week'] : []),
+            ...(unlisted.assumed ? ['unlisted-protection-steps-none'] : []),
             ...(minimumScaleAssumed
               ? [MINIMUM_SCALE_ROUNDING_ASSUMPTION_ID]
               : []),
@@ -1310,7 +1330,13 @@ function computeReadyBasis({
           ],
         }
       : {}),
-    canonLeafIds: [...new Set([...leaves, ...deadlineLeaves])],
+    canonLeafIds: [
+      ...new Set([
+        ...leaves,
+        ...deadlineLeaves,
+        ...(unlisted.january10 ? ['CBA2-R02.2'] : []),
+      ]),
+    ],
     reasons: [],
     proof: {
       ledgerId: projected.manifest.ledger.ledgerId,

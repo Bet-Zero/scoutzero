@@ -598,6 +598,32 @@ describe('governed ordinary Trade Machine salary basis', () => {
     );
   });
 
+  it('holds an unlisted protection amount until January 10 (CBA2-R02.2)', () => {
+    // No guarantee date is listed: the recorded amount holds before January 10.
+    const contractState = state([row('2026-27', 10_000_000, 6_000_000)]);
+    const before = resolve(contractState, '2026-12-15');
+    expect(before.status).toBe('ready');
+    expect(before.outgoingSalary).toBe(6_000_000);
+    expect(before.assumptionIds).toContain('unlisted-protection-steps-none');
+    expect(before.canonLeafIds).toContain('CBA2-R02.2');
+
+    // Same as a listed January 10 step.
+    const listed = resolve(
+      state([
+        row('2026-27', 10_000_000, 6_000_000, [
+          protectionStep('2027-01-10', 10_000_000),
+        ]),
+      ]),
+      '2026-12-15'
+    );
+    expect(before.outgoingSalary).toBe(listed.outgoingSalary);
+
+    // From January 8 the full Salary is deemed protected (CBA2-A03.2).
+    const january = resolve(contractState, '2027-01-12');
+    expect(january.status).toBe('ready');
+    expect(january.outgoingSalary).toBe(10_000_000);
+  });
+
   it('reads a first-game protection step against the governed opening day', () => {
     // Opening day is 2026-10-20; fully protected from the first game.
     const contractState = state(
