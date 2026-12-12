@@ -27,6 +27,11 @@ import {
   type PlayerHistoryFacts,
 } from './extensionEvidence';
 import { applyOptionFacts, applyRfaRelevance, type OptionDecisionFacts } from './optionTermsFromCba';
+import {
+  applyContractCorrections,
+  correctionsFor,
+  type ContractCorrectionFacts,
+} from './contractCorrections';
 
 export const CONTRACT_SOURCE_TRANSFORMATION_ID =
   'bze-274-salaryswish-retained-contract-v1' as const;
@@ -183,6 +188,9 @@ function sortedSupplements(
       compareCodePoints(a.observationId, b.observationId)
     ),
     ...(supplements.optionDecisions ? { optionDecisions: supplements.optionDecisions } : {}),
+    ...(supplements.contractCorrections
+      ? { contractCorrections: supplements.contractCorrections }
+      : {}),
   };
 }
 
@@ -600,12 +608,27 @@ function releaseState(
   raw: UnknownRecord,
   contractPath: 'contract' | 'futureContract'
 ): GovernedContractState | null {
-  const contract = raw[contractPath];
-  if (!isRecord(contract)) return null;
+  const page = raw[contractPath];
+  if (!isRecord(page)) return null;
   const playerId = stringValue(raw.playerId);
   const teamId = stringValue(raw.teamCode);
   if (!playerId || !teamId) return null;
-  const contractId = stableContractIdentity(playerId, contract);
+  // The contract keeps the identity its page gives it; owner-recorded
+  // corrections change only its figures (contractCorrections.ts).
+  const contractId = stableContractIdentity(playerId, page);
+  const contract = release.supplements?.contractCorrections
+    ? (applyContractCorrections(
+        page,
+        playerId,
+        contractPath,
+        correctionsFor(
+          supplementFacts<ContractCorrectionFacts>(
+            release.supplements.contractCorrections
+          ).corrections,
+          'contract-pages'
+        )
+      ) as UnknownRecord)
+    : page;
   const terms = normalizeTerms(contract);
   const reasons = contractProblems(contract, terms);
   // Releases that retain the option-decisions supplement also get the CBA's

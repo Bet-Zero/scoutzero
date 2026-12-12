@@ -121,6 +121,9 @@ export async function verifyContractSourceRelease(
       release.supplements.league,
       ...release.supplements.playerHistories,
       ...(release.supplements.optionDecisions ? [release.supplements.optionDecisions] : []),
+      ...(release.supplements.contractCorrections
+        ? [release.supplements.contractCorrections]
+        : []),
     ];
     for (const supplement of supplements) {
       if ((await sha256Digest(supplement.artifactContent)) !== supplement.artifactSha256)

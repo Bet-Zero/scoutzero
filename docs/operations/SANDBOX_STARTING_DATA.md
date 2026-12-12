@@ -41,8 +41,9 @@ to the collected starting data reach `main`, daily, or by hand. It:
 1. Reads the current snapshot's packages from Firestore.
 2. Applies the repository's collected data: every team's Mid-Level in the slot
    its amount names, and every rostered player's years of service
-   (`worldPackageCorrections.ts`); extension evidence on every rostered
-   contract (`contractExtensionEvidence.ts`, below); then the free-agent pool.
+   (`worldPackageCorrections.ts`); the owner's contract corrections (below);
+   extension evidence on every rostered contract
+   (`contractExtensionEvidence.ts`, below); then the free-agent pool.
 3. Runs every check: World creation's package parsers and coverage, the full
    contract source check (every contract rebuilt from its retained snapshot),
    the source-trace scrub, private/public World parity, and the free-agent
@@ -73,6 +74,28 @@ World's 8 MB first write.
 
 `scripts/architect/buildPublicSandboxStart.cli.ts` still builds a public start
 file from a pair of package files, with the same checks, for inspection.
+
+## Contract corrections
+
+`scripts/architect/data/contract-corrections-<date>.json` holds contract
+figures the collected pages got wrong, as the owner recorded them
+(`src/features/architect/utils/contractSource/contractCorrections.ts`). Each
+correction names one player's contract and lists every figure it changes,
+with the page's value (`from`) and the right one (`to`). The publisher applies
+it to the contract records (the release's pages, retained beside them as an
+owner supplement) and to the team books (every roster copy, with the team's
+totals moved by the change in the current Season's cap hit). The two were
+collected separately and can hold different figures, so a correction may name
+one of them (`appliesTo`).
+
+A correction applies only while the page still shows every `from` value. Once
+the page shows every `to` value it drops out. Any other mix, a correction
+that names no rostered contract, or one that moves a team across the tax line
+or an apron stops the run, and nothing is published.
+
+A snapshot is rebuilt only when the NBA made a move (below), so a new
+correction reaches new Worlds and fresh Sandboxes at the next run that finds
+one.
 
 ## New NBA moves (nightly check)
 

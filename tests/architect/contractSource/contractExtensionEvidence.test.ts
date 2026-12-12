@@ -152,3 +152,72 @@ describe('option decisions and missing NBA records at a refresh', () => {
     expect(result.contractsWithEvidence).toBe(0);
   });
 });
+
+describe('owner-recorded contract corrections', () => {
+  // The fixture's 2026-27 row is $12,000,000; the owner corrects it to $11,500,000.
+  const corrections = (appliesTo?: 'contract-pages' | 'team-books') => ({
+    throughDate: '2026-11-14',
+    recordedAt: '2026-12-12T12:00:00-05:00',
+    corrections: [{
+      playerId: 'player_one',
+      contractPath: 'contract' as const,
+      ...(appliesTo ? { appliesTo } : {}),
+      source: 'owner, 2026-12-12',
+      note: 'fixture',
+      changes: [
+        { season: '2026-27', field: 'salary' as const, from: 12000000, to: 11500000 },
+        { season: '2026-27', field: 'capHit' as const, from: 12000000, to: 11500000 },
+        { field: 'totalValue' as const, from: 33000000, to: 32500000 },
+      ],
+    }],
+  });
+  const recordOf = (financial: Record<string, unknown>) => releaseOf(financial).records[0];
+
+  it('corrects the figures, keeps the contract identity, and passes the source check', async () => {
+    const plain = await withExtensionEvidence(await basePackage(), data);
+    const result = await withExtensionEvidence(await basePackage(), { ...data, contractCorrections: corrections() });
+    const terms = recordOf(result.financial).resultingState.terms;
+    expect(terms.salaries.find((row: { season: string }) => row.season === '2026-27')).toMatchObject({
+      salary: 11500000,
+      capHit: 11500000,
+    });
+    expect(terms.totalValue).toBe(32500000);
+    expect(recordOf(result.financial).contractId).toBe(recordOf(plain.financial).contractId);
+    expect(releaseOf(result.financial).supplements.contractCorrections.sourceProvider).toBe('owner');
+    // Building again from the same data changes nothing.
+    const again = await withExtensionEvidence(result.financial, { ...data, contractCorrections: corrections() });
+    expect(again.releaseChanged).toBe(false);
+  });
+
+  it('leaves the contract records alone for a correction to the team books only', async () => {
+    const result = await withExtensionEvidence(await basePackage(), {
+      ...data,
+      contractCorrections: corrections('team-books'),
+    });
+    expect(releaseOf(result.financial).supplements.contractCorrections).toBeUndefined();
+    expect(recordOf(result.financial).resultingState.terms.totalValue).toBe(33000000);
+  });
+
+  it('drops a correction once the page shows the corrected figures', async () => {
+    const fixed = await basePackage({ salary: 11500000, capHit: 11500000 });
+    const artifact = releaseOf(fixed);
+    const raw = JSON.parse(artifact.observations[0].artifactContent);
+    expect(raw.contract.totalValue).toBe(33000000);
+    // The fixture keeps totalValue, so this page is a conflicting mix.
+    await expect(
+      withExtensionEvidence(fixed, { ...data, contractCorrections: corrections() })
+    ).rejects.toThrow(/conflicts with the contract pages/);
+    const onlyRow = corrections();
+    onlyRow.corrections[0].changes = onlyRow.corrections[0].changes.slice(0, 2);
+    const result = await withExtensionEvidence(fixed, { ...data, contractCorrections: onlyRow });
+    expect(releaseOf(result.financial).supplements.contractCorrections).toBeUndefined();
+  });
+
+  it('stops when the correction names no contract page', async () => {
+    const other = corrections();
+    other.corrections[0].playerId = 'player_two';
+    await expect(
+      withExtensionEvidence(await basePackage(), { ...data, contractCorrections: other })
+    ).rejects.toThrow(/matches no contract page/);
+  });
+});

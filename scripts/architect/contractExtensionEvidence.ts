@@ -30,6 +30,12 @@ import {
   OPTION_TERMS_PLACEHOLDER_NOTE,
   type OptionDecisionFacts,
 } from '../../src/features/architect/utils/contractSource/optionTermsFromCba';
+import {
+  contractCorrectionState,
+  correctionsFor,
+  type ContractCorrection,
+  type ContractCorrectionFacts,
+} from '../../src/features/architect/utils/contractSource/contractCorrections';
 
 type JsonObject = Record<string, unknown>;
 
@@ -41,6 +47,42 @@ export type NbaContractHistoryFile = {
 
 export const LEAGUE_SEASON_PATH = 'scripts/architect/data/league-season-2026-27.json';
 const HISTORY_SOURCE_URL = 'https://stats.nba.com/stats/ (player movement, awards, career stats)';
+export type ContractCorrectionsFile = {
+  throughDate: string;
+  recordedAt: string;
+  corrections: ContractCorrection[];
+};
+
+const CONTRACT_CORRECTIONS_LIMITATION =
+  'Some contract figures the pages got wrong are replaced by owner-recorded corrections (contract-corrections data file); each applies only while the page still shows the figure it replaces.';
+
+/**
+ * The recorded corrections the contract pages still need. One whose page
+ * already shows the corrected figures drops out; one the page contradicts,
+ * or that names no rostered contract, stops the build.
+ */
+export function pendingContractCorrections(
+  release: ContractSourceRelease,
+  file: ContractCorrectionsFile
+): ContractCorrection[] {
+  return correctionsFor(file.corrections, 'contract-pages').filter((correction) => {
+    const pages = release.observations
+      .filter((observation) => observation.playerId === correction.playerId)
+      .map((observation) => JSON.parse(observation.artifactContent)[correction.contractPath])
+      .filter((contract) => contract && typeof contract === 'object');
+    if (!pages.length)
+      throw new Error(
+        `Contract correction for ${correction.playerId} (${correction.contractPath}) matches no contract page.`
+      );
+    const states = new Set(pages.map((contract) => contractCorrectionState(contract, correction)));
+    if (states.has('conflict') || states.size > 1)
+      throw new Error(
+        `Contract correction for ${correction.playerId} (${correction.contractPath}) conflicts with the contract pages.`
+      );
+    return states.has('pending');
+  });
+}
+
 export type OptionDecisionsFile = {
   throughDate: string;
   recordedAt: string;
@@ -67,6 +109,7 @@ export function extensionSupplements(args: {
   yearsOfService: ReadonlyMap<string, number | null>;
   league: LeagueSeasonFacts;
   optionDecisions?: OptionDecisionsFile;
+  contractCorrections?: ContractCorrectionsFile;
 }): NonNullable<ContractSourceRelease['supplements']> {
   const rostered = new Set(args.release.records.map((record) => record.playerId));
   const histories = args.history.players.filter((player) => rostered.has(player.playerId));
@@ -96,7 +139,27 @@ export function extensionSupplements(args: {
         : `Option decision for ${decision.playerId} ${decision.season} ${decision.option} matches no undecided option.`
     );
   });
+  const corrections = args.contractCorrections
+    ? pendingContractCorrections(args.release, args.contractCorrections)
+    : [];
   return {
+    ...(args.contractCorrections && corrections.length
+      ? {
+          contractCorrections: observation(
+            {
+              observationId: `contract-corrections:${args.contractCorrections.throughDate}`,
+              kind: 'contract-corrections',
+              artifactPath: `scripts/architect/data/contract-corrections-${args.contractCorrections.throughDate}.json`,
+              sourceProvider: 'owner',
+              sourceUrl: 'owner-recorded contract corrections',
+              observedAt: args.contractCorrections.recordedAt,
+              factsThrough: args.contractCorrections.throughDate,
+              playerId: null,
+            },
+            { corrections } satisfies ContractCorrectionFacts
+          ),
+        }
+      : {}),
     ...(args.optionDecisions
       ? {
           optionDecisions: observation(
@@ -163,6 +226,7 @@ async function build(
   for (const note of [
     EXTENSION_LIMITATION,
     ...(supplements.optionDecisions ? [OPTION_TERMS_PLACEHOLDER_NOTE] : []),
+    ...(supplements.contractCorrections ? [CONTRACT_CORRECTIONS_LIMITATION] : []),
   ])
     if (!limitations.includes(note)) limitations.push(note);
   const input = {
@@ -191,6 +255,7 @@ export async function withExtensionEvidence(
     yearsOfService: ReadonlyMap<string, number | null>;
     league: LeagueSeasonFacts;
     optionDecisions?: OptionDecisionsFile;
+    contractCorrections?: ContractCorrectionsFile;
   }
 ): Promise<{ financial: JsonObject; releaseChanged: boolean; contractsWithEvidence: number }> {
   const packaged = financial.contractRelease as
