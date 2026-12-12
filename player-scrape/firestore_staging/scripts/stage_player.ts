@@ -52,6 +52,7 @@ type ContractSalaryRow = {
   guaranteedAmount?: number;
   voidedByExtension?: boolean;
   voidedOn?: string;
+  maxSalary?: boolean;
 };
 
 type ContractSource = {
@@ -104,6 +105,8 @@ type ContractSource = {
   isMaxContract?: boolean;
   maxType?: string | null;
   estimatedCapPercentage?: number | null;
+  statedMaxPercent?: number | null;
+  statedMaxPercentEstimated?: boolean | null;
   supersededIn?: string;
   supersededByContractRef?: string;
   supersedesContractRef?: string;
@@ -312,6 +315,7 @@ function normalizeSalaries(rows: ContractSalaryRow[]) {
     guaranteeSchedule: row.guaranteeSchedule ?? [],
     voidedByExtension: row.voidedByExtension ?? undefined,
     voidedOn: row.voidedOn ?? undefined,
+    maxSalary: row.maxSalary ?? undefined,
   }));
 }
 
@@ -373,6 +377,8 @@ function prepareContract(contract: ContractSource) {
     isMaxContract: contract.isMaxContract ?? false,
     maxType: contract.maxType ?? null,
     estimatedCapPercentage: contract.estimatedCapPercentage ?? null,
+    statedMaxPercent: contract.statedMaxPercent ?? null,
+    statedMaxPercentEstimated: contract.statedMaxPercentEstimated ?? null,
     supersededIn: contract.supersededIn,
     supersededByContractRef: contract.supersededByContractRef,
     supersedesContractRef: contract.supersedesContractRef,

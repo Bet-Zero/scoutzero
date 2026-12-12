@@ -43,6 +43,7 @@ import {
   type OptionDecisionsFile,
 } from './contractExtensionEvidence';
 import type { LeagueSeasonFacts } from '../../src/features/architect/utils/contractSource/extensionEvidence';
+import type { MaxContractPercentagesFile } from './maxContractPercentages';
 
 const sha256 = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
 
@@ -63,6 +64,8 @@ export type SnapshotData = {
   holdRights?: HoldRightsFile;
   /** scripts/architect/data/contract-corrections-<date>.json */
   contractCorrections?: ContractCorrectionsFile;
+  /** scripts/architect/data/contract-max-percentages-<date>.json */
+  maxPercentages?: MaxContractPercentagesFile;
 };
 
 async function readPackage(db: Firestore, kind: 'financial' | 'draft', digest: string) {
@@ -220,6 +223,7 @@ export async function prepareStartingSnapshot(args: {
     league: args.data.leagueSeason,
     optionDecisions: args.data.optionDecisions,
     contractCorrections: args.data.contractCorrections,
+    maxPercentages: args.data.maxPercentages,
   });
   const financialBytes = Buffer.from(JSON.stringify(extended.financial));
 

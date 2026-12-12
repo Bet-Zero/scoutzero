@@ -16,7 +16,8 @@ const salaryRow = (season: string, salary: number) => ({
 
 async function basePackage(
   lastRow: Record<string, unknown> = {},
-  olderLastRow?: Record<string, unknown>
+  olderLastRow?: Record<string, unknown>,
+  salaryCapYear = 2027
 ) {
   const older = olderLastRow ? await pageObservation(olderLastRow, '2026-11-01T09:00:00Z') : null;
   const newer = await pageObservation(lastRow, '2026-11-14T09:00:00Z');
@@ -25,7 +26,7 @@ async function basePackage(
     releaseVersion: 1,
     supersedes: null,
     effectiveAt: '2026-11-14T09:28:06.158Z',
-    salaryCapYear: 2027,
+    salaryCapYear,
     observations: [...(older ? [older] : []), newer],
   };
   const releaseDigest = await sha256Digest(canonicalStringify(contractSourceReleaseDigestMaterial(input)));
@@ -263,5 +264,129 @@ describe('owner-recorded contract corrections', () => {
     await expect(
       withExtensionEvidence(await basePackage(), { ...data, contractCorrections: other })
     ).rejects.toThrow(/matches no contract page/);
+  });
+});
+
+describe('collected maximum-contract percentages', () => {
+  // The fixture's contract starts 2024-25; a release for 2027-28 makes it
+  // one that starts after the current Season.
+  const maxFile = (overrides: Record<string, unknown> = {}) => ({
+    throughDate: '2026-11-14',
+    recordedAt: '2026-12-12T12:00:00-05:00',
+    source: 'salary site contract pages, read 2026-12-12',
+    contracts: [{
+      playerId: 'player_one',
+      contractPath: 'contract' as const,
+      startSeason: '2024-25',
+      signingDate: 'July 6, 2024',
+      maxSeasons: ['2025-26', '2026-27'],
+      percent: 25,
+      percentSource: 'contract note' as const,
+      note: '25% Maximum Contract',
+      ...overrides,
+    }],
+  });
+  const rowsOf = (financial: Record<string, unknown>) =>
+    releaseOf(financial).records[0].resultingState.terms.salaries as { season: string; capPercent?: number }[];
+
+  it('gives each Max Season its percentage, a later one scaled by its Salary', async () => {
+    const result = await withExtensionEvidence(await basePackage(), { ...data, maxPercentages: maxFile() });
+    const rows = rowsOf(result.financial);
+    expect(rows.map((row) => row.capPercent)).toEqual([undefined, 25, 27.3]);
+    const supplement = releaseOf(result.financial).supplements.contractCorrections;
+    expect(supplement.sourceProvider).toBe('contract pages');
+    expect(JSON.parse(supplement.artifactContent).corrections[0].source).toBe(
+      'contract note, salary site contract pages, read 2026-12-12'
+    );
+    const again = await withExtensionEvidence(result.financial, { ...data, maxPercentages: maxFile() });
+    expect(again.releaseChanged).toBe(false);
+  });
+
+  it('keeps owner corrections beside the collected percentages', async () => {
+    const owner = {
+      throughDate: '2026-11-14',
+      recordedAt: '2026-12-12T12:00:00-05:00',
+      corrections: [{
+        playerId: 'player_one', contractPath: 'contract' as const, source: 'owner, 2026-12-12', note: 'fixture',
+        changes: [{ field: 'totalValue' as const, from: 33000000, to: 32500000 }],
+      }],
+    };
+    const result = await withExtensionEvidence(await basePackage(), {
+      ...data, contractCorrections: owner, maxPercentages: maxFile(),
+    });
+    expect(releaseOf(result.financial).records[0].resultingState.terms.totalValue).toBe(32500000);
+    expect(rowsOf(result.financial)[1].capPercent).toBe(25);
+    expect(releaseOf(result.financial).supplements.contractCorrections.sourceProvider).toBe(
+      'owner and contract pages'
+    );
+  });
+
+  it('stops on Max Seasons without a percentage, never guessing one', async () => {
+    await expect(
+      withExtensionEvidence(await basePackage(), { ...data, maxPercentages: maxFile({ percent: null }) })
+    ).rejects.toThrow(/no collected percentage/);
+    await expect(
+      withExtensionEvidence(await basePackage(), { ...data, maxPercentages: maxFile({ percent: 28 }) })
+    ).rejects.toThrow(/no collected percentage/);
+  });
+
+  it('stops on a contract starting after the current Season that the file does not list', async () => {
+    // A 2024 release (the 2023-24 Season): the 2024-25 contract starts later.
+    const early = await basePackage({}, undefined, 2024);
+    await expect(
+      withExtensionEvidence(early, {
+        ...data,
+        maxPercentages: { ...maxFile(), contracts: [] },
+      })
+    ).rejects.toThrow(/No maximum-contract percentage collected for: player_one \(contract from 2024-25\)/);
+    // Listed, it builds.
+    await expect(withExtensionEvidence(early, { ...data, maxPercentages: maxFile() })).resolves.toBeDefined();
+  });
+
+  it('stops when a page with Max tags disagrees with the file', async () => {
+    // The newest page tags only 2026-27 as Max.
+    const tagged = await basePackage({ maxSalary: true });
+    await expect(
+      withExtensionEvidence(tagged, { ...data, maxPercentages: maxFile() })
+    ).rejects.toThrow(/the contract page tags \[2026-27\]/);
+    await expect(
+      withExtensionEvidence(tagged, {
+        ...data,
+        maxPercentages: maxFile({ maxSeasons: [], percent: null, percentSource: null }),
+      })
+    ).rejects.toThrow(/the contract page tags \[2026-27\]/);
+    const result = await withExtensionEvidence(tagged, {
+      ...data,
+      maxPercentages: maxFile({ maxSeasons: ['2026-27'] }),
+    });
+    expect(rowsOf(result.financial)[2].capPercent).toBe(25);
+  });
+
+  it('stops when a newly collected page has lost every Max tag', async () => {
+    const page = await basePackage();
+    const release = releaseOf(page);
+    const observation = release.observations[0];
+    const raw = JSON.parse(observation.artifactContent);
+    raw.contract.statedMaxPercent = null;
+    observation.artifactContent = JSON.stringify(raw);
+    observation.artifactSha256 = await sha256Digest(observation.artifactContent);
+    const input = { ...release };
+    delete input.releaseDigest;
+    const rebuilt = buildContractSourceRelease({
+      ...input,
+      releaseDigest: await sha256Digest(canonicalStringify(contractSourceReleaseDigestMaterial(input))),
+    });
+    (page.contractRelease as { artifact: string }).artifact = JSON.stringify(rebuilt);
+    await expect(withExtensionEvidence(page, { ...data, maxPercentages: maxFile() })).rejects.toThrow(
+      /the contract page tags \[\]/
+    );
+  });
+
+  it('records nothing for a listed contract without Max Seasons', async () => {
+    const result = await withExtensionEvidence(await basePackage(), {
+      ...data,
+      maxPercentages: maxFile({ maxSeasons: [], percent: null, percentSource: null, note: 'no note' }),
+    });
+    expect(releaseOf(result.financial).supplements.contractCorrections).toBeUndefined();
   });
 });

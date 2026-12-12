@@ -56,6 +56,8 @@ const SalaryYearSchema = z.object({
   // Fields for tracking voided options (when extension supersedes a PO)
   voidedByExtension: z.boolean().optional(),
   voidedOn: z.string().optional(), // ISO date when option was voided
+  // The page tags this Season as paid at the Maximum Annual Salary
+  maxSalary: z.boolean().optional(),
 });
 
 const BirdRightsSchema = z.object({
@@ -129,8 +131,12 @@ const ContractSchema = z.object({
 
   // Max contract fields
   isMaxContract: z.boolean().optional(),
-  maxType: z.string().nullable().optional(), // "Max-25" | "Max-30" | "Max-35" | null
-  estimatedCapPercentage: z.number().nullable().optional(), // e.g., 25, 30, 35
+  maxType: z.string().nullable().optional(), // "Max-25" | "Max-30" | "Max-35" | "Max" (no percentage stated) | null
+  estimatedCapPercentage: z.number().nullable().optional(), // the stated percentage, or null
+  // Salary-Cap percentage the contract note states (e.g. 25), or null
+  statedMaxPercent: z.number().nullable().optional(),
+  // The note calls the percentage an estimate ("Estimated 35% ...")
+  statedMaxPercentEstimated: z.boolean().nullable().optional(),
 
   // Supersession tracking (when this contract is replaced by an extension)
   supersededIn: z.string().optional(), // Season when superseded (e.g., "2026-27")
