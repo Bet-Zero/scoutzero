@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeTradeBonusAllocation,
   contractedCapPercent,
+  priorSeasonSalaryFrom,
   regularSeasonDaysEarned,
 } from '@/features/architect/utils/tradeMachine/utils/tradeBonusAllocation';
 import { officialSalaryCap } from '@/features/architect/utils/tradeMachine/utils/governedTradeSalaryBasis';
@@ -300,6 +301,39 @@ describe('computeTradeBonusAllocation', () => {
     });
   });
 
+  it('uses prior-Season Salary from another Contract when this one has no row', () => {
+    const contract = terms([row('2026-27', 57_000_000)]);
+    expect(run(contract)).toMatchObject({
+      status: 'needs-input',
+      reasons: [
+        'The maximum-salary test (CBA2-A04.9) needs the prior season Salary, which is missing.',
+      ],
+    });
+    // max = max(35% of Cap = $57,736,350, 105% of $57M = $59,850,000).
+    expect(
+      run(contract, { priorSeasonSalaryElsewhere: 57_000_000 })
+    ).toMatchObject({
+      status: 'ready',
+      statedBonus: 8_550_000,
+      tradeYearAllocation: 2_850_000,
+      maximumReduction: 5_700_000,
+    });
+  });
+
+  it("keeps this Contract's own prior-Season row over other records", () => {
+    const contract = terms([
+      row('2025-26', 40_000_000),
+      row('2026-27', 13_333_334),
+    ]);
+    expect(
+      run(contract, {
+        yearsOfService: 5,
+        tradeYearSalary: 41_000_000,
+        priorSeasonSalaryElsewhere: 50_000_000,
+      })
+    ).toMatchObject({ status: 'ready', tradeYearAllocation: 1_000_000 });
+  });
+
   it('needs input when the prior-season Likely Bonus is unknown and a cut applies', () => {
     const contract = terms([
       row('2025-26', 55_000_000, {
@@ -505,6 +539,39 @@ describe('contracted Salary-Cap percentage maximum (CBA2-A04.9)', () => {
     );
     expect(result).toMatchObject({ status: 'ready', maximumReduction: 0 });
   });
+
+  // Tatum-shaped: 35% of the 2025-26 Salary Cap, labeled only "Veteran
+  // Extension", at nine Years of Service.
+  const veteran35 = (tradeYear: number) =>
+    terms([row('2025-26', 54_126_450), row('2026-27', tradeYear)], {
+      contractType: 'VETERAN EXTENSION',
+      signingTeam: 'MIN',
+    });
+
+  it('settles an unlabeled 35% Contract when the 30% band and 35% give the same bonus', () => {
+    // Band: max(30% of $164,961,000, 105% of $54,126,450) = $56,832,772.
+    // Contracted: 35% of $164,961,000 = $57,736,350. Both sit below the
+    // $58,456,566 trade-year Salary, so the bonus is cut to zero either way.
+    const result = run(veteran35(58_456_566), {
+      yearsOfService: 8,
+      salaryCapFor,
+    });
+    expect(result).toMatchObject({ status: 'ready', tradeYearAllocation: 0 });
+    if (result.status !== 'ready') return;
+    expect(result.maximumReduction).toBe(result.statedBonus);
+  });
+
+  it('needs input for an unlabeled 35% Contract when the two maximums differ', () => {
+    // At $56,000,000 the band leaves $832,772 of room and 35% leaves $1,736,350.
+    expect(
+      run(veteran35(56_000_000), { yearsOfService: 8, salaryCapFor })
+    ).toMatchObject({
+      status: 'needs-input',
+      reasons: [
+        'This Contract may use a contracted Salary-Cap percentage for its maximum (CBA2-A04.9); that percentage needs input.',
+      ],
+    });
+  });
 });
 
 describe('contracted Salary-Cap percentage from a 2022-23 first Season', () => {
@@ -521,5 +588,66 @@ describe('contracted Salary-Cap percentage from a 2022-23 first Season', () => {
         false
       )
     ).toBe(0.25);
+  });
+});
+
+describe('priorSeasonSalaryFrom', () => {
+  it('reads the prior Season with its Likely Bonus from the first group that has it', () => {
+    const likely = row('2025-26', 45_000_000, {
+      incentives: {
+        likely: 1_000_000,
+        unlikely: 0,
+        criteriaEvidence: 'unknown',
+      },
+    });
+    expect(
+      priorSeasonSalaryFrom(
+        [
+          [terms([row('2027-28', 50_000_000)])],
+          [terms([likely]), terms([row('2024-25', 1)])],
+        ],
+        2027
+      )
+    ).toBe(46_000_000);
+    expect(
+      priorSeasonSalaryFrom(
+        [[terms([row('2025-26', 10)])], [terms([row('2025-26', 20)])]],
+        2027
+      )
+    ).toBe(10);
+  });
+
+  it('returns null when rows disagree, are malformed, voided or absent', () => {
+    expect(
+      priorSeasonSalaryFrom(
+        [[terms([row('2025-26', 10)]), terms([row('2025-26', 20)])]],
+        2027
+      )
+    ).toBeNull();
+    expect(
+      priorSeasonSalaryFrom(
+        [
+          [
+            terms([
+              row('2025-26', 10, {
+                incentives: {
+                  likely: null,
+                  unlikely: 0,
+                  criteriaEvidence: 'unknown',
+                },
+              }),
+            ]),
+          ],
+        ],
+        2027
+      )
+    ).toBeNull();
+    expect(
+      priorSeasonSalaryFrom(
+        [[terms([row('2025-26', 10, { voidedByExtension: true } as never)])]],
+        2027
+      )
+    ).toBeNull();
+    expect(priorSeasonSalaryFrom([[], []], 2027)).toBeNull();
   });
 });

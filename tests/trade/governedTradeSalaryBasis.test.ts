@@ -215,6 +215,9 @@ function resolve(
     salaryCapAtTrade?: number | null;
     rookieScaleExtension?: boolean;
     yearsOfService?: number;
+    historicalContracts?: Parameters<
+      typeof resolveGovernedTradeSalaryBasis
+    >[0]['historicalContracts'];
   } = {}
 ) {
   return resolveGovernedTradeSalaryBasis({
@@ -230,6 +233,7 @@ function resolve(
     salaryCapYear: YEAR,
     salaryCapAtTrade: options.salaryCapAtTrade,
     yearsOfService: options.yearsOfService,
+    historicalContracts: options.historicalContracts,
   });
 }
 
@@ -954,6 +958,32 @@ describe('governed ordinary Trade Machine salary basis', () => {
     );
     expect(result.canonLeafIds).toEqual(
       expect.arrayContaining(['CBA2-A04.15', 'CBA2-A04.16'])
+    );
+  });
+
+  it('reads prior-Season Salary for the trade-bonus maximum from contract history (CBA2-A04.9)', () => {
+    const source = state([row('2026-27', 57_000_000)], {
+      tradeKickerPercent: 15,
+      signingTeam: TEAM_ID,
+    });
+    const options = { salaryCapAtTrade: 164_961_000, yearsOfService: 12 };
+    const without = resolve(source, '2026-12-15', options);
+    expect(without.status).toBe('needs-input');
+    expect(without.reasons.join(' ')).toContain('prior season Salary');
+
+    const history = state([row('2025-26', 57_000_000)]).terms;
+    const result = resolve(source, '2026-12-15', {
+      ...options,
+      historicalContracts: [
+        { terms: history, effectiveAt: '2026-06-05T00:00:00Z' },
+      ],
+    });
+    // max = max(35% of Cap = $57,736,350, 105% of $57M = $59,850,000).
+    expect(result.status).toBe('ready');
+    expect(result.tradeBonus).toMatchObject({ tradeYearAllocation: 2_850_000 });
+    expect(result.incomingSalary).toBe(59_850_000);
+    expect(result.assumptionIds).toContain(
+      'historical-contract-timing-context'
     );
   });
 
