@@ -50,7 +50,10 @@ import {
   loadWorldGovernedTradeSalaryBasisEntries,
   resolveTradeSalaryBasisPlayerId,
 } from '@/features/architect/utils/tradeMachine/utils/governedTradeSalaryBasis';
-import { GOVERNED_TRADE_BONUS_LEDGER_FIELD } from '@/features/architect/utils/tradeMachine/utils/tradeBonusAmendment';
+import {
+  GOVERNED_TRADE_BONUS_EXTENSION_LEDGER_FIELD,
+  GOVERNED_TRADE_BONUS_LEDGER_FIELD,
+} from '@/features/architect/utils/tradeMachine/utils/tradeBonusAmendment';
 import type { ContractEventLedgerPayload } from '@/schemas/contractEventLedger';
 import { toEndYear } from '@/features/architect/utils/seasonFormat';
 import { LIVE_GOVERNED_TRADE_SALARY_AUTHORITY } from '@/features/architect/utils/tradeContext/tradeContext.payloadNormalization';
@@ -1033,6 +1036,10 @@ export async function loadStateForMutation(
             string,
             ContractEventLedgerPayload
           >();
+          const tradeBonusExtensionLedgers = new Map<
+            string,
+            ContractEventLedgerPayload
+          >();
           const entries = await loadWorldGovernedTradeSalaryBasisEntries({
             worldId,
             teamId: String(teamCode).toUpperCase(),
@@ -1041,6 +1048,7 @@ export async function loadStateForMutation(
             worldAsOfDate,
             salaryCapYear,
             tradeBonusLedgers,
+            tradeBonusExtensionLedgers,
           });
           // A paid trade bonus is recorded on this history when the trade
           // saves (tradeBonusAmendment.ts); the field is not persisted.
@@ -1048,11 +1056,20 @@ export async function loadStateForMutation(
             rosterPlayers,
             entries
           ).map((player) => {
-            const ledger = tradeBonusLedgers.get(
-              resolveTradeSalaryBasisPlayerId(player)
-            );
+            const playerId = resolveTradeSalaryBasisPlayerId(player);
+            const ledger = tradeBonusLedgers.get(playerId);
+            const extensionLedger = tradeBonusExtensionLedgers.get(playerId);
             return ledger
-              ? { ...player, [GOVERNED_TRADE_BONUS_LEDGER_FIELD]: ledger }
+              ? {
+                  ...player,
+                  [GOVERNED_TRADE_BONUS_LEDGER_FIELD]: ledger,
+                  ...(extensionLedger
+                    ? {
+                        [GOVERNED_TRADE_BONUS_EXTENSION_LEDGER_FIELD]:
+                          extensionLedger,
+                      }
+                    : {}),
+                }
               : player;
           });
           const canonicalTotals = createCanonicalTeamTotalsSnapshot(

@@ -28,6 +28,12 @@ import { toSeasonCode } from '@/features/architect/utils/seasonFormat';
 
 /** The roster field the trade state loader puts the current Contract history on. */
 export const GOVERNED_TRADE_BONUS_LEDGER_FIELD = 'governedTradeBonusLedger';
+/**
+ * The roster field for the history of a signed Extension still to start that
+ * the trade bonus also covers (CBA2-A04.25).
+ */
+export const GOVERNED_TRADE_BONUS_EXTENSION_LEDGER_FIELD =
+  'governedTradeBonusExtensionLedger';
 
 export const TRADE_BONUS_AMENDMENT_LEAVES = Object.freeze([
   'CBA2-A04.3',
@@ -239,6 +245,88 @@ export function buildTradeBonusAmendment({
   return { ok: true, ledger: payload, allocations };
 }
 
+/**
+ * The trade-bonus amendments for one traded player: the current Contract's
+ * history, and, when the bonus also covers a signed Extension still to start
+ * (CBA2-A04.25), the Extension's history for its Seasons. A history with no
+ * positive allocation is left unchanged.
+ */
+export function buildTradeBonusAmendments({
+  player,
+  basis,
+  transactionId,
+  executedAt,
+  recordedAt,
+}: {
+  player: Record<string, unknown>;
+  basis: GovernedTradeSalaryBasis;
+  transactionId: string;
+  executedAt: string;
+  recordedAt: string;
+}):
+  | {
+      ok: true;
+      ledgers: ContractEventLedgerPayload[];
+      allocations: Array<{ season: string; amount: number }>;
+    }
+  | { ok: false; error: string } {
+  const tradeBonus = basis.tradeBonus;
+  if (!tradeBonus) {
+    return { ok: false, error: 'The trade bonus is missing.' };
+  }
+  const extension = tradeBonus.extension;
+  const paid = tradeBonus.allocations.filter((entry) => entry.amount > 0);
+  const onExtension = (season: string) =>
+    extension !== undefined && season >= extension.firstSeason;
+  const own = paid.filter((entry) => !onExtension(entry.season));
+  const extended = paid.filter((entry) => onExtension(entry.season));
+  const ledgers: ContractEventLedgerPayload[] = [];
+  const allocations: Array<{ season: string; amount: number }> = [];
+  if (own.length) {
+    const amendment = buildTradeBonusAmendment({
+      ledger: player[GOVERNED_TRADE_BONUS_LEDGER_FIELD],
+      basis: { ...basis, tradeBonus: { ...tradeBonus, allocations: own } },
+      transactionId,
+      executedAt,
+      recordedAt,
+    });
+    if (!amendment.ok) return amendment;
+    ledgers.push(amendment.ledger);
+    allocations.push(...amendment.allocations);
+  }
+  if (extended.length) {
+    if (!extension || !basis.proof) {
+      return {
+        ok: false,
+        error:
+          'The Extension the trade bonus covers has no governed Contract to record it on.',
+      };
+    }
+    const amendment = buildTradeBonusAmendment({
+      ledger: player[GOVERNED_TRADE_BONUS_EXTENSION_LEDGER_FIELD],
+      basis: {
+        ...basis,
+        contractId: extension.contractId,
+        proof: {
+          ...basis.proof,
+          ledgerId: extension.ledgerId,
+          ledgerVersion: extension.ledgerVersion,
+          contractVersion: extension.contractVersion,
+          stateDigest: extension.stateDigest,
+        },
+        tradeBonus: { ...tradeBonus, allocations: extended },
+      },
+      transactionId,
+      executedAt,
+      recordedAt,
+    });
+    if (!amendment.ok) return amendment;
+    ledgers.push(amendment.ledger);
+    allocations.push(...amendment.allocations);
+  }
+  return { ok: true, ledgers, allocations };
+}
+
 type TeamUpdateWithHistory = {
   teamCode: string | null;
   team:
@@ -311,14 +399,14 @@ export function recordTradeBonuses({
       if (basis.status !== 'ready') {
         return `${name}'s trade bonus cannot be saved because the trade Salary is not settled.`;
       }
-      const amendment = buildTradeBonusAmendment({
-        ledger: player[GOVERNED_TRADE_BONUS_LEDGER_FIELD],
+      const amendments = buildTradeBonusAmendments({
+        player,
         basis,
         transactionId,
         executedAt: `${basis.asOfDate}T23:59:59Z`,
         recordedAt,
       });
-      if (!amendment.ok) return `${name}'s trade bonus: ${amendment.error}`;
+      if (!amendments.ok) return `${name}'s trade bonus: ${amendments.error}`;
       const destinations = teamUpdates.filter((update) =>
         (update.team?.players ?? []).some(
           (candidate) =>
@@ -334,18 +422,21 @@ export function recordTradeBonuses({
       if (destinations.length !== 1 || !destination?.team) {
         return `${name}'s trade bonus: the receiving team could not be found.`;
       }
-      // The amended history belongs to the receiving team only.
+      // The amended histories belong to the receiving team only.
+      const amendedIds = new Set(
+        amendments.ledgers.map((ledger) => ledger.ledgerId)
+      );
       for (const update of teamUpdates) {
         if (!update.team || update === destination) continue;
         update.team.contractEventLedgers = (
           update.team.contractEventLedgers ?? []
-        ).filter((ledger) => ledger.ledgerId !== amendment.ledger.ledgerId);
+        ).filter((ledger) => !amendedIds.has(ledger.ledgerId));
       }
       destination.team.contractEventLedgers = [
         ...(destination.team.contractEventLedgers ?? []).filter(
-          (ledger) => ledger.ledgerId !== amendment.ledger.ledgerId
+          (ledger) => !amendedIds.has(ledger.ledgerId)
         ),
-        amendment.ledger,
+        ...amendments.ledgers,
       ];
       const receiving = (destination.team.players ?? []).find(
         (candidate) =>
@@ -355,7 +446,7 @@ export function recordTradeBonuses({
       ) as Record<string, unknown>;
       const error = applyTradeBonusToPlayerContract(
         receiving,
-        amendment.allocations
+        amendments.allocations
       );
       if (error) return `${name}'s trade bonus: ${error}`;
     }
@@ -380,11 +471,23 @@ function applyTradeBonusToPlayerContract(
         )
       : []
   );
+  const futureRows = new Set(
+    rows.filter((row) =>
+      (
+        (player.futureContract as { salariesByYear?: unknown } | undefined)
+          ?.salariesByYear as unknown[] | undefined
+      )?.includes(row)
+    )
+  );
   for (const { season, amount } of allocations) {
     if (amount <= 0) continue;
-    const matches = rows.filter(
+    let matches = rows.filter(
       (row) => rowSeason(row) === season && row.voidedByExtension !== true
     );
+    // A Season the signed Extension also covers belongs to the Extension.
+    if (matches.length > 1) {
+      matches = matches.filter((row) => futureRows.has(row));
+    }
     if (matches.length !== 1) {
       return `the team's Contract copy has no single ${season} row.`;
     }

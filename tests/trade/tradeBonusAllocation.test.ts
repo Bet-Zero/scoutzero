@@ -212,28 +212,239 @@ describe('computeTradeBonusAllocation', () => {
     expect(result.status).toBe('needs-input');
   });
 
-  it('needs input for a signed Extension that has not started and carries a trade bonus', () => {
-    const contract = terms([row('2026-27', 1)]);
-    const extension = terms([row('2027-28', 1)], { isExtension: true });
-    const result = run(contract, { relatedContracts: [contract, extension] });
-    expect(result.status).toBe('needs-input');
-    if (result.status === 'needs-input')
-      expect(result.reasons.join(' ')).toContain('CBA2-A04.25');
+  // Rookie Scale Contract ending 2026-27 at 120% of its Rookie Scale Amount,
+  // extended from 2027-28 (Amen Thompson-like). Trade on 2026-12-12: 53 of
+  // 174 Regular Season days earned.
+  const rookie = (salary: number) =>
+    terms([row('2026-27', salary)], {
+      contractType: 'ROOKIE SCALE CONTRACT',
+      isRookieScale: true,
+      bonuses: { tradeKickerPercent: null },
+      startSeason: '2023-24',
+    });
+  const extensionOf = (
+    salaries: number[],
+    percent: number | null,
+    extra: Partial<GovernedContractTerms> = {},
+    rowExtra: (index: number) => Partial<ContractSalaryTerm> = () => ({})
+  ) => {
+    const rows = salaries.map((salary, index) =>
+      row(
+        `${2027 + index}-${String(28 + index).slice(-2)}`,
+        salary,
+        rowExtra(index)
+      )
+    );
+    return terms(rows, {
+      contractType: 'ROOKIE SCALE EXTENSION',
+      isExtension: true,
+      isRookieScale: true,
+      bonuses: { tradeKickerPercent: percent },
+      signingDate: { precision: 'date', value: '2026-09-03', rawValue: null },
+      ...extra,
+    });
+  };
+  const AMEN = [35_862_069, 38_731_034, 41_600_000, 44_468_966, 47_337_931];
+  const onTrade = {
+    asOfDate: '2026-12-12',
+    yearsOfService: 3,
+    tradeAcquisitionDates: [] as string[],
+  };
+
+  it('pays a bonus a signed Extension adds on the first trade after it, over both terms (A04.19, A04.25)', () => {
+    const contract = rookie(12_258_609);
+    const extension = extensionOf(AMEN, 10);
+    const result = run(contract, {
+      ...onTrade,
+      relatedContracts: [contract, extension],
+      rookieScaleMaximum: 12_258_609,
+    });
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready') return;
+    // Unearned 2026-27: 12,258,609 x 121 / 174 = 8,524,664; plus the
+    // Extension's $208,000,000 (A04.16, A04.25). 10% = $21,652,466.
+    expect(result.calculationBasis).toBe(216_524_664);
+    expect(result.statedBonus).toBe(21_652_466);
+    // Six fully protected Seasons share it equally (A04.22); the trade year
+    // is already at 120% of its Rookie Scale Amount, so its share is cut to
+    // zero (A04.4).
+    expect(result.allocations).toEqual([
+      { season: '2026-27', amount: 0 },
+      { season: '2027-28', amount: 3_608_744 },
+      { season: '2028-29', amount: 3_608_744 },
+      { season: '2029-30', amount: 3_608_744 },
+      { season: '2030-31', amount: 3_608_744 },
+      { season: '2031-32', amount: 3_608_744 },
+    ]);
+    expect(result.tradeYearAllocation).toBe(0);
+    expect(result.maximumReduction).toBe(3_608_746);
+    expect(result.tradeYearRoom).toBe(0);
+    expect(result.canonLeafIds).toEqual(
+      expect.arrayContaining(['CBA2-A04.19', 'CBA2-A04.25', 'CBA2-A04.4'])
+    );
+    expect(result.spanningExtension).toBe(extension);
   });
 
-  it('needs input when a signed Extension adds a trade bonus to a Contract without one (A04.19)', () => {
+  it('prices recorded Salary-Cap percentages at 4.5% Cap growth and skips an unexercised Option Year (A04.26, A04.16)', () => {
+    // Wembanyama-like: 25/27/29/31/33% of the first Season's Cap, fifth-year
+    // Player Option, 15% bonus. Assumed 2027-28 Cap: 164,961,000 x 1.045.
+    const contract = rookie(16_868_246);
+    const extension = extensionOf(
+      [43_500_000, 46_980_000, 50_460_000, 53_940_000, 57_420_000],
+      15,
+      {},
+      (index) => ({
+        capPercent: [25, 27, 29, 31, 33][index],
+        ...(index === 4
+          ? { option: 'PO' as const, optionHolder: 'player' as const }
+          : {}),
+      })
+    );
+    const result = run(contract, {
+      ...onTrade,
+      relatedContracts: [contract, extension],
+      rookieScaleMaximum: 16_868_246,
+    });
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready') return;
+    // 11,730,217 + 43,096,061 + 46,543,746 + 49,991,431 + 53,439,115.
+    expect(result.calculationBasis).toBe(204_800_570);
+    expect(result.statedBonus).toBe(30_720_085);
+    expect(result.allocations.map((entry) => entry.amount)).toEqual([
+      0, 6_144_017, 6_144_017, 6_144_017, 6_144_017, 0,
+    ]);
+  });
+
+  it('pays nothing once the player was traded after the Extension (A04.19)', () => {
+    const contract = rookie(12_258_609);
+    const extension = extensionOf(AMEN, 10);
+    const base = {
+      relatedContracts: [contract, extension],
+      rookieScaleMaximum: 12_258_609,
+    };
+    expect(
+      run(contract, {
+        ...onTrade,
+        ...base,
+        tradeAcquisitionDates: ['2026-10-01'],
+      }).status
+    ).toBe('none');
+    // Extended by another team: already traded since.
+    expect(
+      run(contract, {
+        ...onTrade,
+        relatedContracts: [
+          contract,
+          extensionOf(AMEN, 10, { signingTeam: 'HOU' }),
+        ],
+        rookieScaleMaximum: 12_258_609,
+      })
+    ).toEqual({ status: 'none', assumptionIds: ['trade-bonus-prior-trade'] });
+    // Signed after this date: no bonus yet.
+    expect(
+      run(contract, {
+        ...onTrade,
+        relatedContracts: [
+          contract,
+          extensionOf(AMEN, 10, {
+            signingDate: {
+              precision: 'date',
+              value: '2026-12-20',
+              rawValue: null,
+            },
+          }),
+        ],
+        rookieScaleMaximum: 12_258_609,
+      }).status
+    ).toBe('none');
+  });
+
+  it.each([
+    [
+      'no recorded Rookie Scale Amount',
+      { rookieScaleMaximum: null },
+      AMEN,
+      '120%',
+    ],
+    [
+      'an unread trade acquisition history',
+      { tradeAcquisitionDates: null },
+      AMEN,
+      'acquisition history',
+    ],
+    [
+      'a first extended Season that may be a percentage',
+      {},
+      [43_500_000, 46_980_000],
+      'contracted percentage',
+    ],
+  ] as const)(
+    'needs input for an added bonus with %s',
+    (_label, overrides, salaries, text) => {
+      const contract = rookie(12_258_609);
+      const extension = extensionOf([...salaries], 10);
+      const result = run(contract, {
+        ...onTrade,
+        relatedContracts: [contract, extension],
+        rookieScaleMaximum: 12_258_609,
+        ...overrides,
+      });
+      expect(result.status).toBe('needs-input');
+      if (result.status === 'needs-input')
+        expect(result.reasons.join(' ')).toContain(text);
+    }
+  );
+
+  it('keeps a bonus that also covers a signed Extension over both terms (A04.25)', () => {
+    // Veteran Contract with 15% and an unexercised 2027-28 Player Option,
+    // extended from 2027-28 with the same 15%.
+    const contract = terms([
+      row('2026-27', 20_000_000),
+      row('2027-28', 21_000_000, { option: 'PO', optionHolder: 'player' }),
+    ]);
+    const extension = terms(
+      [row('2027-28', 22_000_000), row('2028-29', 23_000_000)],
+      {
+        isExtension: true,
+        signingDate: { precision: 'date', value: '2026-07-08', rawValue: null },
+      }
+    );
+    const result = run(contract, { relatedContracts: [contract, extension] });
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready') return;
+    // Trade before the season: all of 2026-27 plus the Extension's Seasons;
+    // the replaced Option Year adds nothing.
+    expect(result.calculationBasis).toBe(65_000_000);
+    expect(result.statedBonus).toBe(9_750_000);
+    expect(result.allocations).toEqual([
+      { season: '2026-27', amount: 3_250_000 },
+      { season: '2027-28', amount: 3_250_000 },
+      { season: '2028-29', amount: 3_250_000 },
+    ]);
+    expect(result.canonLeafIds).toContain('CBA2-A04.25');
+    // A different percentage on the Extension needs input.
+    const other = run(contract, {
+      relatedContracts: [
+        contract,
+        { ...extension, bonuses: { tradeKickerPercent: 10 } },
+      ],
+    });
+    expect(other.status).toBe('needs-input');
+    // So does an original Season the Extension overlaps that is not an
+    // unexercised Option Year.
+    const fixed = terms([
+      row('2026-27', 20_000_000),
+      row('2027-28', 21_000_000),
+    ]);
+    expect(run(fixed, { relatedContracts: [fixed, extension] }).status).toBe(
+      'needs-input'
+    );
+  });
+
+  it('returns none when a signed Extension adds no bonus', () => {
     const contract = terms([row('2026-27', 1)], {
       bonuses: { tradeKickerPercent: null },
     });
-    const extension = terms([row('2027-28', 1)], {
-      isExtension: true,
-      bonuses: { tradeKickerPercent: 10 },
-    });
-    const result = run(contract, { relatedContracts: [contract, extension] });
-    expect(result.status).toBe('needs-input');
-    if (result.status === 'needs-input')
-      expect(result.reasons.join(' ')).toContain('CBA2-A04.19');
-    // Without the Extension's bonus there is nothing to allocate.
     const plain = terms([row('2027-28', 1)], {
       isExtension: true,
       bonuses: { tradeKickerPercent: null },
@@ -242,7 +453,6 @@ describe('computeTradeBonusAllocation', () => {
       'none'
     );
   });
-
   it('uses only the original term when the signed Extension records no trade bonus (A04.11, A04.24)', () => {
     const contract = terms([
       row('2026-27', 20_000_000, { guaranteed: true }),
@@ -555,7 +765,10 @@ describe('contracted Salary-Cap percentage maximum (CBA2-A04.9)', () => {
     );
     // No first Season is above 35% (CBA2-A04.9).
     const over = terms(
-      [row('2025-26', 42_000_000, { capPercent: 36 }), row('2026-27', 43_000_000)],
+      [
+        row('2025-26', 42_000_000, { capPercent: 36 }),
+        row('2026-27', 43_000_000),
+      ],
       { contractType: 'Rookie Scale Extension' }
     );
     expect(contractedCapPercent(over, noFirstCap, false)).toBe('unknown');

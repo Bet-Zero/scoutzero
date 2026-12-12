@@ -127,7 +127,14 @@ const TRADES: readonly SimulationAssumption[] = [
     area: 'Trades',
     title: 'Trade bonus and a signed Extension',
     statement:
-      'When a player with a trade bonus has signed an Extension that has not started, the CBA lets the two sides keep the bonus off the Extension\u2019s years (CBA2-A04.10). If the Extension record lists no trade bonus, the bonus is treated as not covering the Extension: a trade now uses only the Base Compensation left in the original Contract (CBA2-A04.11) and spreads the bonus over the original Contract\u2019s years (CBA2-A04.24). An Extension that lists a trade bonus still needs input.',
+      'When a player with a trade bonus has signed an Extension that has not started, the CBA lets the two sides keep the bonus off the Extension\u2019s years (CBA2-A04.10). If the Extension record lists no trade bonus, the bonus is treated as not covering the Extension: a trade now uses only the Base Compensation left in the original Contract (CBA2-A04.11) and spreads the bonus over the original Contract\u2019s years (CBA2-A04.24). An Extension that lists the same trade bonus covers both terms (CBA2-A04.25).',
+  },
+  {
+    id: 'poison-pill-with-trade-bonus',
+    area: 'Trades',
+    title: 'Poison pill with a trade bonus',
+    statement:
+      'When a trade pays a trade bonus on a player whose signed Rookie Scale Extension has not started, the acquiring team\u2019s poison-pill average (CBA2-A03.5) counts each Season\u2019s share of the bonus as Salary in that Season (CBA2-A04.15), as the Contract stands once the bonus is paid. The CBA does not say this in so many words.',
   },
   {
     id: 'trade-bonus-not-waived',

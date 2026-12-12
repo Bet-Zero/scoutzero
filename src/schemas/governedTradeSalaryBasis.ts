@@ -128,6 +128,21 @@ export const GovernedTradeSalaryBasisZ = z
         tradeYearRoom: MoneyZ.nullable().optional(),
         /** CBA2-A04.5: part of the stated bonus the player gave up in this trade. */
         waivedAmount: MoneyZ.int().positive().optional(),
+        /**
+         * The signed Extension still to start whose Seasons the bonus also
+         * covers (CBA2-A04.25): allocations from `firstSeason` on are
+         * recorded on its Contract history, checked against this version.
+         */
+        extension: z
+          .strictObject({
+            firstSeason: NonEmptyStringZ,
+            contractId: NonEmptyStringZ,
+            ledgerId: NonEmptyStringZ,
+            ledgerVersion: z.number().int().min(1),
+            contractVersion: z.number().int().min(1),
+            stateDigest: z.string().regex(/^fnv1a64:[0-9a-f]{16}$/),
+          })
+          .optional(),
       })
       .optional(),
     /** Named SIMULATION assumptions this result depends on (for example the trade deadline). */

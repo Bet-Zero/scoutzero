@@ -1461,6 +1461,100 @@ describe('governed poison-pill incoming basis', () => {
     expect(broken.reasons.join(' ')).toContain('complete exact Salaries');
   });
 
+  it('pays the trade bonus a signed Rookie Scale Extension adds, inside the poison-pill average (CBA2-A04.19, A04.4, A03.5)', () => {
+    // Amen Thompson-like: pick 4 of 2023 at 120% of scale in 2026-27, a
+    // five-year $208M Extension signed 2026-09-03 with a 10% trade bonus.
+    const draft = state([row('2026-27', 12_258_609)], {
+      isRookieScale: true,
+      signingDate: '2023-07-05',
+      signingTeam: TEAM_ID,
+    });
+    const original = makeResultingState({
+      ...draft,
+      terms: { ...draft.terms, startSeason: '2023-24', endSeason: '2026-27' },
+    });
+    const salaries = [
+      35_862_069, 38_731_034, 41_600_000, 44_468_966, 47_337_931,
+    ];
+    const rows = salaries.map((salary, index) =>
+      row(`${2027 + index}-${String(28 + index).slice(-2)}`, salary)
+    );
+    const extension = {
+      ...state(rows, {
+        isExtension: true,
+        isRookieScale: true,
+        signingDate: '2026-09-03',
+        signingTeam: TEAM_ID,
+        tradeKickerPercent: 10,
+      }).terms,
+      startSeason: '2027-28',
+      endSeason: '2031-32',
+    };
+    const proof = {
+      contractId: 'extension-contract',
+      ledgerId: 'extension-ledger',
+      ledgerVersion: 1,
+      contractVersion: 1,
+      stateDigest: 'fnv1a64:0123456789abcdef',
+    };
+    const result = resolveGovernedTradeSalaryBasis({
+      contractState: original,
+      contractManifest: manifest(original),
+      relatedContracts: [extension],
+      relatedProofs: new Map([[extension, proof]]),
+      draftYear: 2023,
+      draftPick: 4,
+      yearsOfService: 3,
+      calendar,
+      worldId: WORLD_ID,
+      teamId: TEAM_ID,
+      playerId: PLAYER_ID,
+      asOfDate: '2026-12-12',
+      salaryCapYear: YEAR,
+      salaryCapAtTrade: 164_961_000,
+    });
+    expect(result.status).toBe('ready');
+    // The trade year is at 120% of its Rookie Scale Amount: no trade-year
+    // bonus, so matching Salary is unchanged (CBA2-A04.4).
+    expect(result.outgoingSalary).toBe(12_258_609);
+    expect(result.incomingSalary).toBe(12_258_609);
+    expect(result.tradeBonus).toMatchObject({
+      percent: 10,
+      statedBonus: 21_652_466,
+      tradeYearAllocation: 0,
+      maximumReduction: 3_608_746,
+      extension: { firstSeason: '2027-28', ...proof },
+    });
+    // Poison pill: (12,258,609 + $208M + 5 x 3,608,744) / 6.
+    expect(result.poisonPillIncomingSalary).toBe(39_717_054);
+    expect(result.assumptionIds).toEqual(
+      expect.arrayContaining([
+        'rookie-extension-fixed-salary',
+        'poison-pill-with-trade-bonus',
+      ])
+    );
+    expect(result.canonLeafIds).toEqual(
+      expect.arrayContaining(['CBA2-A03.5', 'CBA2-A04.19', 'CBA2-A04.4'])
+    );
+    // Without the collected Rookie Scale Amount it still needs input.
+    const unknownPick = resolveGovernedTradeSalaryBasis({
+      contractState: original,
+      contractManifest: manifest(original),
+      relatedContracts: [extension],
+      draftYear: 2023,
+      yearsOfService: 3,
+      calendar,
+      worldId: WORLD_ID,
+      teamId: TEAM_ID,
+      playerId: PLAYER_ID,
+      asOfDate: '2026-12-12',
+      salaryCapYear: YEAR,
+      salaryCapAtTrade: 164_961_000,
+    });
+    expect(unknownPick.status).toBe('needs-input');
+    expect(unknownPick.reasons.join(' ')).toContain('120%');
+  });
+
   it('uses 104.5% Cap, no Higher Max credit, and the over-maximum deemed amendment', () => {
     const contractState = state(
       [row('2026-27', 10_000_000), row('2027-28', 51_000_000)],
