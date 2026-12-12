@@ -199,6 +199,19 @@
       "changes": [
         { "season": "2027-28", "field": "capPercent", "from": null, "to": 25 }
       ]
+    },
+    {
+      "playerId": "donovan_mitchell",
+      "contractPath": "futureContract",
+      "appliesTo": "contract-pages",
+      "source": "owner, 2026-12-12",
+      "note": "Owner said in chat (2026-12-12): Donovan Mitchell's Veteran Extension (signed 2026-07-08, four Seasons from 2027-28) is the 35% maximum. Each later Season keeps the Contract's 8% raise on the first Season, so each Season is 2.8 more points of the first Season's Salary Cap: 35%, 37.8%, 40.6%, 43.4%.",
+      "changes": [
+        { "season": "2027-28", "field": "capPercent", "from": null, "to": 35 },
+        { "season": "2028-29", "field": "capPercent", "from": null, "to": 37.8 },
+        { "season": "2029-30", "field": "capPercent", "from": null, "to": 40.6 },
+        { "season": "2030-31", "field": "capPercent", "from": null, "to": 43.4 }
+      ]
     }
   ]
 }
