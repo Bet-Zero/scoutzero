@@ -22,6 +22,7 @@ export const CORRECTABLE_CONTRACT_FIELDS = [
   'totalValue',
   'guaranteedValue',
   'averageAnnualValue',
+  'tradeKicker',
 ] as const;
 
 /** Salary-row fields a correction may change (with `season`). */

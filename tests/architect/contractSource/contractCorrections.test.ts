@@ -289,6 +289,38 @@ describe('the recorded contract corrections file', () => {
     }
   });
 
+  it('moves a trade bonus from the original Contract to its Extension', () => {
+    const move = (path: 'contract' | 'futureContract', from: number | null) =>
+      ({
+        playerId: 'player_one',
+        contractPath: path,
+        source: 'owner, 2026-12-12',
+        note: 'fixture',
+        changes: [
+          { field: 'tradeKicker', from, to: from === null ? 15 : null },
+        ],
+      }) satisfies ContractCorrection;
+    const page = { ...contract(), tradeKicker: 15 };
+    const extension = { ...contract(), tradeKicker: null };
+    expect(
+      applyContractCorrections(page, 'player_one', 'contract', [
+        move('contract', 15),
+      ]).tradeKicker
+    ).toBeNull();
+    expect(
+      applyContractCorrections(extension, 'player_one', 'futureContract', [
+        move('futureContract', null),
+      ]).tradeKicker
+    ).toBe(15);
+    // The page already moved it: nothing left to do.
+    expect(
+      contractCorrectionState(
+        { ...extension, tradeKicker: 15 },
+        move('futureContract', null)
+      )
+    ).toBe('applied');
+  });
+
   it("keeps Luka Doncic's corrected figures consistent", () => {
     const luka = file.corrections.find(
       (entry) => entry.playerId === 'luka_doncic'
