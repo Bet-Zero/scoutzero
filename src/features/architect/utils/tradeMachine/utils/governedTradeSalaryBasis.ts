@@ -49,6 +49,7 @@ import { getLeague } from '@/features/architect/utils/teamLoader';
 import { isTwoWayTradePlayer } from './twoWayTradeSalary';
 import {
   computeTradeBonusAllocation,
+  priorSeasonSalaryFrom,
   regularSeasonDaysEarned,
   TRADE_BONUS_LEAVES,
 } from './tradeBonusAllocation';
@@ -1180,6 +1181,10 @@ function computeReadyBasis({
           relatedContracts,
           salaryCapFor: contractSalaryCap,
           amendedInWorld: projected.extensionEffectiveAt !== null,
+          priorSeasonSalaryElsewhere: priorSeasonSalaryFrom(
+            [relatedContracts, historicalContracts.map((entry) => entry.terms)],
+            salaryCapYear
+          ),
           tradeAcquisitionDates: tradeAcquisitionDatesFor(
             acquisitionHistory,
             playerId,
@@ -1339,6 +1344,8 @@ export function resolveGovernedTradeSalaryBasis(input: {
   rookieScaleExtension?: boolean;
   /** bio.experience for the CBA2-A04.9 trade-bonus maximum. */
   yearsOfService?: unknown;
+  /** Public contract history rows for this player. */
+  historicalContracts?: TradeTimingContext['historicalContracts'];
 }): GovernedTradeSalaryBasis {
   if (!isDateOnly(input.asOfDate)) {
     throw new Error(
@@ -1367,6 +1374,7 @@ export function resolveGovernedTradeSalaryBasis(input: {
     yearsOfService: input.yearsOfService,
     relatedContracts: input.relatedContracts,
     amendmentContracts: input.amendmentContracts,
+    historicalContracts: input.historicalContracts,
   });
 }
 

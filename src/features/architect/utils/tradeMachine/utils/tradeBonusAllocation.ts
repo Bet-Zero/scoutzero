@@ -169,6 +169,9 @@ const isUnexercisedOption = (row: ContractSalaryTerm) =>
 const BAND_PERCENT = (yearsOfService: number) =>
   yearsOfService >= 10 ? 0.35 : yearsOfService >= 7 ? 0.3 : 0.25;
 
+/** No contracted Salary-Cap percentage exceeds 35% (CBA2-A04.9). */
+const MAXIMUM_CONTRACTED_PERCENT = 0.35;
+
 const CONTRACTED_PERCENT_TYPE =
   /designated|higher max|supermax|rookie scale extension/i;
 
@@ -210,6 +213,37 @@ export function contractedCapPercent(
     : 'unknown';
 }
 
+/**
+ * The player's Salary for the Season before `salaryCapYear` (Base
+ * Compensation plus Likely Bonuses) from other Contracts on record, checked
+ * in order: the first group with a row decides. Null when no group has one,
+ * a row is malformed, or the rows disagree.
+ */
+export function priorSeasonSalaryFrom(
+  groups: readonly (readonly Pick<Terms, 'salaries'>[])[],
+  salaryCapYear: number
+): number | null {
+  const season = toSeasonCode(salaryCapYear - 1);
+  for (const contracts of groups) {
+    const rows = contracts.flatMap((contract) =>
+      contract.salaries.filter(
+        (row) => row.season === season && !row.voidedByExtension
+      )
+    );
+    if (!rows.length) continue;
+    const values = new Set<number | null>(
+      rows.map((row) => {
+        const base = money(row.salary);
+        const likely = money(row.incentives.likely);
+        return base === null || likely === null ? null : base + likely;
+      })
+    );
+    const [only] = values;
+    return values.size === 1 ? only : null;
+  }
+  return null;
+}
+
 export function computeTradeBonusAllocation(input: {
   terms: Terms;
   teamId: string;
@@ -234,6 +268,11 @@ export function computeTradeBonusAllocation(input: {
   salaryCapFor?: (salaryCapYear: number) => number | null;
   /** The Contract carries an extension saved in this world. */
   amendedInWorld?: boolean;
+  /**
+   * Prior-Season Salary from the player's other Contracts or the public
+   * contract history, used when this Contract has no prior-Season row.
+   */
+  priorSeasonSalaryElsewhere?: number | null;
 }): TradeBonusAllocation {
   const { terms } = input;
   const raw = terms.bonuses.tradeKickerPercent;
@@ -421,10 +460,12 @@ export function computeTradeBonusAllocation(input: {
     // an unknown bonus leaves it unknown.
     const priorLikely = priorRow ? money(priorRow.incentives.likely) : null;
     const priorBase = money(priorRow?.salary ?? null);
-    const prior =
-      priorBase === null || priorLikely === null
+    // CBA2-A04.9 uses the player's prior-Season Salary under any Contract.
+    const prior = priorRow
+      ? priorBase === null || priorLikely === null
         ? null
-        : priorBase + priorLikely;
+        : priorBase + priorLikely
+      : (input.priorSeasonSalaryElsewhere ?? null);
     // CBA2-A04.9: the band percentage, or a qualifying Contract's contracted
     // Salary-Cap percentage in its place. A Contract whose first Season is
     // not a whole cap percentage has none (SIMULATION assumption
@@ -435,37 +476,47 @@ export function computeTradeBonusAllocation(input: {
       input.amendedInWorld === true
     );
     const type = terms.contractType ?? '';
-    const maximumPercentFor = (yearsOfService: number): number | null => {
+    // The lowest and highest maximum percentage the Contract may carry, or
+    // null when even the range is unknown. When only whether a contracted
+    // percentage applies is unknown, both ends are kept; the test is settled
+    // only if both give the same bonus.
+    const maximumPercentsFor = (
+      yearsOfService: number
+    ): [number, number] | null => {
       const band = BAND_PERCENT(yearsOfService);
-      if (yearsOfService >= 10) return band;
+      if (yearsOfService >= 10) return [band, band];
       if (contracted === 'unknown') {
-        return labeledContracted || preBonus >= Math.floor(cap * band)
-          ? null
-          : band;
+        if (labeledContracted) return null;
+        return preBonus >= Math.floor(cap * band)
+          ? [band, MAXIMUM_CONTRACTED_PERCENT]
+          : [band, band];
       }
-      if (contracted === null || contracted <= band) return band;
+      if (contracted === null || contracted <= band) return [band, band];
       const qualifies =
         yearsOfService < 7
           ? /rookie scale extension|higher max/i.test(type) ||
             terms.extensionHigherMax != null
           : /designated/i.test(type) && !/rookie/i.test(type);
-      return qualifies ? contracted : null;
+      return qualifies ? [contracted, contracted] : [band, contracted];
     };
-    const maximumFor = (yearsOfService: number) => {
-      const percent = maximumPercentFor(yearsOfService);
-      return percent === null
-        ? null
-        : Math.max(
-            Math.floor(cap * percent),
-            prior === null ? 0 : Math.floor(prior * 1.05)
-          );
-    };
+    const maximumAt = (percent: number) =>
+      Math.max(
+        Math.floor(cap * percent),
+        prior === null ? 0 : Math.floor(prior * 1.05)
+      );
     const reduced = (maximum: number) =>
       Math.min(current.amount, Math.max(0, maximum - preBonus));
     // bio.experience may be one season behind the trade year.
-    const lowMaximum = maximumFor(input.yearsOfService);
-    const highMaximum = maximumFor(input.yearsOfService + 1);
-    if (lowMaximum === null || highMaximum === null) {
+    const lowPercents = maximumPercentsFor(input.yearsOfService);
+    const highPercents = maximumPercentsFor(input.yearsOfService + 1);
+    if (
+      lowPercents === null ||
+      highPercents === null ||
+      reduced(maximumAt(lowPercents[1])) !==
+        reduced(maximumAt(lowPercents[0])) ||
+      reduced(maximumAt(highPercents[1])) !==
+        reduced(maximumAt(highPercents[0]))
+    ) {
       return {
         status: 'needs-input',
         reasons: [
@@ -473,8 +524,8 @@ export function computeTradeBonusAllocation(input: {
         ],
       };
     }
-    const low = lowMaximum;
-    if (reduced(low) !== reduced(highMaximum)) {
+    const low = maximumAt(lowPercents[0]);
+    if (reduced(low) !== reduced(maximumAt(highPercents[0]))) {
       return {
         status: 'needs-input',
         reasons: [
