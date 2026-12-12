@@ -53,6 +53,11 @@ import {
   TRADE_BONUS_LEAVES,
 } from './tradeBonusAllocation';
 import { governingCalendarDate } from '../../governedSeason/governedTime';
+import {
+  firstYearMinimum,
+  MINIMUM_SCALE_ROUNDING_ASSUMPTION_ID,
+  minimumAnnualSalaryScale,
+} from '../../governedSeason/minimumAnnualSalaryScale';
 import { simulationTradeDeadline } from '@/features/architect/utils/governedSeason/simulationTradeDeadline';
 
 const SALARY_BASIS_LEAVES = Object.freeze([
@@ -297,6 +302,74 @@ function protectedAmountAsOf(
     }
   }
   return Math.min(salary, protectedAmount);
+}
+
+/**
+ * League reimbursement on a one-year Minimum Contract (CBA IV §6(h), VII
+ * §6(j)(6)(ii)), from the retained terms: a player with three or more Years of
+ * Service, Salary equal to his applicable Minimum Annual Salary Scale amount,
+ * no bonuses, and a cap hit equal to the two-YOS amount (VII §3(f)). The
+ * League repays Salary above that amount; the unearned part of the repayment
+ * is taken by Regular Season day, like earned Base Compensation.
+ */
+function derivedOneYearMinimumReimbursement(input: {
+  terms: GovernedContractState['terms'];
+  row: ContractSalaryTerm;
+  salary: number;
+  yearsOfService: unknown;
+  salaryCapYear: number;
+  asOfDate: string;
+  opening: string;
+  closing: string;
+}): { amount: number } | { reason: string } {
+  const yos = input.yearsOfService;
+  if (typeof yos !== 'number' || !Number.isInteger(yos) || yos < 0) {
+    return {
+      reason:
+        "One-year Minimum Contract reimbursement needs the player's Years of Service.",
+    };
+  }
+  if (yos < 3) {
+    return {
+      reason:
+        'A player with fewer than three Years of Service gets no League reimbursement (CBA2-C05.3); his one-year Minimum Contract needs input.',
+    };
+  }
+  if (
+    toEndYear(input.terms.startSeason) !== input.salaryCapYear ||
+    hasNonzeroBonus(input.row)
+  ) {
+    return {
+      reason:
+        'This Contract is not a one-Season Minimum Contract without bonuses, so League reimbursement does not apply.',
+    };
+  }
+  const scale = minimumAnnualSalaryScale(input.salaryCapYear);
+  if (!scale) {
+    return {
+      reason:
+        'The Minimum Annual Salary Scale for this Season is unavailable (CBA2-S01.7).',
+    };
+  }
+  const applicable = firstYearMinimum(scale, yos);
+  const twoYos = firstYearMinimum(scale, 2);
+  if (input.salary !== applicable || input.row.capHit !== twoYos) {
+    return {
+      reason: `One-year Minimum Contract Salary $${input.salary} or cap hit $${input.row.capHit ?? 'missing'} does not match the ${yos}-YOS minimum $${applicable} and two-YOS minimum $${twoYos}.`,
+    };
+  }
+  const days = regularSeasonDaysEarned(
+    input.asOfDate,
+    input.opening,
+    input.closing
+  );
+  if (!days) {
+    return { reason: 'The Regular Season calendar is not exact.' };
+  }
+  const reimbursed = input.salary - twoYos;
+  return {
+    amount: Math.floor((reimbursed * (days.total - days.earned)) / days.total),
+  };
 }
 
 /**
@@ -776,6 +849,7 @@ function computeReadyBasis({
   const deadlineLeaves = afterDeadline ? ['CBA2-L03.14', 'CBA2-L03.15'] : [];
   let method: GovernedTradeSalaryBasis['method'] = 'ordinary-protection';
   let dailyEarningAssumed = false;
+  let minimumScaleAssumed = false;
   const firstGame: FirstGameGuarantee = {
     seasonKey: season,
     opening,
@@ -940,13 +1014,32 @@ function computeReadyBasis({
             const minimum = evidence.success
               ? evidence.data.oneYearMinimum
               : null;
-            if (!minimum?.qualifies) {
-              reasons.push(
-                'One-year Minimum Contract reimbursement authority is unavailable.'
-              );
-            } else {
+            const derived =
+              minimum?.qualifies || !deadline
+                ? null
+                : derivedOneYearMinimumReimbursement({
+                    terms: state.terms,
+                    row: currentRow,
+                    salary: currentSalary,
+                    yearsOfService,
+                    salaryCapYear,
+                    asOfDate,
+                    opening,
+                    closing,
+                  });
+            if (minimum?.qualifies) {
               reimbursement = minimum.leagueReimbursedUnearnedPortion;
               leaves.push('CBA2-A03.12');
+            } else if (derived && 'amount' in derived) {
+              reimbursement = derived.amount;
+              leaves.push('CBA2-A03.12', 'CBA2-C05.1', 'CBA2-C05.3');
+              dailyEarningAssumed = true;
+              minimumScaleAssumed = true;
+            } else {
+              reasons.push(
+                derived?.reason ??
+                  'One-year Minimum Contract reimbursement authority is unavailable.'
+              );
             }
           }
           outgoingSalary = Math.min(
@@ -1189,6 +1282,9 @@ function computeReadyBasis({
             ),
             ...(dailyEarningAssumed ? ['regular-season-daily-earning'] : []),
             ...(firstGame.assumed ? ['first-game-within-first-week'] : []),
+            ...(minimumScaleAssumed
+              ? [MINIMUM_SCALE_ROUNDING_ASSUMPTION_ID]
+              : []),
             ...(rookieBonus.applied ? ['rookie-likely-bonus-in-salary'] : []),
             ...(earlierTradeBonusAssumed
               ? ['earlier-trade-bonus-in-cap-hit']
