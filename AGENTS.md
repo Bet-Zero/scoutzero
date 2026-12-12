@@ -18,8 +18,8 @@ with effectively no users, so process should stay proportional to that.
 
 ScoutZero (public name HoopZero) is an NBA scouting and GM web app built
 with React 18, Vite, TypeScript, Tailwind CSS 3, Zod and Firebase (Firestore,
-Auth, Functions). Vercel hosts the website, so **merging to `main` updates the
-live site**. Architect is part of that site and uses normal ScoutZero accounts
+Auth, Functions). Vercel hosts the website. **Merging to `main` and releasing
+the website are separate steps.** Architect uses normal ScoutZero accounts
 and account-owned saved worlds.
 
 The owner does not write code and relies on AI for all technical work.
@@ -107,14 +107,30 @@ instructions.
 7. **Merge it** when CI is green and any required second review has passed,
    unless it contains something from [Ask the owner first](#ask-the-owner-first)
    that the owner hasn't OK'd. Use a normal merge, not squash, so the test
-   runner keeps any `Validation-*` commit trailers. If the change affects the
-   live site, check it there after Vercel deploys.
+   runner keeps any `Validation-*` commit trailers. Batch website changes for
+   [release](#website-releases) and verify affected flows when they go live.
 8. **Report in Linear** in three lines or fewer: what changed, the pull request
    link, and anything the owner must decide.
 
 When the owner asks you to work through a plan ("keep going"), take the next
 step, check it, merge it, and continue until the plan is done or you hit a real
 blocker.
+
+## Website releases
+
+- Keep `git.deploymentEnabled` set to `false` in `vercel.json` on all branches.
+  Bring current `main` into older branches before pushing. Use local tests,
+  emulators, screenshots and CI. Request a protected Preview only for a
+  specific hosted check.
+- The agent handling delivery batches ready changes into intentional Production
+  releases. Aim for at most 2–5 per active day, fewer when possible. Previews
+  also use the allowance shared with NBA Tools. Follow the
+  [release steps](docs/operations/CLOUD_DEVELOPMENT.md#website-releases).
+  Ordinary site releases need no new owner approval. All protected operations
+  above keep their existing rules.
+- Leave compatible Firestore and starting snapshot updates on their existing
+  publication paths. Report what merged separately from what is live. Keep
+  required hosted checks open until verified.
 
 ## When a discovery changes the plan
 

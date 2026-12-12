@@ -4,7 +4,7 @@ The normal ScoutZero website uses Firebase Auth for account identity, Firestore
 for saved worlds and private starting data, and the site's Vercel endpoint for
 initializing and removing worlds. This is a one-time setup on the existing
 Firebase project and Vercel production environment. Subsequent app releases
-follow the usual merge-to-main deployment.
+follow the [batched website release steps](CLOUD_DEVELOPMENT.md#website-releases).
 
 ## Compare before release
 
@@ -73,7 +73,7 @@ checks. The identity value stays in the provider secret settings.
 | `VITE_SCOUTZERO_WORLD_HTTP` | `true` |
 | `VITE_SCOUTZERO_SIMULATION_LIVE` | `true` |
 
-The reviewed merge builds the website with those settings. On the normal site,
+The intentional Production build uses those settings. On the normal site,
 use two regular test accounts to check create, a committed move, History,
 reload, and owner-only access. Verify rename, archive, restore and delete
 against test worlds. Roll back site activation with the preceding site

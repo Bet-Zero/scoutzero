@@ -16,8 +16,9 @@ The Phase 3A execution guide is archived. For exact NBA rules use
    [#666](https://github.com/Bet-Zero/scoutzero/pull/666). The
    [full main workflow](https://github.com/Bet-Zero/scoutzero/actions/runs/46078698577)
    verified the repair.
-2. **Deliver on the normal ScoutZero site.** Vercel automatically deploys
-   reviewed `main` merges. Use normal accounts and account-owned worlds. The
+2. **Deliver on the normal ScoutZero site.** Batch reviewed `main` merges into
+   [intentional releases](../../docs/operations/CLOUD_DEVELOPMENT.md#website-releases).
+   Use normal accounts and account-owned worlds. The
    owner-only rollout, branch holds and per-build private inputs were
    temporary. Keep the reviewed [#668](https://github.com/Bet-Zero/scoutzero/pull/668)
    draft as a source for the proven lifecycle, deletion fences, recovery,

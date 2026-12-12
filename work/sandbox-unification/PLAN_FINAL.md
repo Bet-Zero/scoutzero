@@ -294,7 +294,7 @@ Keep referenced releases and existing saves through rollback. Preserve additive 
 
 ## 7. Safe rollout between stages
 
-Main deploys to the normal site. No merge may select an absent/incompatible release or route a real session into half-migrated state. Use additive support and a narrowly scoped rollout switch where needed; finish existing behavior until the replacement is ready. This is an implementation transition, not a new account requirement or permanent separate product.
+Reviewed main commits reach the normal site in [batched releases](../../docs/operations/CLOUD_DEVELOPMENT.md#website-releases). No merge may select an absent/incompatible release or route a real session into half-migrated state. Use additive support and a narrowly scoped rollout switch where needed; finish existing behavior until the replacement is ready. This is an implementation transition, not a new account requirement or permanent separate product.
 
 Before each action activates: its data is installed/read back, shared evaluation and complete commit work, affected rooms consume the same state, and old callers are switched. Then remove the obsolete path in that activation slice. Preserve currently working functionality; remaining tools that were already unavailable locally must be labeled honestly until completed. All mandatory tools must work before final V1 acceptance.
 
