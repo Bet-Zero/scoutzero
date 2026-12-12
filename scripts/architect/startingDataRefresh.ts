@@ -748,7 +748,8 @@ export function playersFactsCanComplete(
  * there are none. Otherwise rebuilds the touched teams, adds new players'
  * years of service and the contract history at the refresh date, and then
  * requires every move in the window to show on the rebuilt rosters: if the
- * salary site has not caught up, it throws and nothing is published.
+ * salary site has not caught up, it throws and nothing is published. With
+ * `rebuild` it runs even without moves, so merged data reaches the snapshot.
  */
 export async function refreshFromMoves(args: {
   financial: Json;
@@ -765,6 +766,12 @@ export async function refreshFromMoves(args: {
   nbaFacts?: Record<string, Partial<NbaPlayerFacts>>;
   /** The facts file's throughSeason; it must equal the data's. */
   nbaFactsThroughSeason?: string;
+  /**
+   * Rebuild even with no new moves: collected data or publishing code just
+   * reached main (the job's push run), and the current snapshot must take it.
+   * No team is collected again; only the shared steps run.
+   */
+  rebuild?: boolean;
 }) {
   const { financial, draftBytes, asOf } = args;
   if (args.nbaFactsThroughSeason && args.nbaFactsThroughSeason !== args.yearsOfServiceFile.throughSeason)
@@ -791,7 +798,7 @@ export async function refreshFromMoves(args: {
       args.yearsOfServiceFile.players.filter((record) => record.nbaId).map((record) => [record.playerId, Number(record.nbaId)] as const)
     ),
   });
-  if (!pending.length && !factsDue.length) return null;
+  if (!pending.length && !factsDue.length && !args.rebuild) return null;
   const pickMoves = newMovesSince(rows, picksCheckedThrough(draftBytes))
     .filter((move: NewMove) => move.includesPicks)
     .map((move: NewMove) => `${move.date} ${move.description}`);

@@ -93,9 +93,8 @@ the page shows every `to` value it drops out. Any other mix, a correction
 that names no rostered contract, or one that moves a team across the tax line
 or an apron stops the run, and nothing is published.
 
-A snapshot is rebuilt only when the NBA made a move (below), so a new
-correction reaches new Worlds and fresh Sandboxes at the next run that finds
-one.
+A new correction reaches new Worlds and fresh Sandboxes when it is merged:
+the job's run for that push rebuilds even with no new NBA moves (below).
 
 ## New NBA moves (nightly check)
 
@@ -173,7 +172,11 @@ must equal the data's, or the run stops.
 Once a refresh has published, the current snapshot is newer than the committed
 data files (years of service, contract history, free-agent pool). A later run
 with no new moves, or with refresh off, keeps that snapshot as it is instead of
-re-checking it against the older files. A run with new moves builds on it.
+re-checking it against the older files. A run with new moves builds on it. So
+does the run for a push to main (`--rebuild`): it collects no team again, but
+it re-applies the merged data files and code (corrections, league facts,
+contract history at the run date) to the current snapshot, so a merged fix
+does not wait for an NBA move.
 
 Draft picks are not in the move feed: a move with picks is flagged on the
 issue, pick ownership stays as it was, and the draft data carries a visible

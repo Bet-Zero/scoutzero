@@ -84,6 +84,8 @@ jobs:
           DRY_RUN: ${{ inputs.dry-run && '--dry-run' || '' }}
           # Scheduled runs and pushes refresh; a manual run can turn it off.
           REFRESH: ${{ (github.event_name != 'workflow_dispatch' || inputs.refresh) && '--refresh' || '' }}
+          # A push brought new data or code: rebuild even with no new moves.
+          REBUILD: ${{ github.event_name == 'push' && '--rebuild' || '' }}
           MOVE_TO: ${{ inputs.move-to }}
         run: |
           set -euo pipefail
@@ -93,7 +95,7 @@ jobs:
             exit 0
           fi
           # The pins live before the first snapshot; ignored once one exists.
-          npx tsx scripts/architect/publishStartingSnapshot.cli.ts --target=production $DRY_RUN $REFRESH \
+          npx tsx scripts/architect/publishStartingSnapshot.cli.ts --target=production $DRY_RUN $REFRESH $REBUILD \
             --bootstrap-financial=577df3452b1c54cfcd80d14d96f7b1adb35dff2c967bf386c7171190eee05419 \
             --bootstrap-draft=43d725448133c416b93af0d82529cb3f6c6021a01be07a6030b493987ffbf331 \
             | tee "$RUNNER_TEMP/result.json"

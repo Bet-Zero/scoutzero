@@ -99,3 +99,42 @@ test('facts the history builder would ignore never make a run refresh (no nightl
     ['due']
   );
 });
+
+test('with no new moves a run stops, unless a push asks it to rebuild', async () => {
+  const { refreshFromMoves } = await import('../../scripts/architect/startingDataRefresh.ts');
+  // A full feed of moves dated well before the data, so none is new.
+  const rows = Array.from({ length: 1000 }, (_, index) => ({
+    TRANSACTION_DATE: '2025-07-01T00:00:00',
+    Transaction_Type: 'Signing',
+    TRANSACTION_DESCRIPTION: `Old move ${index}`,
+    TEAM_ID: 0,
+    PLAYER_ID: index + 1,
+  }));
+  const financial = {
+    asOf: '2026-12-12T04:00:00.000Z',
+    seasonId: '2026-27',
+    teams: {},
+    // Dated after the run, so a run that goes on stops at the team rebuild's first check.
+    contractRelease: {
+      artifact: JSON.stringify({ effectiveAt: '2099-01-01T00:00:00.000Z', observations: [], supplements: { playerHistories: [] } }),
+    },
+  };
+  const fetched: string[] = [];
+  const args = {
+    financial,
+    draftBytes: Buffer.from(JSON.stringify({ asOf: '2026-12-12T04:00:00.000Z', assumptions: [] })),
+    feedText: JSON.stringify({ NBA_Player_Movement: { rows } }),
+    asOf: '2026-12-12T09:00:00.000Z',
+    fetchPage: async (url: string) => {
+      fetched.push(url);
+      return '';
+    },
+    yearsOfServiceFile: { throughSeason: '2025-26', players: [] },
+    contractHistoryFile: { throughSeason: '2025-26', players: [] } as never,
+    nbaIdsCache: {},
+    june5Observations: [],
+  };
+  assert.equal(await refreshFromMoves(args), null);
+  await assert.rejects(refreshFromMoves({ ...args, rebuild: true }), /The refresh must be later than the current data/);
+  assert.deepEqual(fetched, []);
+});

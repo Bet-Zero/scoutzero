@@ -3,7 +3,7 @@
  * (startingSnapshotPublisher.ts), or moves the current reference back.
  *
  *   npx tsx scripts/architect/publishStartingSnapshot.cli.ts \
- *     --target=emulator|production [--dry-run] [--refresh] [--data-date=2026-11-14] \
+ *     --target=emulator|production [--dry-run] [--refresh [--rebuild]] [--data-date=2026-11-14] \
  *     [--bootstrap-financial=<sha256> --bootstrap-draft=<sha256>] \
  *     [--move-to=<snapshotId>]
  *
@@ -15,6 +15,9 @@
  * --refresh: before the checks, rebuild the teams the NBA's moves touched
  * since the current data's date from the salary site's pages
  * (startingDataRefresh.ts). Nothing is published when there are no moves.
+ * --rebuild (with --refresh): rebuild even with no moves, so data files and
+ * code that just reached main reach the current snapshot. The job's push
+ * runs pass it.
  */
 import { readFileSync } from 'node:fs';
 import { applicationDefault, initializeApp } from 'firebase-admin/app';
@@ -101,6 +104,7 @@ const refresh: SnapshotRefresh | undefined = args.includes('--refresh')
         june5Observations: (json(june5Path) as { observations: never[] }).observations,
         nbaFacts: (json(NBA_FACTS_PATH) as NbaFactsFile).players,
         nbaFactsThroughSeason: (json(NBA_FACTS_PATH) as NbaFactsFile).throughSeason,
+        rebuild: args.includes('--rebuild'),
       });
     }
   : undefined;
