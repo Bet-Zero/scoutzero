@@ -91,6 +91,15 @@ const TRADES: readonly SimulationAssumption[] = [
       'Some Contracts gain protection at the Team’s first Regular Season game. The record names the game, not its date, and Team schedules are not stored. Before the League’s opening day the protection has not started. From seven days after opening day every Team is treated as having played its first game, so the protection counts. In the first week it still needs input.',
   },
   {
+    // Owner said in chat (2026-12-12): apply the January 10 guarantee rule to
+    // Contracts whose record lists no guarantee date.
+    id: 'unlisted-protection-steps-none',
+    area: 'Trades',
+    title: 'Guarantee date not listed',
+    statement:
+      'Every Season\u2019s Base Compensation becomes fully protected on January 10 (CBA2-R02.2). When a Contract record shows a Season as not fully protected and lists no guarantee date, that Season is treated as having no earlier guarantee date: the recorded protected amount holds until January 10, and the full Salary is protected from then on.',
+  },
+  {
     id: 'minimum-scale-yearly-rounding',
     area: 'Trades',
     title: 'Minimum salary table rounding',
