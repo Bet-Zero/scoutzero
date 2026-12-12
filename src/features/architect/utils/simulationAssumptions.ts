@@ -100,6 +100,15 @@ const TRADES: readonly SimulationAssumption[] = [
       'Every Season\u2019s Base Compensation becomes fully protected on January 10 (CBA2-R02.2). When a Contract record shows a Season as not fully protected and lists no guarantee date, that Season is treated as having no earlier guarantee date: the recorded protected amount holds until January 10, and the full Salary is protected from then on.',
   },
   {
+    // Owner said in chat (2026-12-12): build the poison-pill rule from the
+    // signed extensions' recorded salaries.
+    id: 'rookie-extension-fixed-salary',
+    area: 'Trades',
+    title: 'Poison pill on a signed Rookie Scale Extension',
+    statement:
+      'Until a signed Rookie Scale Extension starts, a team acquiring the player counts his current Salary as the average of this Season\u2019s Salary and each extended Season\u2019s (CBA2-A03.5); the sending team\u2019s amount is unchanged. An extension can be written as a percentage of a future Salary Cap, which the CBA then sets from 104.5% of the current Salary Cap (CBA2-A03.6). The record stores dollar amounts, not that percentage. An extension whose first Salary is below 25% of the current Salary Cap is treated as fixed dollar amounts; a larger one may be a maximum written as a percentage and still needs input.',
+  },
+  {
     id: 'minimum-scale-yearly-rounding',
     area: 'Trades',
     title: 'Minimum salary table rounding',

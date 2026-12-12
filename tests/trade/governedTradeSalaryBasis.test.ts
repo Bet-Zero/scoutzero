@@ -1296,6 +1296,73 @@ describe('governed poison-pill incoming basis', () => {
     expect(expired.poisonPillIncomingSalary).toBe(19_000_000);
   });
 
+  it('averages a signed future Rookie Scale Extension for the acquiring Team (CBA2-A03.5)', () => {
+    const draft = state(
+      [
+        row('2023-24', 8_000_000),
+        row('2024-25', 8_500_000),
+        row('2025-26', 9_000_000),
+        row('2026-27', 10_000_000),
+      ],
+      { isRookieScale: true, signingDate: '2023-07-05' }
+    );
+    const original = makeResultingState({
+      ...draft,
+      terms: { ...draft.terms, startSeason: '2023-24', endSeason: '2026-27' },
+    });
+    const extension = (salaries: number[], signingDate = '2026-10-01') => {
+      const rows = salaries.map((salary, index) =>
+        row(`${2027 + index}-${String(28 + index).slice(-2)}`, salary)
+      );
+      return {
+        ...state(rows, { isExtension: true, isRookieScale: true, signingDate })
+          .terms,
+        startSeason: '2027-28',
+        endSeason: rows.at(-1)!.season,
+      };
+    };
+    const check = (terms: ReturnType<typeof extension>, asOfDate = '2026-11-14') =>
+      resolveGovernedTradeSalaryBasis({
+        contractState: original,
+        contractManifest: manifest(original),
+        relatedContracts: [terms],
+        calendar,
+        worldId: WORLD_ID,
+        teamId: TEAM_ID,
+        playerId: PLAYER_ID,
+        asOfDate,
+        salaryCapYear: YEAR,
+        salaryCapAtTrade: 164_961_000,
+      });
+
+    // (10 + 20 + 22 + 24) / 4 = 19 million; the sender still sends 10 million.
+    const fixed = check(extension([20_000_000, 22_000_000, 24_000_000]));
+    expect(fixed.status).toBe('ready');
+    expect(fixed.outgoingSalary).toBe(10_000_000);
+    expect(fixed.incomingSalary).toBe(10_000_000);
+    expect(fixed.poisonPillIncomingSalary).toBe(19_000_000);
+    expect(fixed.canonLeafIds).toContain('CBA2-A03.5');
+    expect(fixed.assumptionIds).toContain('rookie-extension-fixed-salary');
+
+    // Not yet signed at the world date: no poison pill.
+    const unsigned = check(
+      extension([20_000_000, 22_000_000, 24_000_000], '2026-12-01')
+    );
+    expect(unsigned.status).toBe('ready');
+    expect(unsigned.poisonPillIncomingSalary).toBeNull();
+
+    // A first Salary at 25% of the Cap may be a percentage of a future Cap.
+    const maximum = check(extension([41_240_250, 44_539_470]));
+    expect(maximum.status).toBe('needs-input');
+    expect(maximum.reasons.join(' ')).toContain('contracted percentage');
+
+    // A missing extended Season cannot be averaged.
+    const gap = extension([20_000_000, 22_000_000]);
+    const broken = check({ ...gap, endSeason: '2029-30' });
+    expect(broken.status).toBe('needs-input');
+    expect(broken.reasons.join(' ')).toContain('complete exact Salaries');
+  });
+
   it('uses 104.5% Cap, no Higher Max credit, and the over-maximum deemed amendment', () => {
     const contractState = state(
       [row('2026-27', 10_000_000), row('2027-28', 51_000_000)],

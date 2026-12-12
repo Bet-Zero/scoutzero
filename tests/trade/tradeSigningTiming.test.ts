@@ -15,7 +15,7 @@ function terms(day: string, overrides: Record<string, unknown> = {}) {
   };
 }
 describe('current-season signing trade eligibility', () => {
-  it('keeps recent veteran amendments and signed future rookie extensions restricted', () => {
+  it('keeps recent veteran amendments restricted and leaves signed future rookie extensions to the poison pill', () => {
     const extension = terms('2026-06-30', {
       isExtension: true,
       endSeason: '2029-30',
@@ -48,9 +48,8 @@ describe('current-season signing trade eligibility', () => {
       isRookieScale: true,
       startSeason: '2027-28',
     });
-    expect(
-      amendmentTradeRestrictions(rookie, '2026-11-14', 2027).join()
-    ).toContain('poison-pill');
+    // No waiting period: the salary basis sets the poison pill (CBA2-A03.5).
+    expect(amendmentTradeRestrictions(rookie, '2026-11-14', 2027)).toEqual([]);
     expect(amendmentTradeRestrictions(rookie, '2027-07-02', 2028)).toEqual([]);
   });
   it('blocks November additions and July free agents through December 14', () => {
