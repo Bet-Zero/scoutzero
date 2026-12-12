@@ -177,7 +177,19 @@ const CONTRACTED_PERCENT_TYPE =
   /designated|higher max|supermax|rookie scale extension/i;
 
 /**
- * The Salary-Cap percentage a Contract was written at, read from its first
+ * The first Season's recorded Salary-Cap percentage (`capPercent`), when the
+ * contract records one.
+ */
+function recordedCapPercent(terms: Terms): boolean {
+  const first = terms.salaries.filter(
+    (row) => row.voidedByExtension !== true && row.season === terms.startSeason
+  );
+  return first.length === 1 && first[0].capPercent !== undefined;
+}
+
+/**
+ * The Salary-Cap percentage a Contract was written at: the first Season's
+ * recorded percentage (`capPercent`), or else read from its first
  * Season: Salary (with the Likely Bonus) exactly a whole-hundredth percentage
  * of that Season's Salary Cap between 25% and 35% (Higher Max elections run
  * 25-30%, Designated Veteran 30-35%). `null` when the first Season is below
@@ -200,6 +212,8 @@ export function contractedCapPercent(
     : [];
   if (firstRows.length !== 1) return 'unknown';
   const first = firstRows[0];
+  // An owner-recorded percentage is the Contract's own term.
+  if (first.capPercent !== undefined) return first.capPercent / 100;
   const endYear = toEndYear(first.season);
   // Salary includes the Likely Bonus (CBA2-C06.1); an unknown one leaves it unknown.
   const base = money(first.salary);
@@ -589,7 +603,7 @@ export function computeTradeBonusAllocation(input: {
         (contracted !== null &&
           contracted > BAND_PERCENT(input.yearsOfService)))
     ) {
-      usedContractedPercent = true;
+      usedContractedPercent = !recordedCapPercent(terms);
     }
     if (prior === null && reduced(low) !== current.amount) {
       return {

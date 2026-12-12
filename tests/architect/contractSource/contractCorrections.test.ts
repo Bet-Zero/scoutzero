@@ -113,6 +113,44 @@ describe('contract corrections', () => {
   });
 });
 
+describe('a recorded Salary-Cap percentage', () => {
+  const percent = correction({
+    appliesTo: 'contract-pages',
+    changes: [
+      { season: '2026-27', field: 'capPercent', from: null, to: 25 },
+    ],
+  });
+
+  it('is pending while the page has none, then applied', () => {
+    expect(CORRECTABLE_ROW_FIELDS).toContain('capPercent');
+    expect(contractCorrectionState(contract(), percent)).toBe('pending');
+    const fixed = applyContractCorrections(contract(), 'player_one', 'contract', [
+      percent,
+    ]) as ReturnType<typeof contract>;
+    expect(fixed.salariesByYear[0]).toMatchObject({ capPercent: 25 });
+    expect('capPercent' in fixed.salariesByYear[1]).toBe(false);
+    expect(contractCorrectionState(fixed, percent)).toBe('applied');
+    // A Season the page lacks is still a conflict.
+    expect(
+      contractCorrectionState(
+        contract(),
+        correction({
+          changes: [
+            { season: '2030-31', field: 'capPercent', from: null, to: 25 },
+          ],
+        })
+      )
+    ).toBe('conflict');
+  });
+
+  it('never reaches the team books', () => {
+    expect(correctionsFor([percent], 'contract-pages')).toEqual([percent]);
+    expect(() =>
+      correctionsFor([{ ...percent, appliesTo: undefined }], 'team-books')
+    ).toThrow(/contract pages only/);
+  });
+});
+
 describe('contract corrections in the team books', () => {
   const team = (
     players: { id: string; contract: unknown }[],

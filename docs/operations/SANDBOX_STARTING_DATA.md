@@ -88,6 +88,13 @@ totals moved by the change in the current Season's cap hit). The two were
 collected separately and can hold different figures, so a correction may name
 one of them (`appliesTo`).
 
+A correction can also record a Season's Salary-Cap percentage
+(`capPercent`, e.g. 25 for a maximum extension), which the pages never show:
+its `from` is `null`, it fixes the contract pages only
+(`appliesTo: "contract-pages"`), and it sets that Season's Salary as that
+percentage of the Contract's first-Season Salary Cap. The poison pill and the
+trade-bonus maximum use it.
+
 A correction applies only while the page still shows every `from` value. Once
 the page shows every `to` value it drops out. Any other mix, a correction
 that names no rostered contract, or one that moves a team across the tax line

@@ -529,6 +529,32 @@ describe('contracted Salary-Cap percentage maximum (CBA2-A04.9)', () => {
     expect(result.tradeYearAllocation).toBe(1_539_470);
   });
 
+  it('uses a recorded percentage when no official Salary Cap can show it', () => {
+    // The first Season's Salary Cap is not recorded, but the contract records
+    // 27%: maximum 27% of $164,961,000 = $44,539,470.
+    const contract = terms(
+      [
+        row('2025-26', 42_000_000, { capPercent: 27 }),
+        row('2026-27', 43_000_000),
+      ],
+      { contractType: 'Rookie Scale Extension' }
+    );
+    const noFirstCap = (year: number) => (year === 2027 ? 164_961_000 : null);
+    expect(contractedCapPercent(contract, noFirstCap, false)).toBe(0.27);
+    const result = run(contract, {
+      yearsOfService: 4,
+      salaryCapFor: noFirstCap,
+      tradeYearSalary: 43_000_000,
+    });
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready') return;
+    expect(result.tradeYearAllocation).toBe(1_539_470);
+    // A recorded term, not read from the Salary.
+    expect(result.assumptionIds).not.toContain(
+      'contracted-cap-percent-from-salary'
+    );
+  });
+
   it('reads the percentage from the first Season only', () => {
     // $38,650,000 is below 25% of the 2025-26 Salary Cap; the later Season
     // happening to match 25.30% of its cap is not an election.

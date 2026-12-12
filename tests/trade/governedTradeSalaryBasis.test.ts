@@ -1407,6 +1407,53 @@ describe('governed poison-pill incoming basis', () => {
     expect(maximum.status).toBe('needs-input');
     expect(maximum.reasons.join(' ')).toContain('contracted percentage');
 
+    // A recorded Salary-Cap percentage is taken on 104.5% of the Cap at the
+    // trade, $164,961,000 x 1.045 = $172,384,245 (CBA2-A03.6). All Seasons
+    // at 25%, 27%, 29%, 31%, 33%: (10,000,000 + 249,957,155.25) / 6.
+    const withPercents = (
+      terms: ReturnType<typeof extension>,
+      percents: (number | undefined)[]
+    ) => ({
+      ...terms,
+      salaries: terms.salaries.map((entry, index) =>
+        percents[index] === undefined
+          ? entry
+          : { ...entry, capPercent: percents[index] }
+      ),
+    });
+    const fullMax = withPercents(
+      extension([43_500_000, 46_980_000, 50_460_000, 53_940_000, 57_420_000]),
+      [25, 27, 29, 31, 33]
+    );
+    const percentResult = check(fullMax);
+    expect(percentResult.status).toBe('ready');
+    expect(percentResult.poisonPillIncomingSalary).toBe(43_326_192);
+    expect(percentResult.outgoingSalary).toBe(10_000_000);
+    expect(percentResult.canonLeafIds).toEqual(
+      expect.arrayContaining(['CBA2-A03.5', 'CBA2-A03.6', 'CBA2-A03.14'])
+    );
+    expect(percentResult.assumptionIds ?? []).not.toContain(
+      'rookie-extension-fixed-salary'
+    );
+    // First Season 25%, the rest fixed dollars:
+    // (10,000,000 + 43,096,061.25 + 41,201,600 + 44,497,728) / 4.
+    const firstOnly = check(
+      withPercents(extension([44_000_000, 41_201_600, 44_497_728]), [25])
+    );
+    expect(firstOnly.status).toBe('ready');
+    expect(firstOnly.poisonPillIncomingSalary).toBe(34_698_847);
+    // A later Season's percentage without the first Season's is not ordinary.
+    const laterOnly = check(
+      withPercents(extension([44_000_000, 41_201_600]), [undefined, 25])
+    );
+    expect(laterOnly.status).toBe('needs-input');
+    // Above the ordinary 25% maximum (no Higher Max credit, CBA2-A03.14).
+    const higher = check(
+      withPercents(extension([49_000_000, 52_000_000]), [30, 32])
+    );
+    expect(higher.status).toBe('needs-input');
+    expect(higher.reasons.join(' ')).toContain('above 25%');
+
     // A missing extended Season cannot be averaged.
     const gap = extension([20_000_000, 22_000_000]);
     const broken = check({ ...gap, endSeason: '2029-30' });

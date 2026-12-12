@@ -198,6 +198,28 @@ describe('owner-recorded contract corrections', () => {
     expect(again.releaseChanged).toBe(false);
   });
 
+  it('records a Salary-Cap percentage on the contract terms and passes the source check', async () => {
+    const percent = {
+      throughDate: '2026-11-14',
+      recordedAt: '2026-12-12T12:00:00-05:00',
+      corrections: [{
+        playerId: 'player_one',
+        contractPath: 'contract' as const,
+        appliesTo: 'contract-pages' as const,
+        source: 'owner, 2026-12-12',
+        note: 'fixture',
+        changes: [{ season: '2026-27', field: 'capPercent' as const, from: null, to: 25 }],
+      }],
+    };
+    const result = await withExtensionEvidence(await basePackage(), { ...data, contractCorrections: percent });
+    const rows = recordOf(result.financial).resultingState.terms.salaries;
+    expect(rows.find((row: { season: string }) => row.season === '2026-27').capPercent).toBe(25);
+    // Seasons without a recorded percentage carry no field.
+    expect('capPercent' in rows.find((row: { season: string }) => row.season === '2025-26')).toBe(false);
+    const again = await withExtensionEvidence(result.financial, { ...data, contractCorrections: percent });
+    expect(again.releaseChanged).toBe(false);
+  });
+
   it('leaves the contract records alone for a correction to the team books only', async () => {
     const result = await withExtensionEvidence(await basePackage(), {
       ...data,

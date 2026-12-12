@@ -207,6 +207,13 @@ export const ContractSalaryTermZ = z.strictObject({
   guaranteeSchedule: z.array(ContractGuaranteeStepZ),
   voidedByExtension: z.boolean().nullable(),
   voidedOn: ContractTemporalValueZ,
+  /**
+   * This Season's Salary as a percentage of the Salary Cap for the
+   * Contract's first Season, when the Contract sets it that way (e.g. 25 for
+   * a maximum Rookie Scale Extension). Owner-recorded; absent means the
+   * Season's Salary is a fixed dollar amount or not known to be a percentage.
+   */
+  capPercent: z.number().finite().gt(0).max(35).optional(),
 });
 
 export const GovernedContractTermsZ = z.strictObject({
