@@ -650,8 +650,11 @@ function computePoisonPillSalary({
  * is unchanged. A first extended Salary below 25% of the Salary Cap at the
  * trade is read as a fixed dollar amount (SIMULATION assumption
  * rookie-extension-fixed-salary); a larger one may be a percentage of a
- * future Salary Cap (CBA2-A03.6) and needs input. Returns null when no such
- * extension exists.
+ * future Salary Cap (CBA2-A03.6) and needs input, unless the contract records
+ * its Salary-Cap percentage (`capPercent`, owner-recorded). A recorded
+ * Season's Salary is that percentage of 104.5% of the Salary Cap at the trade
+ * (CBA2-A03.6); its other Seasons are fixed dollars. Returns null when no
+ * such extension exists.
  */
 function pendingRookieExtensionPoisonPill({
   state,
@@ -735,13 +738,53 @@ function pendingRookieExtensionPoisonPill({
     return fail(
       'The Rookie Scale Extension has a Likely Bonus; its poison-pill Salary needs input (CBA2-A03.5).'
     );
-  if (salaryCap === null || rows[0].salary! >= salaryCap * 0.25)
+  // A recorded Salary-Cap percentage (owner-recorded on the contract) sets
+  // that Season's Salary from the assumed first extended-term Salary Cap
+  // (CBA2-A03.6); the other Seasons are fixed dollars.
+  const recorded = rows[0].capPercent !== undefined;
+  if (!recorded && rows.some((row) => row.capPercent !== undefined))
+    return fail(
+      'The Rookie Scale Extension records a Salary-Cap percentage for a later Season but not its first; the poison-pill Salary needs input (CBA2-A03.6).'
+    );
+  if (recorded) {
+    if (salaryCap === null)
+      return fail(
+        'The poison-pill Salary needs the Salary Cap at the trade (CBA2-A03.6).'
+      );
+    // CBA2-A03.14: no Higher Max credit, so a first-Season percentage above
+    // the ordinary 25% maximum is not an ordinary case.
+    if (rows[0].capPercent! > ORDINARY_ROOKIE_SCALE_MAX_PERCENTAGE * 100)
+      return fail(
+        'The Rookie Scale Extension is recorded above 25% of the Salary Cap; its poison-pill Salary needs input (CBA2-A03.10, CBA2-A03.14).'
+      );
+    if (
+      rows.some(
+        (row) =>
+          row.capPercent !== undefined && Number(row.incentives.unlikely ?? 0) !== 0
+      )
+    )
+      return fail(
+        'The Rookie Scale Extension has an Unlikely Bonus in a percentage Season; the poison-pill maximum test needs input (CBA2-A03.10).'
+      );
+  } else if (salaryCap === null || rows[0].salary! >= salaryCap * 0.25) {
     return fail(
       'This Rookie Scale Extension may be a percentage of a future Salary Cap; the poison-pill Salary needs its contracted percentage (CBA2-A03.5, CBA2-A03.6).'
     );
-  const total = rows.reduce((sum, row) => sum + row.salary!, currentRow.salary);
+  }
+  const assumedCap = recorded
+    ? salaryCap! * POISON_PILL_ASSUMED_CAP_MULTIPLIER
+    : null;
+  const total = rows.reduce(
+    (sum, row) =>
+      sum +
+      (row.capPercent !== undefined
+        ? (assumedCap! * row.capPercent) / 100
+        : row.salary!),
+    currentRow.salary
+  );
   leaves.push('CBA2-A03.5');
-  return { salary: Math.floor(total / (1 + rows.length)), assumed: true };
+  if (recorded) leaves.push('CBA2-A03.6', 'CBA2-A03.14');
+  return { salary: Math.floor(total / (1 + rows.length)), assumed: !recorded };
 }
 
 /**

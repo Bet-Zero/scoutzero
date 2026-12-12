@@ -30,7 +30,15 @@ export const CORRECTABLE_ROW_FIELDS = [
   'salary',
   'capHit',
   'guaranteedAmount',
+  'capPercent',
 ] as const;
+
+/**
+ * Row fields the pages never carry: a correction records them with
+ * `from: null` (absent on the page). They feed the governed contract terms
+ * only, so they correct the contract pages, never the team books.
+ */
+const RECORDED_ROW_FIELDS: readonly string[] = ['capPercent'];
 
 type Scalar = string | number | boolean | null;
 
@@ -85,6 +93,8 @@ function valueOf(
   if (!(CORRECTABLE_ROW_FIELDS as readonly string[]).includes(change.field))
     return { found: false, value: undefined };
   const row = rowOf(contract, change.season);
+  if (row && RECORDED_ROW_FIELDS.includes(change.field))
+    return { found: true, value: row[change.field] ?? null };
   return row && change.field in row
     ? { found: true, value: row[change.field] }
     : { found: false, value: undefined };
@@ -118,10 +128,22 @@ export function correctionsFor(
   corrections: readonly ContractCorrection[],
   copy: ContractCopy
 ): ContractCorrection[] {
-  return corrections.filter(
+  const own = corrections.filter(
     (correction) =>
       correction.appliesTo === undefined || correction.appliesTo === copy
   );
+  if (
+    copy === 'team-books' &&
+    own.some((correction) =>
+      correction.changes.some((change) =>
+        RECORDED_ROW_FIELDS.includes(change.field)
+      )
+    )
+  )
+    throw new Error(
+      'A Salary-Cap percentage correction applies to the contract pages only (appliesTo: contract-pages).'
+    );
+  return own;
 }
 
 /**

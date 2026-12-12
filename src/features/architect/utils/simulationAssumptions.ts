@@ -106,7 +106,7 @@ const TRADES: readonly SimulationAssumption[] = [
     area: 'Trades',
     title: 'Poison pill on a signed Rookie Scale Extension',
     statement:
-      'Until a signed Rookie Scale Extension starts, a team acquiring the player counts his current Salary as the average of this Season\u2019s Salary and each extended Season\u2019s (CBA2-A03.5); the sending team\u2019s amount is unchanged. An extension can be written as a percentage of a future Salary Cap, which the CBA then sets from 104.5% of the current Salary Cap (CBA2-A03.6). The record stores dollar amounts, not that percentage. An extension whose first Salary is below 25% of the current Salary Cap is treated as fixed dollar amounts; a larger one may be a maximum written as a percentage and still needs input.',
+      'Until a signed Rookie Scale Extension starts, a team acquiring the player counts his current Salary as the average of this Season\u2019s Salary and each extended Season\u2019s (CBA2-A03.5); the sending team\u2019s amount is unchanged. An extension can be written as a percentage of a future Salary Cap, which the CBA then sets from 104.5% of the current Salary Cap (CBA2-A03.6). The record stores dollar amounts; a percentage is used only where the owner has recorded one. An extension with no recorded percentage whose first Salary is below 25% of the current Salary Cap is treated as fixed dollar amounts; a larger one may be a maximum written as a percentage and still needs input.',
   },
   {
     id: 'minimum-scale-yearly-rounding',

@@ -257,9 +257,20 @@ export function stableContractIdentity(
   ].join(':');
 }
 
+/** An owner-recorded Salary-Cap percentage (contractCorrections.ts), or null. */
+function capPercentValue(value: unknown): number | null {
+  return typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value > 0 &&
+    value <= 50
+    ? value
+    : null;
+}
+
 function normalizeSalaryRow(
   row: UnknownRecord
 ): GovernedContractTerms['salaries'][number] {
+  const capPercent = capPercentValue(row.capPercent);
   const incentives = isRecord(row.incentives) ? row.incentives : {};
   const schedule = Array.isArray(row.guaranteeSchedule)
     ? row.guaranteeSchedule.filter(isRecord)
@@ -303,6 +314,7 @@ function normalizeSalaryRow(
     })),
     voidedByExtension: booleanValue(row.voidedByExtension),
     voidedOn: dateOnly(row.voidedOn),
+    ...(capPercent !== null ? { capPercent } : {}),
   };
 }
 
@@ -584,7 +596,8 @@ function contractProblems(
         !isRecord(row) ||
         !stringValue(row.season) ||
         numberValue(row.salary) === null ||
-        numberValue(row.capHit) === null
+        numberValue(row.capHit) === null ||
+        (row.capPercent !== undefined && capPercentValue(row.capPercent) === null)
     )
   ) {
     reasons.push('A salary row is malformed or lacks Salary/Cap Hit evidence.');
