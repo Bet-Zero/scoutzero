@@ -9,6 +9,7 @@
     "architect:contracts:release": "tsx scripts/architect/build-contract-source-release.ts --check",
     "architect:contracts:release:build": "tsx scripts/architect/build-contract-source-release.ts",
     "architect:canon:lookup": "node --import tsx scripts/architect/lookupAcceptedCanon.ts",
+    "architect:scan:trades": "vite-node scripts/architect/leagueTradeScan.ts --",
     "architect:draft-review:prepare": "node --import tsx scripts/architect/prepareDraftReviewFirestore.ts",
     "architect:proof:trade-receipt": "tsx scripts/review/runTradeReceiptProof.ts",
     "review:probe": "tsx scripts/review/runExactHeadProbe.ts",
