@@ -271,6 +271,17 @@ describe('EditContractModal — PlayerRulesProfile integration', () => {
     expect(range()).toHaveTextContent('$2,096,496 - ');
     fireEvent.change(method, { target: { value: 'Full MLE' } });
     expect(range()).toHaveTextContent('$2,096,496 - $15,044,000');
+    expect(screen.getByTestId('contract-years')).toHaveValue('1');
+    const salary = screen.getByLabelText('Salary for 2026-27') as HTMLInputElement;
+    fireEvent.change(salary, { target: { value: '' } });
+    fireEvent.change(salary, { target: { value: '5' } });
+    expect(salary.value).toBe('$5');
+    expect(screen.getByTestId('edit-contract-confirm-action-button')).toBeDisabled();
+    for (const digit of '000000') {
+      fireEvent.change(salary, { target: { value: salary.value + digit } });
+    }
+    expect(salary.value).toBe('$5,000,000');
+    expect(screen.getByTestId('edit-contract-confirm-action-button')).toBeEnabled();
     fireEvent.change(method, { target: { value: 'Minimum' } });
     expect(range()).toHaveTextContent('$2,096,496 - $2,096,496');
     fireEvent.change(screen.getByLabelText('Contract type'), { target: { value: 'Rookie Scale' } });

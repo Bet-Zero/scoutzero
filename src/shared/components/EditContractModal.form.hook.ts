@@ -673,9 +673,12 @@ export const useEditContractModalForm = ({
           0
       );
       const raisePct = signingGuardrails.raisePct ?? prev.raisePct ?? 0.05;
-      const series = buildSalarySeries(baseFirstYear, maxYears, raisePct);
-      setSalaryInputs(toSalaryInputs(series, maxYears));
-      return { ...prev, years: maxYears, salaries: series, raisePct };
+      // A partial first-year salary may be too low for a full second
+      // season. Offer one season first and leave longer terms selectable.
+      const years = signingGuardrails.futureMinimums ? 1 : maxYears;
+      const series = buildSalarySeries(baseFirstYear, years, raisePct);
+      setSalaryInputs(toSalaryInputs(series, years));
+      return { ...prev, years, salaries: series, raisePct };
     });
   }, [
     isSigningAction,
