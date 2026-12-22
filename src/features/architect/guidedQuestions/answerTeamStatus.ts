@@ -120,10 +120,13 @@ export function buildCapPostureAnswer(
     return {
       ...entry,
       status: 'unavailable',
-      shortAnswer: 'The independent salary books need more saved-world input.',
+      shortAnswer: cap.capEstimate?.detail ??
+        'Some salary figures are still unverified.',
       evidence: [
         {
-          label: `Team Salary: ${cap.teamSalary === null ? 'Needs input' : formatDollars(cap.teamSalary)}`,
+          label: cap.capEstimate
+            ? `Estimated Team Salary: ${formatDollars(cap.capEstimate.teamSalary)}`
+            : `Team Salary: ${cap.teamSalary === null ? 'Needs input' : formatDollars(cap.teamSalary)}`,
           authority: 'committed-world / current-season',
         },
         {

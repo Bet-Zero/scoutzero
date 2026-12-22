@@ -14,6 +14,7 @@
 import { projectTaxPosition } from '@/features/architect/utils/capTotals/projectTaxPosition';
 import {
   describeCapHoldsNeedingInput,
+  reportedCapEstimate,
   governedCapHoldsNeedingInput,
   type GovernedHoldContext,
 } from '@/features/architect/utils/governedCapHoldNeedsInput';
@@ -439,7 +440,9 @@ export const CapSheet = ({
     `${year - 1}-${String(year % 100).padStart(2, '0')}`;
   const currentSeasonLabel = formatYearLabel(currentYear);
   const selectedSeasonLabel = formatYearLabel(selectedYear);
-  const taxEstimate = asOfDate && selectedYear === currentYear
+  const capEstimate = reportedCapEstimate(holdsNeedingInput, canonicalTotals);
+  const taxEstimate = asOfDate && selectedYear === currentYear &&
+    (!holdsNeedingInput.length || capEstimate)
     ? projectTaxPosition(canonicalTotals.salaryBooks)
     : null;
   const teamPlanLabel = resolveTeamPlanLabel(teamCapSheet);
@@ -856,7 +859,11 @@ export const CapSheet = ({
                   <span className="sr-only">Canonical Totals Consumer</span>
                 </p>
                 <span className="whitespace-nowrap text-sm font-extrabold tracking-tight text-cockpit-text-primary tabular-nums">
-                  {canonicalTotals.teamSalary === null ||
+                  {capEstimate ? (
+                    <span title={capEstimate.detail}>
+                      Est. {formatCapSheetMoney(capEstimate.teamSalary)}
+                    </span>
+                  ) : canonicalTotals.teamSalary === null ||
                   holdsNeedingInput.length > 0 ? (
                     <span
                       title={

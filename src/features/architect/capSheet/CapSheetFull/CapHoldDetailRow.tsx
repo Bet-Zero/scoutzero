@@ -10,12 +10,14 @@ import { getTagColor, normalizeFAType } from './capSheetFullPresentation';
 export function CapHoldDetailRow({
   entry,
   isLegacy = false,
+  reportedAmount,
   allYears,
   gridTemplateColumns,
   onRenounce,
 }: {
   entry: ResolvedCapHoldEntry;
   isLegacy?: boolean;
+  reportedAmount?: number;
   allYears: readonly number[];
   gridTemplateColumns: string;
   onRenounce?: ((hold: CapHoldLike) => void) | null;
@@ -97,7 +99,8 @@ export function CapHoldDetailRow({
                   : undefined
               }
             >
-              {rightsAvailable ? `$${amount.toLocaleString()}` : 'Needs input'}
+              {rightsAvailable ? `$${amount.toLocaleString()}` :
+                reportedAmount != null ? `Est. $${reportedAmount.toLocaleString()}` : 'Needs input'}
               {rightsAvailable && entry.assumptions.length > 0 ? (
                 <span
                   className="ml-0.5 text-amber-300"

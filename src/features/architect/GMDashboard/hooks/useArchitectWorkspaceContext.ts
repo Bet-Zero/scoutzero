@@ -9,6 +9,7 @@ import { useMemo } from 'react';
 import { useSwapAssets } from './useSwapAssets';
 import {
   describeCapHoldsNeedingInput,
+  reportedCapEstimate,
   governedCapHoldsNeedingInput,
 } from '@/features/architect/utils/governedCapHoldNeedsInput';
 import type {
@@ -24,7 +25,7 @@ import {
   isTwoWayContract,
 } from '@/features/architect/utils/contractUtils';
 import { toSeasonKey } from '@/features/architect/utils/seasonFormat';
-import { taxSalaryMeasuredOnForDisplay } from '@/features/architect/utils/capTotals/projectTaxPosition';
+import { projectTaxPosition, taxSalaryMeasuredOnForDisplay } from '@/features/architect/utils/capTotals/projectTaxPosition';
 import {
   deriveArchitectModePresentation,
   type ArchitectModePresentation,
@@ -121,6 +122,9 @@ export type ArchitectWorkspaceCapSummary =
        * amount yet (the Full Cap Table shows the same "Needs input").
        */
       teamSalaryNeedsInput?: string | null;
+      /** Planning figures only. They never replace confirmed values. */
+      capEstimate?: ReturnType<typeof reportedCapEstimate>;
+      estimatedTaxRoom?: number | null;
       salaryCap: number;
       capSpace: number | null;
       luxuryTax: number;
@@ -529,6 +533,11 @@ function deriveCapSummary({
       holdsNeedingInput.length > 0
         ? describeCapHoldsNeedingInput(holdsNeedingInput)
         : null;
+    const capEstimate = reportedCapEstimate(holdsNeedingInput, totals);
+    const measuredOn = taxSalaryMeasuredOnForDisplay(totals.salaryBooks);
+    const taxPosition = measuredOn && (!teamSalaryNeedsInput || capEstimate)
+      ? projectTaxPosition(totals.salaryBooks)
+      : null;
     const capSpace = teamSalaryNeedsInput
       ? null
       : negate(totals.bookDeltas.vsCap);
@@ -557,7 +566,9 @@ function deriveCapSummary({
         ),
         taxSalary: salaryBookSummary(totals.salaryBooks.ledgers.taxSalary),
       },
-      taxSalaryMeasuredOn: taxSalaryMeasuredOnForDisplay(totals.salaryBooks),
+      taxSalaryMeasuredOn: measuredOn,
+      capEstimate,
+      estimatedTaxRoom: taxPosition ? -taxPosition.distanceFromTaxLevel : null,
       salaryCap: totals.salaryCap,
       capSpace,
       luxuryTax: totals.luxuryTax,

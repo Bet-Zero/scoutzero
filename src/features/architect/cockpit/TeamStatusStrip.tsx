@@ -152,33 +152,43 @@ export const TeamStatusStrip = ({
       : `${standard} / 15`;
   })();
 
+  const estimate = cap.teamSalary === null ? cap.capEstimate : null;
+  const salaryLabel = estimate ? 'Est. team salary' : 'Team Salary';
+  const salaryValue = estimate
+    ? formatMoney(estimate.teamSalary)
+    : bookValue(cap.books.teamSalary);
+  const capRoom = estimate?.capSpace ?? cap.capSpace;
+  const salaryDetail = estimate?.detail ?? cap.teamSalaryNeedsInput ?? undefined;
+  const showTaxRoom = taxMeasuredOn && cap.estimatedTaxRoom != null;
+
   // The four space tiles are shared by both layouts; `dense` shortens them for
   // the horizontal top band where vertical height is scarce.
   const spaceTiles = (dense: boolean) => ({
     capSpaceTile: (
       <TeamStatusTile
         testId="cockpit-status-cap-space"
-        label="Cap Space"
-        value={formatSpace(cap.capSpace)}
-        valueClassName={spaceColor(cap.capSpace)}
+        label={estimate ? 'Est. cap space' : 'Cap Space'}
+        value={formatSpace(capRoom)}
+        title={salaryDetail}
+        valueClassName={spaceColor(capRoom)}
         dense={dense}
       />
     ),
     taxSalaryTile: (
       <TeamStatusTile
         testId="cockpit-status-tax-salary"
-        label="Tax Salary"
+        label={showTaxRoom ? 'Est. tax room' : 'Tax Salary'}
         value={
-          taxMeasuredOn
-            ? taxSalaryMeasuredDateLabel(taxMeasuredOn).replace(/,.*$/, '')
-            : bookValue(cap.books.taxSalary)
+          showTaxRoom
+            ? formatSpace(cap.estimatedTaxRoom ?? null)
+            : taxMeasuredOn ? 'Pending' : bookValue(cap.books.taxSalary)
         }
         title={
           taxMeasuredOn
-            ? `Tax Salary is measured at the last Regular Season game, ${taxSalaryMeasuredDateLabel(taxMeasuredOn)}.`
+            ? `${showTaxRoom ? 'Tax line minus current team salary, before tax adjustments. ' : ''}Final Tax Salary is measured at the start of the last regular-season game on ${taxSalaryMeasuredDateLabel(taxMeasuredOn)}.`
             : undefined
         }
-        valueClassName={spaceColor(cap.taxSpace)}
+        valueClassName={spaceColor(showTaxRoom ? (cap.estimatedTaxRoom ?? null) : cap.taxSpace)}
         dense={dense}
       />
     ),
@@ -227,14 +237,14 @@ export const TeamStatusStrip = ({
           data-testid="cockpit-status-total-cap"
         >
           <span className="text-[9px] uppercase tracking-wider text-white/55">
-            Team Salary
+            {salaryLabel}
           </span>
           <span
             className="text-[17px] font-bold leading-none tabular-nums text-white"
             data-testid="cockpit-status-total-cap-value"
-            title={cap.teamSalaryNeedsInput ?? undefined}
+            title={salaryDetail}
           >
-            {bookValue(cap.books.teamSalary)}
+            {salaryValue}
           </span>
         </div>
         <div className="grid grid-cols-2 gap-1.5">
@@ -268,7 +278,7 @@ export const TeamStatusStrip = ({
     spaceTiles(true);
   return (
     <section
-      className="grid w-full shrink-0 grid-cols-[repeat(6,minmax(7rem,1fr))] gap-1.5 overflow-x-auto sm:grid-cols-6"
+      className="grid w-full shrink-0 grid-cols-[repeat(6,minmax(7rem,1fr))] gap-1.5 overflow-x-auto"
       data-testid="cockpit-team-status-strip"
       data-state="ready"
       data-orientation={orientation}
@@ -279,9 +289,9 @@ export const TeamStatusStrip = ({
     >
       <TeamStatusTile
         testId="cockpit-status-total-cap"
-        label="Team Salary"
-        value={bookValue(cap.books.teamSalary)}
-        title={cap.teamSalaryNeedsInput ?? undefined}
+        label={salaryLabel}
+        value={salaryValue}
+        title={salaryDetail}
         dense
       />
       {capSpaceTile}

@@ -53,7 +53,11 @@ export const LeagueConferenceTable = ({
             </td>
             <td className="p-2">
               <div className="grid gap-0.5 text-xs">
-                <span>Team: {formatBook(team.teamSalary)}</span>
+                <span title={team.capEstimate?.detail}>
+                  {team.capEstimate
+                    ? `Team (est.): ${formatBook(team.capEstimate.teamSalary)}`
+                    : `Team: ${formatBook(team.teamSalary)}`}
+                </span>
                 <span>Apron: {formatBook(team.apronTeamSalary)}</span>
                 <span>
                   Tax:{' '}
