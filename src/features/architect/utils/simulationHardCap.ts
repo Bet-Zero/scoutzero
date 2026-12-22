@@ -12,6 +12,7 @@
  *
  * Pure: no Firestore, no clock.
  */
+import { AUTHORITATIVE_WORLD_TEAM_CODES } from './leagueTeams';
 import type { SourceDoc } from './simulationMinimumUplift';
 import { CANON_GOVERNED_SEASON_REGISTRY } from './governedSeason/canonGovernedSeasonRegistry';
 import { getCapRulesForYear } from './capRulesProfile';
@@ -58,10 +59,44 @@ export function readHardCapLabel(value: unknown): SimulationHardCapLevel {
   throw new Error(`Unrecognised hard-cap label ${JSON.stringify(value)}.`);
 }
 
+// CBA2-A05.2–4: the exception use stays with the team that used it.
+// A roster change alone is not evidence of exception use by the new club.
+export function contractSigningTeam(
+  doc: SourceDoc,
+  rosterTeam: string
+): string {
+  const signer = String(doc.contract?.signingTeam ?? '')
+    .trim()
+    .toUpperCase();
+  if (!AUTHORITATIVE_WORLD_TEAM_CODES.some((code) => code === signer))
+    return rosterTeam; // Retain the existing conflict check for incomplete records.
+  const signedHere = doc.contract?.signedByCurrentTeam;
+  if (typeof signedHere === 'boolean' && signedHere !== (signer === rosterTeam))
+    throw new Error(
+      `${rosterTeam}: inconsistent signing team ${signer} for ${doc.playerId}.`
+    );
+  return signer;
+}
+
+/** CBA2-A05.2: trading or waiving the signee cannot undo the ceiling. */
+export function assertSameSeasonHardCap(
+  teamCode: string,
+  previous: unknown,
+  next: unknown
+): void {
+  const prior = readHardCapLabel(previous);
+  const current = readHardCapLabel(next);
+  if (prior !== 'none' && (current === 'none' || RANK[current] > RANK[prior]))
+    throw new Error(
+      `${teamCode}: refresh would relax the same-season hard cap (${prior} → ${current}).`
+    );
+}
+
 /** First-Apron hard-cap triggers visible in this cap year's signings. */
 export function signingHardCapTriggers(
   docs: Record<string, SourceDoc>,
-  season: string
+  season: string,
+  rosterTeam?: string
 ): string[] {
   if (!['2025-26', '2026-27'].includes(season))
     throw new Error(`No approved hard-cap levels for ${season}.`);
@@ -72,6 +107,8 @@ export function signingHardCapTriggers(
     const contract = doc.contract;
     const first = contract?.salariesByYear?.[0];
     if (!first || String(first.season ?? '').slice(0, 7) !== season) continue;
+    if (rosterTeam && contractSigningTeam(doc, rosterTeam) !== rosterTeam)
+      continue;
     const using = String(contract?.signedUsing ?? '').toLowerCase();
     const amount = Number(first.salary ?? 0);
     if (/bi-?annual|^bae$/.test(using))
@@ -112,7 +149,8 @@ export function resolveSimulationHardCap(input: {
     );
   const signingTriggers = signingHardCapTriggers(
     input.releaseDocs,
-    input.season
+    input.season,
+    teamCode
   );
   if (level === 'none' && signingTriggers.length > 0)
     throw new Error(

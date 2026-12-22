@@ -69,6 +69,8 @@ export type SourceDoc = Record<string, unknown> & {
   playerId?: unknown;
   bio?: { draftYear?: unknown; experience?: unknown } | null;
   contract?: {
+    signingTeam?: unknown;
+    signedByCurrentTeam?: unknown;
     signedUsing?: unknown;
     salariesByYear?: ContractRow[] | null;
   } | null;
