@@ -9,6 +9,8 @@
 import { useCallback } from 'react';
 import toast from 'react-hot-toast';
 import {
+  datedMinimumContract,
+  signingServiceYears,
   minimumSigningSeasonDays,
   prorateSigningMinimum,
 } from '@/features/architect/utils/signings/minimumSigningProration';
@@ -651,7 +653,12 @@ export function useSigningExecution({
       const salaryRows = Array.isArray(preparedContract.salariesByYear)
         ? preparedContract.salariesByYear
         : [];
-      const yearsOfService = deriveSigningYearsOfService(playerObj, contract);
+      const yearsOfService = signingServiceYears(playerObj) ?? deriveSigningYearsOfService(playerObj, contract);
+      const datedMinimum = datedMinimumContract(
+        preparedContract, yearsOfService,
+        minimumSigningSeasonDays(worldAsOfDate, actionSeasonContext.actionYear),
+        actionSeasonContext.actionYear
+      );
       const minimumReimbursementApplies =
         salaryRows.length === 1 &&
         yearsOfService != null &&
@@ -660,7 +667,7 @@ export function useSigningExecution({
           preparedContract,
           signedUsing
         ) === 'MINIMUM';
-      let minimumCharge: number | null = null;
+      let minimumCharge: number | null = datedMinimum?.charge ?? null;
       if (minimumReimbursementApplies) {
         try {
           const { actionYear } = actionSeasonContext;

@@ -4,6 +4,8 @@
  */
 
 import {
+  datedMinimumContract,
+  signingServiceYears,
   minimumSigningSeasonDays,
   prorateSigningMinimum,
 } from '@/features/architect/utils/signings/minimumSigningProration';
@@ -317,10 +319,7 @@ export function appendSigningSalaryBookAdjustments({
     }
   }
   const rawYearsOfService =
-    player.bio?.yearsExperience ??
-    player.bio?.experience ??
-    // A Sandbox free agent stores the league's count here (sandboxFreeAgents).
-    player.bio?.yearsOfService ??
+    signingServiceYears(player) ??
     player.contract?.birdRights?.yearsOfService ??
     (typeof player.birdRights === 'object'
       ? player.birdRights?.yearsOfService
@@ -342,7 +341,11 @@ export function appendSigningSalaryBookAdjustments({
     return 'Minimum signing needs exact nonnegative years of service before Apron Team Salary and Tax Salary can be governed.';
   }
   const receivesMinimumUplift =
-    mechanism === 'MINIMUM' &&
+    (mechanism === 'MINIMUM' || !!datedMinimumContract(
+      contract, yearsOfService,
+      minimumSigningSeasonDays(authority.worldDate, authority.salaryCapYear),
+      authority.salaryCapYear
+    )) &&
     yearsOfService !== null &&
     yearsOfService <= 1 &&
     contractYears === 1;
@@ -674,6 +677,7 @@ export function computeSigningResult({
   }
   const governedSigning = governedMode
     ? resolveGovernedSigningAuthority({
+        player,
         team,
         contract,
         mechanism: signingMechanism,

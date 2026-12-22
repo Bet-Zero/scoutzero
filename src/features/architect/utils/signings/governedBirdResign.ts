@@ -4,6 +4,13 @@
  * salary come from the team's rights history, never from the request, so a
  * caller cannot pick a richer route than the player qualifies for (C14.22).
  */
+import {
+  futureSigningMinimumIssue,
+  futureSigningMinimums,
+  minimumSigningSeasonDays,
+  prorateSigningMinimum,
+} from './minimumSigningProration';
+import { minimumAnnualSalaryScale } from '../governedSeason/minimumAnnualSalaryScale';
 import { toSeasonCode } from '@/features/architect/utils/seasonFormat';
 import {
   createRightsEventLedger,
@@ -119,6 +126,7 @@ export function resolveBirdResignLimits({
         maxYears: number;
         raisePct: number;
         aboveCeilingNeeds: string | null;
+        futureMinimums?: number[];
       };
     } {
   if (ledgerInput == null) {
@@ -172,9 +180,9 @@ export function resolveBirdResignLimits({
 
   const birdType = projection.signingBirdType;
   const priorRegularSalary = currentAmount(root, 'prior-regular-salary', salaryCapYear);
-  const applicableMinimum = currentAmount(root, 'applicable-minimum-salary', salaryCapYear);
+  const annualMinimum = currentAmount(root, 'applicable-minimum-salary', salaryCapYear);
   const applicableMaximum = currentAmount(root, 'applicable-maximum-salary', salaryCapYear);
-  if (priorRegularSalary === null || applicableMinimum === null || applicableMaximum === null) {
+  if (priorRegularSalary === null || annualMinimum === null || applicableMaximum === null) {
     return {
       status: 'needs-input',
       reasons: ['The rights history lacks his prior salary, minimum or maximum for this season.'],
@@ -200,19 +208,23 @@ export function resolveBirdResignLimits({
       applicableMaximum,
       Math.max(
         Math.floor((priorRegularSalary * 6) / 5),
-        Math.floor((applicableMinimum * 6) / 5)
+        Math.floor((annualMinimum * 6) / 5)
       )
     );
     if (projection.freeAgentStatus === 'RFA' && ceiling < applicableMaximum) {
       aboveCeilingNeeds = `Above ${dollars(ceiling)}, a Non-Bird re-sign of a restricted free agent needs his Qualifying Offer amount.`;
     }
   }
+  const days = minimumSigningSeasonDays(asOfDate, salaryCapYear);
   return {
     status: 'complete',
     limits: {
       birdType,
       priorRegularSalary,
-      applicableMinimum,
+      // C19.14/.16 reduce the current salary floor only. C14.16 above
+      // explicitly uses Minimum Annual Salary for the Non-Bird ceiling.
+      applicableMinimum: prorateSigningMinimum(annualMinimum, days),
+      futureMinimums: futureSigningMinimums(days, salaryCapYear, annualMinimum),
       applicableMaximum,
       firstYearCeiling: ceiling,
       aboveCeilingNeeds,
@@ -301,6 +313,18 @@ export function resolveGovernedBirdResign({
       `First-year salary ${dollars(first)} is above the ${birdType} limit of ${dollars(ceiling)}.`
     );
   }
+  const days = minimumSigningSeasonDays(context.asOfDate, salaryCapYear);
+  if (days?.inRegularSeason) {
+    const twoYearAmount = minimumAnnualSalaryScale(salaryCapYear)?.[2]?.[0];
+    const reimbursed = rows.length === 1 && first === applicableMinimum && twoYearAmount
+      ? Math.min(first, prorateSigningMinimum(twoYearAmount, days))
+      : null;
+    if (rows.some((row) => row.capHit != null && row.capHit !== (reimbursed ?? row.salary))) {
+      reasons.push('The cap hit must reflect the salary and any one-season minimum reimbursement.');
+    }
+  }
+  const upcomingIssue = futureSigningMinimumIssue(exact, result.limits.futureMinimums);
+  if (upcomingIssue) reasons.push(upcomingIssue);
   if (first < applicableMinimum) {
     reasons.push(
       `First-year salary ${dollars(first)} is below his minimum of ${dollars(applicableMinimum)}.`

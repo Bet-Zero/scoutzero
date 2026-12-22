@@ -26,6 +26,7 @@
  * If rulesProfile is not provided, extension validation is skipped with
  * an info warning. This ensures consistent behavior via the Salary Engine.
  */
+import { futureSigningMinimumIssue } from '@/features/architect/utils/signings/minimumSigningProration';
 import { useMemo } from 'react';
 import type {
   PlayerRulesProfile,
@@ -46,6 +47,7 @@ type ValidationMessage = {
 };
 
 type SigningGuardrails = {
+  futureMinimums?: readonly number[];
   source: string;
   tradeDeadlineDate?: string;
   signingBlockReason?: string | null;
@@ -502,6 +504,8 @@ export function useCapValidation({
       const projectedCap = playerOnlyCurrentYearCapHit + proposedSalary;
 
       if (guardrails) {
+        const futureIssue = futureSigningMinimumIssue(salaries, guardrails.futureMinimums);
+        if (futureIssue) errors.push({ severity: 'error', message: futureIssue });
         if (
           guardrails.minFirstYear &&
           proposedSalary < guardrails.minFirstYear

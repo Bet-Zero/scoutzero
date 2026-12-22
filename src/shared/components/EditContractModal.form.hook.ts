@@ -3,9 +3,11 @@ import {
   resolveBirdResignLimits,
 } from '@/features/architect/utils/signings/governedBirdResign';
 import { getCapRulesForYear } from '@/features/architect/utils/capRulesProfile';
-import { getYearsOfService } from '@/features/architect/utils/playerRulesProfile/minimumSalaryRules';
 import { resolveOrdinaryExceptionSigningProration } from '@/features/architect/utils/signings/governedSigningAuthority';
 import {
+  futureSigningMinimums,
+  SERVICE_NEEDED,
+  signingServiceYears,
   minimumSigningSeasonDays,
   prorateSigningMinimum,
 } from '@/features/architect/utils/signings/minimumSigningProration';
@@ -135,16 +137,15 @@ export const useEditContractModalForm = ({
     return currentSeasonSalary ? Math.round(currentSeasonSalary * 1.05) : null;
   }, [CURRENT_YEAR, player]);
 
+  const standard = extension.contractType === 'Standard';
   const ordinarySigningDate =
-    selectedException !== 'None' && !isOfferSheet && selectedAction !== 'signAndTrade'
+    standard && isSigningAction && !isOfferSheet &&
+    (selectedException !== 'None' || minimumSigningSeasonDays(asOfDate, ACTION_YEAR)?.inRegularSeason)
       ? asOfDate
       : null;
   const ordinaryExceptionTeam =
     ordinarySigningDate && selectedException !== 'Minimum' ? teamCapSheet : null;
-  const minimumYearsOfService =
-    ordinarySigningDate && selectedException === 'Minimum'
-      ? getYearsOfService(player)
-      : null;
+  const minimumYearsOfService = ordinarySigningDate ? signingServiceYears(player) : null;
 
   const playerId = String(
     player?.player_id || player?.id || player?.playerId || ''
@@ -156,6 +157,7 @@ export const useEditContractModalForm = ({
       capSettings ?? undefined,
       selectedException
     );
+    if (!standard || !guardrails) return guardrails;
     if (selectedAction === 'resign' && worldId && isBirdRightsLabel(selectedException)) {
       if (!ordinarySigningDate || !worldAsOfDate) {
         return {
@@ -182,6 +184,7 @@ export const useEditContractModalForm = ({
         birdRightsType: limits.birdType,
         canSignToMax: limits.birdType === 'Full Bird',
         minFirstYear: limits.applicableMinimum,
+        futureMinimums: limits.futureMinimums,
         maxFirstYear: limits.firstYearCeiling,
         maxYears: limits.maxYears,
         raisePct: limits.raisePct,
@@ -196,6 +199,29 @@ export const useEditContractModalForm = ({
       };
     }
     if (!ordinarySigningDate) return guardrails;
+    const days = minimumSigningSeasonDays(ordinarySigningDate, ACTION_YEAR);
+    if ((days?.inRegularSeason || selectedException === 'Minimum') && minimumYearsOfService === null) {
+      return {
+        ...guardrails,
+        signingBlockReason: SERVICE_NEEDED,
+      };
+    }
+    const annual = (days?.inRegularSeason || (days && selectedException === 'Minimum')) && minimumYearsOfService !== null
+      ? getCapRulesForYear(ACTION_YEAR).salaries.getMinimumForYOS(minimumYearsOfService)
+      : null;
+    const minimum = annual === null ? null : prorateSigningMinimum(annual, days);
+    const datedGuardrails = annual === null || minimum === null ? guardrails : {
+      ...guardrails,
+      minFirstYear: Math.max(minimum, guardrails.qoAmount),
+      futureMinimums: futureSigningMinimums(days, ACTION_YEAR, annual),
+    };
+    if (selectedException === 'Minimum' && days && minimum !== null) {
+      return {
+        ...datedGuardrails,
+        maxFirstYear: minimum,
+        maxYears: days.inRegularSeason ? 1 : guardrails.maxYears,
+      };
+    }
     const exception = resolveOrdinaryExceptionSigningProration(
       ordinaryExceptionTeam,
       selectedException,
@@ -203,11 +229,11 @@ export const useEditContractModalForm = ({
       ACTION_YEAR
     );
     if (exception && 'reason' in exception) {
-      return { ...guardrails, signingBlockReason: exception.reason };
+      return { ...datedGuardrails, signingBlockReason: exception.reason };
     }
     if (exception && 'remaining' in exception) {
       return {
-        ...guardrails,
+        ...datedGuardrails,
         maxFirstYear: Math.min(
           guardrails.maxFirstYear ?? Infinity,
           exception.remaining
@@ -216,22 +242,9 @@ export const useEditContractModalForm = ({
         tradeDeadlineDate: exception.tradeDeadlineDate,
       };
     }
-    if (minimumYearsOfService === null) return guardrails;
-    const days = minimumSigningSeasonDays(ordinarySigningDate, ACTION_YEAR);
-    if (!days) return guardrails;
-    const minimum = prorateSigningMinimum(
-      getCapRulesForYear(ACTION_YEAR).salaries.getMinimumForYOS(
-        minimumYearsOfService
-      ),
-      days
-    );
-    return {
-      ...guardrails,
-      minFirstYear: Math.max(minimum, guardrails.qoAmount),
-      maxFirstYear: minimum || null,
-      maxYears: days.inRegularSeason ? 1 : guardrails.maxYears,
-    };
+    return datedGuardrails;
   }, [
+    standard,
     isSigningAction,
     selectedAction,
     playerId,
@@ -660,9 +673,12 @@ export const useEditContractModalForm = ({
           0
       );
       const raisePct = signingGuardrails.raisePct ?? prev.raisePct ?? 0.05;
-      const series = buildSalarySeries(baseFirstYear, maxYears, raisePct);
-      setSalaryInputs(toSalaryInputs(series, maxYears));
-      return { ...prev, years: maxYears, salaries: series, raisePct };
+      // A partial first-year salary may be too low for a full second
+      // season. Offer one season first and leave longer terms selectable.
+      const years = signingGuardrails.futureMinimums ? 1 : maxYears;
+      const series = buildSalarySeries(baseFirstYear, years, raisePct);
+      setSalaryInputs(toSalaryInputs(series, years));
+      return { ...prev, years, salaries: series, raisePct };
     });
   }, [
     isSigningAction,

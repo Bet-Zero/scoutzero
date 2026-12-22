@@ -531,7 +531,11 @@ export const ContractDetailsForm = ({
                             !bird
                           ) {
                             if (idx === 0) {
-                              nextVal = clampFirstYearToGuardrails(parsed);
+                              // A partial dollar entry is not the final offer. Let
+                              // validation flag invalid terms as the user types.
+                              if (isOfferSheet || signingGuardrails.qoAmount > 0) {
+                                nextVal = clampFirstYearToGuardrails(parsed);
+                              }
                             } else if (signingGuardrails.raisePct != null) {
                               // A raise is capped at a share of the first
                               // year's salary (CBA VII §5(a)), not compounded.
