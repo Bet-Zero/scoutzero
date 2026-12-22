@@ -505,16 +505,35 @@ async function getSnapshotPlayer(
     readPlayerDoc(carried, playerId, `architect_worlds/${worldId}/${teamPath}`),
     override
   );
-  // The publication records league service on activeContracts, including
-  // explicit zero for rookies whose biographical data omits experience.
-  const service = Array.isArray(team.activeContracts)
-    ? team.activeContracts.map(readArchitectRecord)
-        .find((entry) => (entry?.player_id ?? entry?.playerId) === playerId)?.yearsOfService
-    : undefined;
-  if (typeof service === 'number' && Number.isSafeInteger(service) && service >= 0) {
-    return { ...player, bio: { ...player.bio, yearsOfService: service } };
+  return withPublishedService(player, serviceByPlayer(team), playerId);
+}
+
+// The initial contract rows include explicit zero for rookies with no
+// experience on their bio. Team writes retain players, not the source rows.
+function serviceByPlayer(team: UnknownRecord): Map<string, number> {
+  const services = new Map<string, number>();
+  if (Array.isArray(team.activeContracts)) {
+    for (const value of team.activeContracts) {
+      const row = readArchitectRecord(value);
+      const id = readArchitectString(row?.player_id ?? row?.playerId);
+      const years = row?.yearsOfService;
+      if (id && typeof years === 'number' && Number.isSafeInteger(years) && years >= 0) {
+        services.set(id, years);
+      }
+    }
   }
-  return player;
+  return services;
+}
+
+function withPublishedService(
+  player: PlayerLike,
+  services: Map<string, number>,
+  id = readArchitectString(player.id ?? player.playerId ?? player.player_id ?? player.bio?.playerId)
+): PlayerLike {
+  const years = id && services.get(id);
+  return typeof years === 'number'
+    ? { ...player, bio: { ...player.bio, yearsOfService: years } }
+    : player;
 }
 
 /**
@@ -614,6 +633,10 @@ function readTeamDoc(
   worldLineage: readonly string[] = []
 ): TeamLike {
   const team = readArchitectTeam(value, context, fallbackTeamCode);
+  if (worldLineage.length && team.players && Array.isArray(team.activeContracts)) {
+    const services = serviceByPlayer(team);
+    team.players = team.players.map((player) => withPublishedService(player, services));
+  }
   if (team.hardCapLedger === null) return team;
   if (team.hardCapLedger !== undefined) {
     const parsedLedger = parsePersistedTradeHardCapLedger(team.hardCapLedger, {

@@ -224,6 +224,12 @@ describe('waivers in the Sandbox', { timeout: 120_000 }, () => {
       loadStart: async () => ({ ...start, simulation }),
       now: () => '2026-11-30T00:00:00.000Z',
     });
+    // A prior roster move replaces the original active-contract rows.
+    const first = await waive(store.scopeId, 'DEN', 'demar_derozan',
+      'sz:demar-derozan:september-8-2026:2026-27:2026-27:veteran-contract', 'standard');
+    expect(first.error ?? null).toBeNull();
+    const rookie = await getPlayer(store.scopeId, 'DEN', id);
+    expect(rookie.bio?.yearsOfService ?? null).toBe(service);
     const waived = await waive(store.scopeId, 'DEN', id,
       'sz:alpha-diallo:july-12-2026:2026-27:2026-27:rookie-contract', 'standard');
     expect(waived.error ?? null).toBeNull();
