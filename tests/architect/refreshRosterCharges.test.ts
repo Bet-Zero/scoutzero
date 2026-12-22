@@ -144,6 +144,27 @@ describe('refresh roster charges', () => {
       verified.get(url)
     );
     expect(contract.signingTeam).toBe('IND');
+    expect(() =>
+      reconcilePlayerCharge(
+        to.roster[0],
+        {
+          teamCode: 'IND',
+          playerId: 'sample_guard',
+          contract: { ...contract, signingDate: '2026-12-21' },
+        },
+        season,
+        verified.get(url)
+      )
+    ).toThrow('Inconsistent signing');
+    expect(() =>
+      reconcileRosterCharges(
+        new Map([
+          ['IND', page('IND', [{ ...charge, capHit: 1 }])],
+          ['LAC', page('LAC', [])],
+        ]),
+        checks
+      )
+    ).toThrow('minimum');
     expect(
       activeSigningChecks(
         facts,
@@ -155,6 +176,15 @@ describe('refresh roster charges', () => {
     expect(() =>
       activeSigningChecks(facts, [...moves, ...moves], teams)
     ).toThrow('corroborate');
+  });
+  it('rejects a fourth Two-Way even when no salary is counted', () => {
+    const p = page(
+      'TOR',
+      Array(4).fill({ ...charge, twoWay: true, capHit: 0 })
+    );
+    expect(() => reconcileRosterCharges(new Map([['TOR', p]]), [])).toThrow(
+      'more than three'
+    );
   });
   it('refuses mismatched page totals and a non-minimum even with roster evidence', () => {
     const checks = activeSigningChecks(facts, moves, new Set(['IND']));

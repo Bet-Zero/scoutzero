@@ -131,16 +131,11 @@ export function reconcileRosterCharges(
       );
     const held = from.roster.filter(match);
     const received = to.roster.filter(match);
-    if (!held.length && received.length === 1) {
-      // A corrected team page must agree with its player page as well.
-      rerouted.set(received[0].sourceUrl!, check);
-      continue;
-    }
-    if (held.length !== 1 || received.length)
+    if (held.length + received.length !== 1)
       throw new Error('Ambiguous roster for ' + check.playerId);
     verifyPage(from);
     verifyPage(to);
-    const row = held[0];
+    const row = held[0] ?? received[0];
     const charge = row.charge;
     const days = minimumSigningSeasonDays(check.date, 2027);
     const scale = getScaleForSeason('2026-27')!;
@@ -158,6 +153,8 @@ export function reconcileRosterCharges(
       charge.capHit !== prorateSigningMinimum(scale[2], days)
     )
       throw new Error('Unverified prorated minimum for ' + check.playerId);
+    rerouted.set(row.sourceUrl!, check);
+    if (received.length) continue;
     from.roster = from.roster.filter((r) => r !== row);
     to.roster.push(row);
     const future = from.capHolds.filter(
@@ -167,10 +164,11 @@ export function reconcileRosterCharges(
     to.capHolds.push(...future);
     adjust(from, -charge.capHit, -charge.salary);
     adjust(to, charge.capHit, charge.salary);
-    rerouted.set(row.sourceUrl!, check);
   }
   for (const page of pages.values()) {
     const twoWays = page.roster.filter((r) => r.charge?.twoWay);
+    if (twoWays.length > 3)
+      throw new Error(page.teamCode + ': more than three Two-Way players');
     if (page.roster.some((r) => !r.charge))
       throw new Error('Missing roster classification for ' + page.teamCode);
     const total = twoWays.reduce(
@@ -227,11 +225,11 @@ export function reconcilePlayerCharge(
       };
     salary.capHit = 0;
   }
-  if (check && c.signingTeam !== check.team) {
+  if (check) {
     if (
       doc.playerId !== check.playerId ||
       doc.teamCode !== check.team ||
-      c.signingTeam !== check.reportedTeam ||
+      ![check.reportedTeam, check.team].includes(c.signingTeam) ||
       Date.parse(c.signingDate) !== Date.parse(check.date) ||
       c.signedUsing !== 'Minimum Salary Exception' ||
       c.salariesByYear.length !== 1 ||
@@ -241,6 +239,7 @@ export function reconcilePlayerCharge(
       salary.guaranteedAmount !== charge.guaranteed
     )
       throw new Error('Inconsistent signing record for ' + doc.playerId);
+    if (c.signingTeam === check.team) return;
     doc.source = {
       ...doc.source,
       rosterReconciliation: {
