@@ -61,7 +61,7 @@ export function buildNavigationRosterAnswer(): Stage4GuidedAnswer {
 export function buildNavigationHistoryAnswer(): Stage4GuidedAnswer {
   return staticNavAnswer(
     'navigation-history',
-    'Team History shows the committed event stream for the active team and world.',
+    'Team History lists your saved moves for this team.',
     'Event detail → Team History',
     { id: 'history', label: 'Open Team History', intent: 'navigate' }
   );
@@ -70,7 +70,7 @@ export function buildNavigationHistoryAnswer(): Stage4GuidedAnswer {
 export function buildNavigationComparisonAnswer(): Stage4GuidedAnswer {
   return staticNavAnswer(
     'navigation-comparison',
-    'Compare shows committed scenario deltas (rosters, cap, apron standing) for the active world.',
+    'Compare shows how your saved moves changed the roster, payroll and apron position.',
     'Scenario deltas → Compare',
     { id: 'compare', label: 'Open Compare', intent: 'navigate' }
   );

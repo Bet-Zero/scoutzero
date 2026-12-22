@@ -84,7 +84,7 @@ const SEVERITY_TEXT: Record<Stage4Severity, string> = {
 const STATUS_LABEL: Record<Stage4AnswerStatus, string> = {
   available: 'Available',
   partial: 'Partial',
-  deferred: 'Deferred',
+  deferred: 'Details',
   unavailable: 'Unavailable',
 };
 
@@ -103,14 +103,14 @@ const CHIP_SEVERITY_CLASS: Record<Stage4Severity, string> = {
 };
 
 const AUTHORITY_LABEL_TEXT: Record<Stage4AuthorityLabel, string> = {
-  'committed-world': 'Saved world',
-  'committed-world / current-season': 'Saved world / current season',
-  'committed-world / event-derived': 'Saved world / event history',
+  'committed-world': 'Saved moves',
+  'committed-world / current-season': 'Current season',
+  'committed-world / event-derived': 'Move history',
   'committed-world / session-scoped': 'Current session',
   derived: 'Derived',
   sandbox: 'Sandbox',
   unavailable: 'Unavailable',
-  deferred: 'Deferred',
+  deferred: 'Details',
   'navigation-only': 'Navigation only',
 };
 
@@ -127,12 +127,12 @@ const AuthorityChip = ({ label }: { label: string }) => (
   </span>
 );
 
-const StatusChip = ({ status }: { status: Stage4AnswerStatus }) => (
+const StatusChip = ({ status, label }: { status: Stage4AnswerStatus; label?: string }) => (
   <span
     data-testid="guide-status-chip"
     className={`inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded border uppercase tracking-wide ${STATUS_CHIP_CLASS[status]}`}
   >
-    {STATUS_LABEL[status]}
+    {label ?? STATUS_LABEL[status]}
   </span>
 );
 
@@ -208,7 +208,11 @@ const AnswerCard = ({
       <h4 className={`text-sm font-semibold ${SEVERITY_TEXT[answer.severity]}`}>
         {answer.title}
       </h4>
-      <StatusChip status={answer.status} />
+      <StatusChip
+        status={answer.status}
+        label={answer.family === 'post-action' && answer.status === 'unavailable' &&
+          !answer.authorityLabels.includes('sandbox') ? 'No recent move' : undefined}
+      />
     </div>
 
     <p
@@ -228,7 +232,7 @@ const AnswerCard = ({
 
     {answer.blockingConstraints.length > 0 && (
       <div className="flex flex-wrap gap-1.5">
-        {answer.blockingConstraints.map((c, i) => (
+        {answer.blockingConstraints.filter((c) => !answer.evidence.some((e) => e.label === c.label)).map((c, i) => (
           <BlockingConstraintPill
             key={`${answer.id}-blocker-${i}`}
             constraint={c}
@@ -360,10 +364,10 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
           </span>
           {viewModel.scope.season && (
             <span className="text-xs text-cockpit-text-muted">
-              Season {viewModel.scope.season}
+              Season {viewModel.scope.season - 1}-{String(viewModel.scope.season).slice(-2)}
             </span>
           )}
-          {viewModel.scope.sandbox && (
+          {viewModel.scope.worldId === null && (
             <span className="text-xs text-cockpit-text-muted italic">
               Scenario answers require an active world.
             </span>

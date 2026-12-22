@@ -64,6 +64,20 @@ describe('openLeagueWorkspace', () => {
     expect(readTeam).toHaveBeenCalledWith('sandbox:browser-1', 'ATL');
   });
 
+  it('labels a backup by its starting date even after advancing the plan date', async () => {
+    const { deps } = makeDeps(null, false);
+    const workspace = await openLeagueWorkspace('user-1', {
+      ...deps,
+      openSandbox: async () => ({
+        scopeId: 'sandbox:browser-1',
+        version: { sourceVersion: 'scoutzero-start-2026-11-14-v3' },
+      }),
+    });
+    const season = resolveLeagueViewSeason(workspace);
+    expect(season.sourceBoundaryLabel).toContain('backup from 2026-11-14');
+    expect(season.sourceBoundaryLabel).not.toContain('data through 2026-12-08');
+  });
+
   it('reads the saved World when one is selected and usable', async () => {
     const { deps, readTeam } = makeDeps('world-7', true);
     const workspace = await openLeagueWorkspace('user-1', deps);

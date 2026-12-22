@@ -212,7 +212,7 @@ describe('Team History E84 subsection rendering', () => {
       screen.queryByText('No picks currently owned.')
     ).not.toBeInTheDocument();
     expect(
-      screen.getByText('Pick inventory is not available in this view.')
+      screen.getByText('Open Trade Machine and select Picks on the team card to see current picks and protections.')
     ).toBeInTheDocument();
     expect(
       screen.getByText('See Saved Moves for draft-pick trades.')

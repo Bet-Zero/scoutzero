@@ -8,6 +8,8 @@
  * recommendation invention.
  */
 
+import { isHardCapActiveForViewingSeason } from '@/features/architect/cockpit/teamPlanTrustPanelModel';
+import type { HardCapCockpitStatus } from '@/features/architect/cockpit/TeamStatusStrip';
 import type { ArchitectWorkspaceContext } from '@/features/architect/GMDashboard/hooks/useArchitectWorkspaceContext';
 import { evaluateGuideRoster } from './guideRosterPolicy';
 import { getCatalogEntry } from './questionCatalog';
@@ -47,14 +49,37 @@ const SEVERITY_RANK: Record<Stage4Severity, number> = {
 
 function detectConstraints(
   context: ArchitectWorkspaceContext,
-  rosterWarnings: Stage4BlockingConstraint[]
+  rosterWarnings: Stage4BlockingConstraint[],
+  hardCapStatus?: HardCapCockpitStatus
 ): DetectedConstraint[] {
   const out: DetectedConstraint[] = [];
   const cap = context.cap;
+  if (isHardCapActiveForViewingSeason(context, hardCapStatus)) {
+    out.push({
+      label: hardCapStatus?.hardCapCeilingLabel
+        ? `Hard capped at ${hardCapStatus.hardCapCeilingLabel}.`
+        : 'Hard cap in effect.',
+      severity: 'warning',
+      navigateTo: 'cap',
+    });
+  }
   if (cap.status === 'available') {
+    if (cap.teamSalaryNeedsInput || cap.capEstimate) {
+      out.push({
+        label: cap.capEstimate?.detail ?? cap.teamSalaryNeedsInput!,
+        severity: 'warning',
+        navigateTo: 'cap',
+      });
+    } else if (cap.teamSalary === null || cap.apronTeamSalary === null) {
+      out.push({
+        label: 'Some salary figures are unverified. Review the Cap Sheet before making a move.',
+        severity: 'warning',
+        navigateTo: 'cap',
+      });
+    }
     if (cap.isAboveSecondApron) {
       out.push({
-        label: 'Above second apron — hard-cap rules apply.',
+        label: 'Above second apron — additional trade restrictions apply.',
         severity: 'danger',
         navigateTo: 'cap',
       });
@@ -117,11 +142,12 @@ function dedupeAuthorityLabels(
 }
 
 export function buildCurrentConstraintsAnswer(
-  context: ArchitectWorkspaceContext
+  context: ArchitectWorkspaceContext,
+  hardCapStatus?: HardCapCockpitStatus
 ): Stage4GuidedAnswer {
   const entry = getCatalogEntry('current-constraints')!;
   const roster = evaluateGuideRoster(context);
-  const detected = detectConstraints(context, roster.warnings);
+  const detected = detectConstraints(context, roster.warnings, hardCapStatus);
 
   const blockers: Stage4BlockingConstraint[] = detected.map((c) => ({
     label: c.label,
@@ -178,7 +204,7 @@ export function buildCurrentConstraintsAnswer(
       ? roster.unavailableReason
         ? 'Roster limits could not be checked. No other warnings were detected.'
         : 'No cap, roster, or season-mismatch warnings detected.'
-      : `${detected.length} constraint${detected.length === 1 ? '' : 's'} observed; highest severity: ${highest!.severity}.`;
+      : `${detected.length} constraint${detected.length === 1 ? '' : 's'} to review before making a move.`;
 
   return {
     ...entry,
@@ -194,7 +220,7 @@ export function buildCurrentConstraintsAnswer(
         : []),
       {
         reason:
-          'Move-specific legality is determined by Trade Machine and Free Agency validators, not by this guided answer.',
+          'Check individual moves in Trade Machine or Free Agency.',
         authority: 'deferred',
       },
     ],
@@ -203,11 +229,12 @@ export function buildCurrentConstraintsAnswer(
 }
 
 export function buildInspectFirstAnswer(
-  context: ArchitectWorkspaceContext
+  context: ArchitectWorkspaceContext,
+  hardCapStatus?: HardCapCockpitStatus
 ): Stage4GuidedAnswer {
   const entry = getCatalogEntry('inspect-first')!;
   const roster = evaluateGuideRoster(context);
-  const detected = detectConstraints(context, roster.warnings);
+  const detected = detectConstraints(context, roster.warnings, hardCapStatus);
   const highest = pickHighestSeverity(detected);
 
   const workspaceDataAvailable =

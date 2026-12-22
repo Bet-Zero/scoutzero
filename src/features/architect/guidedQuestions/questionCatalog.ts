@@ -55,7 +55,7 @@ export const STAGE4_QUESTION_CATALOG: readonly Stage4QuestionCatalogEntry[] = [
   // Family C — Scenario
   {
     id: 'world-changes-summary',
-    title: 'What changed in this world?',
+    title: 'What changed in this plan?',
     family: 'scenario',
     relatedQuestionIds: ['comparison-available', 'comparison-deferred'],
   },
@@ -67,7 +67,7 @@ export const STAGE4_QUESTION_CATALOG: readonly Stage4QuestionCatalogEntry[] = [
   },
   {
     id: 'comparison-deferred',
-    title: 'What comparison data is unavailable or deferred?',
+    title: 'What does Compare leave out?',
     family: 'scenario',
     relatedQuestionIds: ['world-changes-summary', 'comparison-available'],
   },
@@ -87,7 +87,7 @@ export const STAGE4_QUESTION_CATALOG: readonly Stage4QuestionCatalogEntry[] = [
   },
   {
     id: 'recent-committed-event',
-    title: 'Which recent committed event should I review?',
+    title: 'Which recent move should I review?',
     family: 'post-action',
     relatedQuestionIds: ['navigation-history', 'last-action-summary'],
   },

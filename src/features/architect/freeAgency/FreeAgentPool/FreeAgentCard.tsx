@@ -59,16 +59,16 @@ export const FreeAgentCard = ({
   const weight =
     player.bio?.weight || player.weight || entry.freeAgent.weight || '—';
 
-  const prevSalaryValue = player.previousSalary || player.askingSalary;
+  const prevSalaryValue = entry.freeAgent.previousSalary ?? player.previousSalary;
   const prevSalary =
     prevSalaryValue != null ? `$${prevSalaryValue.toLocaleString()}` : 'N/A';
 
   const signingContext = getFreeAgentSigningContext(entry);
 
   return (
-    <div className="flex h-[104px] items-stretch overflow-hidden rounded-md border border-cockpit-edge bg-cockpit-slab transition-colors hover:border-cockpit-text-ghost">
+    <div className="flex h-[104px] max-sm:flex-col max-sm:h-auto items-stretch overflow-hidden rounded-md border border-cockpit-edge bg-cockpit-slab transition-colors hover:border-cockpit-text-ghost">
       {/* Headshot */}
-      <div className="relative w-[84px] shrink-0 bg-cockpit-inlay">
+      <div className="relative w-[84px] max-sm:hidden shrink-0 bg-cockpit-inlay">
         {player.teamCode && (
           <img
             src={`/assets/logos/${getTeamLogoId(player.teamCode)}.png`}
@@ -101,7 +101,7 @@ export const FreeAgentCard = ({
       {/* Identity + signing context */}
       <div className="flex min-w-0 flex-1 flex-col justify-between px-3 py-2">
         <div className="min-w-0">
-          <div className="truncate font-anton font-bold uppercase leading-none text-white text-[17px]">
+          <div className="truncate max-sm:whitespace-normal font-anton font-bold uppercase leading-none text-white text-[17px]">
             {firstName} <span className="font-light text-cockpit-text-secondary">{lastName}</span>
           </div>
           <div className="mt-1 flex items-center gap-2 whitespace-nowrap font-mono text-[10px] text-cockpit-text-muted">
@@ -131,7 +131,7 @@ export const FreeAgentCard = ({
       </div>
 
       {/* Prior salary + actions */}
-      <div className="flex w-[150px] shrink-0 flex-col items-end justify-between border-l border-cockpit-edge bg-cockpit-inlay px-2.5 py-2">
+      <div className="flex w-[150px] max-sm:w-full max-sm:gap-1 shrink-0 flex-col items-end justify-between border-l border-cockpit-edge bg-cockpit-inlay px-2.5 py-2">
         <div className="flex w-full items-start justify-between gap-2">
           <div className="min-w-0 text-left">
             <div className="text-[9px] font-semibold uppercase tracking-wider text-cockpit-text-muted">

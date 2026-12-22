@@ -630,9 +630,31 @@ export const GMDashboard = () => {
     resolvePlayerDisplayName: resolveFocusedPlayerLabel,
   });
 
+  const cockpitHardCapStatus = useMemo(() => {
+    if (!teamCapSheet || workspaceContext.cap.status !== 'available') {
+      return null;
+    }
+    return getHardCapStatus(teamCapSheet, {
+      capSettings: {
+        firstApron: workspaceContext.cap.firstApron,
+        secondApron: workspaceContext.cap.secondApron,
+      },
+      salaryCapYear: currentYear,
+      containingTeamCode,
+      worldLineage,
+    });
+  }, [
+    currentYear,
+    containingTeamCode,
+    teamCapSheet,
+    worldLineage,
+    workspaceContext.cap,
+  ]);
+
   // Stage 4B: derive Front Office Guide answers from existing seams.
   const guidedAnswersViewModel = useArchitectGuidedAnswers({
     workspaceContext,
+    hardCapStatus: cockpitHardCapStatus,
     comparison: comparisonViewModel,
     postActionReceipt: postActionReceipt.receipt,
   });
@@ -793,27 +815,6 @@ export const GMDashboard = () => {
       openHistoryRoot,
     ]
   );
-
-  const cockpitHardCapStatus = useMemo(() => {
-    if (!teamCapSheet || workspaceContext.cap.status !== 'available') {
-      return null;
-    }
-    return getHardCapStatus(teamCapSheet, {
-      capSettings: {
-        firstApron: workspaceContext.cap.firstApron,
-        secondApron: workspaceContext.cap.secondApron,
-      },
-      salaryCapYear: currentYear,
-      containingTeamCode,
-      worldLineage,
-    });
-  }, [
-    currentYear,
-    containingTeamCode,
-    teamCapSheet,
-    worldLineage,
-    workspaceContext.cap,
-  ]);
 
   const manualCapSheetMutationAuthority = useMemo(
     () => ({
@@ -1122,6 +1123,7 @@ export const GMDashboard = () => {
     worldId,
     worldLineage,
     worldAsOfDate,
+    rightsLedgerWorldVersion,
     userId,
     onDraftActivityChange: setTradeDraftActive,
     requestedStagePlayerIds: requestedTradeStagePlayerIds,

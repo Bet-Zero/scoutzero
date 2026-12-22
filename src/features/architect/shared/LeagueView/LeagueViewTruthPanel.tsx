@@ -24,7 +24,7 @@ export const LeagueViewTruthPanel = ({
   const unavailableSummary =
     unavailableCount > 0
       ? `${unavailableCount} unavailable rows remain marked as unavailable.`
-      : 'No degraded rows.';
+      : 'Estimated tax room compares payroll with the tax line before adjustments.';
 
   return (
     <section

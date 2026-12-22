@@ -13,6 +13,8 @@
  *    without modifying them. No mutation authority.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { getActiveSandbox } from '@/features/architect/workspace/workspaceRegistry';
+import { bundledStartDate } from '@/features/architect/workspace/sandboxStart';
 import type { ArchitectWorkspaceContext } from '@/features/architect/GMDashboard/hooks/useArchitectWorkspaceContext';
 
 interface WorldMenuProps {
@@ -53,6 +55,10 @@ export const WorldMenu = ({
 
   const worldLabel = workspace.world.label;
   const isSandbox = workspace.world.status === 'sandbox';
+  const sandbox = isSandbox ? getActiveSandbox() : null;
+  const backupDate = sandbox && sandbox.scopeId === workspace.world.id
+    ? bundledStartDate(sandbox.version.sourceVersion)
+    : null;
   const seasonLabel = workspace.seasons.selectedViewingSeasonLabel ?? '—';
   const worldDate =
     workspace.worldDate.status === 'available' ? workspace.worldDate.value : null;
@@ -72,7 +78,7 @@ export const WorldMenu = ({
           aria-hidden
         />
         <span className="max-w-[160px] truncate font-medium text-cockpit-text-primary">
-          {worldLabel}
+          {backupDate ? 'Sandbox · Backup' : worldLabel}
         </span>
         <span className="hidden text-cockpit-text-muted lg:inline">·</span>
         <span className="hidden text-cockpit-text-secondary lg:inline">
@@ -89,11 +95,17 @@ export const WorldMenu = ({
           role="dialog"
           aria-label="World menu"
           data-testid="cockpit-world-menu-popover"
-          className="absolute right-0 top-[calc(100%+6px)] z-50 flex w-[360px] flex-col gap-3 rounded-md border border-cockpit-edge bg-cockpit-slab p-3 shadow-cockpit-slab"
+          className="absolute right-0 top-[calc(100%+6px)] z-50 flex w-[360px] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-4rem)] overflow-y-auto flex-col gap-3 rounded-md border border-cockpit-edge bg-cockpit-slab p-3 shadow-cockpit-slab"
         >
+          {backupDate && (
+            <p className="text-xs text-cockpit-watch" role="status">
+              This Sandbox started from the {backupDate} backup. Later NBA changes may be missing.
+              Moves stay in this browser.
+            </p>
+          )}
           <div className="flex flex-col gap-1">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-cockpit-text-muted">
-              Active World
+              {isSandbox ? 'Active Sandbox' : 'Active World'}
             </span>
             <div className="flex flex-col gap-2 rounded border border-cockpit-edge bg-cockpit-inlay p-2">
               {worldSelector ?? (

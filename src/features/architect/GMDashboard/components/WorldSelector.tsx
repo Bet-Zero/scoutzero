@@ -689,10 +689,10 @@ export function WorldSelector({
 
   return (
     <div className="relative flex flex-wrap items-center gap-2">
-      <div className="flex flex-col gap-0.5">
-        <div className="flex items-center gap-1">
+      <div className="flex min-w-0 max-w-full flex-col gap-0.5">
+        <div className="flex flex-wrap items-center gap-1">
           <label htmlFor="world-selector" className="text-xs text-white/70">
-            {WORLD_SELECTOR_LABEL}
+            {isBrowserSandbox ? 'Sandbox or World' : WORLD_SELECTOR_LABEL}
           </label>
           <span
             className={`rounded border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] ${
@@ -711,7 +711,7 @@ export function WorldSelector({
                 : ''
             }
             onChange={handleWorldSelect}
-            className="bg-[#1a1a1a] text-white text-sm px-2 py-1 rounded border border-white/10 min-w-[140px]"
+            className="bg-[#1a1a1a] text-white text-sm px-2 py-1 rounded border border-white/10 w-full min-w-0"
             disabled={isSubmitting || isResettingSandbox}
           >
             <option value="">

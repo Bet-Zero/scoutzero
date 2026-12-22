@@ -8,6 +8,7 @@
  * comparison view model. No new event source is fetched.
  */
 
+import { formatMutationLabel } from '../history/utils/normalizeWorldEventsForTeamHistory.utils';
 import type { ArchitectPostActionReceipt } from '@/features/architect/GMDashboard/postActionHandoff/types';
 import type {
   Stage3ComparisonViewModel,
@@ -106,7 +107,7 @@ export function buildLastActionSummaryAnswer(
     return {
       ...entry,
       status: 'unavailable',
-      shortAnswer: 'No recent committed action recorded in this session.',
+      shortAnswer: 'No moves made in this session.',
       evidence: [],
       authorityLabels: ['committed-world / session-scoped'],
       navigationTargets: [NAV.history],
@@ -114,7 +115,7 @@ export function buildLastActionSummaryAnswer(
       deferredReasons: [
         {
           reason:
-            'Post-action receipts are session-scoped. Open Team History for the full committed event stream.',
+            'Team History includes earlier moves.',
           authority: 'committed-world / session-scoped',
         },
       ],
@@ -190,7 +191,7 @@ export function buildLastActionInspectAnswer(
     return {
       ...entry,
       status: 'unavailable',
-      shortAnswer: 'No recent committed action to inspect.',
+      shortAnswer: 'Make a move to see its impact here.',
       evidence: [],
       authorityLabels: ['committed-world / session-scoped'],
       navigationTargets: [NAV.history],
@@ -198,7 +199,7 @@ export function buildLastActionInspectAnswer(
       deferredReasons: [
         {
           reason:
-            'No session-scoped receipt is present. Open Team History to inspect prior committed events.',
+            'Open Team History to review past moves.',
           authority: 'committed-world / session-scoped',
         },
       ],
@@ -235,7 +236,7 @@ export function buildLastActionInspectAnswer(
     ...entry,
     status: 'available',
     shortAnswer:
-      'Cap Sheet shows cap impact; Roster reflects player movement; Team History stores the committed event detail.',
+      'Check payroll in Cap Sheet, player changes in Roster and the full move in Team History.',
     evidence: chips,
     authorityLabels: dedupeAuthorityLabels(chips),
     navigationTargets: navTargets,
@@ -281,20 +282,20 @@ export function buildRecentCommittedEventAnswer(
         authority: 'committed-world',
       },
       {
-        label: `Type: ${refFromComparison.mutationType}`,
+        label: formatMutationLabel(refFromComparison.mutationType),
         authority: 'committed-world',
       },
     ];
     if (refFromComparison.occurredAt) {
       chips.push({
-        label: refFromComparison.occurredAt,
+        label: refFromComparison.occurredAt.split('T')[0],
         authority: 'committed-world',
       });
     }
     return {
       ...entry,
       status: 'available',
-      shortAnswer: `Latest committed event: ${refFromComparison.mutationType} (${truncate(refFromComparison.eventId)}).`,
+      shortAnswer: `Latest move — ${formatMutationLabel(refFromComparison.mutationType)}.`,
       evidence: chips,
       authorityLabels: dedupeAuthorityLabels(chips),
       navigationTargets: [NAV.history],
@@ -314,7 +315,7 @@ export function buildRecentCommittedEventAnswer(
     return {
       ...entry,
       status: 'partial',
-      shortAnswer: `Session receipt references event ${truncate(fallbackEventId)}. Open Team History for full detail.`,
+      shortAnswer: `Open Team History for details of your last move.`,
       evidence: chips,
       authorityLabels: dedupeAuthorityLabels(chips),
       navigationTargets: [NAV.history],
@@ -322,7 +323,7 @@ export function buildRecentCommittedEventAnswer(
       deferredReasons: [
         {
           reason:
-            'No committed event references from the comparison view model. Falling back to session receipt only.',
+            'This move is from the current session.',
           authority: 'committed-world / session-scoped',
         },
       ],
@@ -333,7 +334,7 @@ export function buildRecentCommittedEventAnswer(
   return {
     ...entry,
     status: 'unavailable',
-    shortAnswer: 'No recent committed event reference available.',
+    shortAnswer: 'No recent move to review.',
     evidence: [],
     authorityLabels: ['committed-world'],
     navigationTargets: [NAV.history],
@@ -341,7 +342,7 @@ export function buildRecentCommittedEventAnswer(
     deferredReasons: [
       {
         reason:
-          'No committed event references in the comparison view model and no session receipt eventId.',
+          'Team History lists saved moves for this team.',
         authority: 'committed-world',
       },
     ],
