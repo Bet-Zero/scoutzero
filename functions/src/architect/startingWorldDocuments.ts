@@ -6,16 +6,14 @@
  * state the trusted initializer writes for the same inputs. Nothing here reads
  * files, the network or the Admin SDK; callers supply timestamps.
  *
- * `initializeWorldService.ts` still carries its own copy of these steps so the
- * open normal-account work (PR #688, which edits that file) merges cleanly. It
- * switches to these functions after #688 lands. Until then
- * `initializeWorldService.writes.test.ts` fails if the two ever differ.
+ * The trusted initializer also uses startingTeamDocuments for fresh
+ * simulation teams. The write parity test covers the entire fresh plan.
  */
 import {
   buildTrustedContractBaselineDocuments,
   trustedContractBaselineMetadata,
   type TrustedContractRelease,
-} from './contractBaselineDocuments';
+} from './contractBaselineDocuments.js';
 
 type JsonRecord = Record<string, unknown>;
 
@@ -210,6 +208,26 @@ export function withWorldRightsLedger(
   };
 }
 
+/** Bind each fresh team's rights to this World and custody to its draft. */
+export function startingTeamDocuments(
+  worldId: string,
+  simulation: StartingFinancialPackage,
+  draft: StartingDraftBaseline | null
+): [string, JsonRecord][] {
+  return Object.entries(simulation.teams).map(([code, source]) => {
+    const team = withWorldRightsLedger(source, worldId);
+    return [
+      code,
+      draft
+        ? {
+            ...team,
+            entitlementIds: draft.baseline.initialTeams[code].entitlementIds,
+          }
+        : team,
+    ];
+  });
+}
+
 /**
  * Every starting document in write order. `staged` documents (full
  * SIMULATION teams) are written in small batches before the world document
@@ -224,23 +242,11 @@ export function startingWorldWrites(args: {
   copiedDraftRoot?: JsonRecord | null;
 }): { staged: StartingWorldDocument[]; atomic: StartingWorldDocument[] } {
   const staged: StartingWorldDocument[] = args.simulation
-    ? Object.entries(args.simulation.teams)
-        .map(
-          ([code, team]) =>
-            [code, withWorldRightsLedger(team, args.worldId)] as const
-        )
-        .map(([code, team]) => ({
-          path: ['teams', code],
-          data: args.simulationDraft
-            ? {
-                ...team,
-                // Draft custody comes only from the SIMULATION draft baseline.
-                entitlementIds:
-                  args.simulationDraft.baseline.initialTeams[code]
-                    .entitlementIds,
-              }
-            : team,
-        }))
+    ? startingTeamDocuments(
+        args.worldId,
+        args.simulation,
+        args.simulationDraft
+      ).map(([code, data]) => ({ path: ['teams', code], data }))
     : [];
   const atomic: StartingWorldDocument[] = args.contractDocuments.map(
     (document) => ({

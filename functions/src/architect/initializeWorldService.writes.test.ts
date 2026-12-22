@@ -39,7 +39,7 @@ import {
   DEFAULT_TRUSTED_CONTRACT_RELEASE,
   loadTrustedContractRelease,
 } from './trustedContractBaseline';
-import { planFreshWorld } from './startingWorldDocuments';
+import { planFreshWorld, STARTING_WORLD_ID } from './startingWorldDocuments';
 
 type Write = { op: string; path: string; data: unknown };
 
@@ -226,12 +226,31 @@ describe('fresh world initialization writes', () => {
 
   it('matches the pure starting-world plan that Sandbox builds from the same inputs', async () => {
     const inputs = simulationInputs();
+    const simulation = await inputs.loadFinancial();
+    const ledger = {
+      worldId: STARTING_WORLD_ID,
+      teamId: 'TOR',
+      events: [{ worldId: STARTING_WORLD_ID, playerId: 'TOR-fa' }],
+    };
+    Object.assign(simulation.teams.TOR, { rightsLedger: ledger });
     const { db, writes } = fakeDb();
-    await initializeArchitectWorldService(db, request(), inputs);
+    await initializeArchitectWorldService(db, request(), {
+      ...inputs,
+      loadFinancial: async () => simulation,
+    });
+    const toronto = writes.find((write) => write.path.endsWith('/teams/TOR'));
+    expect(toronto?.data).toMatchObject({
+      rightsLedger: {
+        worldId: 'world-plan-test',
+        events: [{ worldId: 'world-plan-test', playerId: 'TOR-fa' }],
+      },
+      entitlementIds: ['TOR_2027_1st'],
+    });
+    expect(ledger.worldId).toBe(STARTING_WORLD_ID);
+    expect(ledger.events[0].worldId).toBe(STARTING_WORLD_ID);
     const release = loadTrustedContractRelease(
       DEFAULT_TRUSTED_CONTRACT_RELEASE
     );
-    const simulation = await inputs.loadFinancial();
     const simulationDraft = await inputs.loadDraft();
     const plan = planFreshWorld({
       worldId: 'world-plan-test',
