@@ -342,14 +342,16 @@ export function useTradeMachineValidation({
     ): 'insufficient' | 'started' => {
       const validationGeneration = validationGenerationRef.current + 1;
       validationGenerationRef.current = validationGeneration;
+      // Rechecking the same draft can read a newer checkpoint. Its earlier
+      // result and receipt must stop authorizing Apply as soon as we start.
+      setSnapshotValidationDetails(null);
+      setPreviewAuthority(null);
+      lastValidatedDraftKeyRef.current = null;
+      validatedAtRef.current = null;
       let previewContext = buildCurrentTradePreviewContext(
         governedSignAndTradeAuthority
       );
       if (!previewContext) {
-        setSnapshotValidationDetails(null);
-        setPreviewAuthority(null); // TM-1A / TM-3D: clear stale preview authority
-        lastValidatedDraftKeyRef.current = null;
-        validatedAtRef.current = null;
         setIsValidating(false);
         return 'insufficient';
       }

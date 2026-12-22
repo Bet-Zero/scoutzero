@@ -569,6 +569,8 @@ describe('BZE-284 governed Trade Machine date forwarding', () => {
   ] as const)(
     'keeps the actual draft refusal and discards unrelated estimates for %s',
     async (failure, expected) => {
+      const lastValidatedDraftKeyRef = { current: 'pick-trade' };
+      const validatedAtRef = { current: 1234 };
       const setPreviewAuthority = vi.fn();
       const setSnapshotValidationDetails = vi.fn();
       const teams = (['LAL', 'BOS'] as const).map((code) => ({
@@ -601,12 +603,17 @@ describe('BZE-284 governed Trade Machine date forwarding', () => {
           setSnapshotValidationDetails,
           setPreviewAuthority,
           setIsValidating: vi.fn(),
-          lastValidatedDraftKeyRef: { current: null },
-          validatedAtRef: { current: null },
+          lastValidatedDraftKeyRef,
+          validatedAtRef,
           validationGenerationRef: { current: 0 },
         })
       );
       expect(result.current.handleValidate()).toBe('started');
+      // A retry cannot reuse an earlier approval during the async check.
+      expect(lastValidatedDraftKeyRef.current).toBeNull();
+      expect(validatedAtRef.current).toBeNull();
+      expect(setPreviewAuthority).toHaveBeenLastCalledWith(null);
+      expect(setSnapshotValidationDetails).toHaveBeenLastCalledWith(null);
       await waitFor(() =>
         expect(setPreviewAuthority).toHaveBeenCalledWith(
           expect.objectContaining({
