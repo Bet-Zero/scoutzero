@@ -22,6 +22,9 @@ vi.mock('@/firebaseConfig', () => ({
 }));
 
 import { TeamListFull } from '@/constants/teamList';
+import { deriveArchitectWorkspaceContext } from '@/features/architect/GMDashboard/hooks/useArchitectWorkspaceContext';
+import { TeamPosturePanel } from '@/features/architect/cockpit/TeamPosturePanel';
+import { CapSheetFull } from '@/features/architect/capSheet/CapSheetFull/CapSheetFull';
 import { CapSheet } from '@/features/architect/capSheet/CapSheet/CapSheet';
 import {
   loadLeagueTeamSummary,
@@ -86,6 +89,27 @@ describe('Team Salary "needs input" on the Cap Sheet and League page', () => {
         teamSalaryNull: needsInput,
       });
 
+      const workspace = deriveArchitectWorkspaceContext({
+        teamCapSheet: team as never,
+        teamId: code,
+        currentYear: year,
+        worldId: store.scopeId,
+        worldAsOfDate: asOfDate,
+        rightsLedgerWorldVersion: worldVersion,
+      });
+      const cap = workspace.cap;
+      if (cap.status !== 'available') throw new Error(code);
+      expect(cap.capEstimate).toEqual(league.capEstimate);
+      if (needsInput) {
+        expect(cap.teamSalary).toBeNull();
+        expect(cap.capSpace).toBeNull();
+        expect(cap.books.teamSalary.status).toBe('needs-input');
+        expect(cap.capEstimate, code).toBeTruthy();
+        expect(cap.capEstimate?.capSpace).toBe(cap.salaryCap - cap.capEstimate!.teamSalary);
+      } else {
+        expect(cap.capEstimate).toBeNull();
+      }
+
       // Cap Sheet: the Team Salary figure on the totals line
       const { container, unmount } = render(
         <MemoryRouter>
@@ -100,11 +124,35 @@ describe('Team Salary "needs input" on the Cap Sheet and League page', () => {
       const label = within(container).getByText('Canonical Totals Consumer')
         .parentElement as HTMLElement;
       const figure = label.nextElementSibling as HTMLElement;
-      expect({ code, shown: figure.textContent === 'Needs input' }).toEqual({
-        code,
-        shown: needsInput,
-      });
+      const salary = cap.capEstimate?.teamSalary ?? cap.teamSalary!;
+      expect(figure.textContent, code).toContain('$' + salary.toLocaleString('en-US'));
+      expect(figure.textContent?.includes('Est.')).toBe(needsInput);
       unmount();
+
+      const panel = render(<TeamPosturePanel workspace={workspace} orientation="horizontal" />);
+      const strip = within(panel.container).getByTestId('cockpit-team-status-strip');
+      expect(strip.textContent, code).not.toMatch(/Needs input|Apr 11/);
+      expect(strip.textContent).toContain('Est. tax room');
+      expect(cap.taxSalary).toBeNull();
+      expect(cap.estimatedTaxRoom).toBe(cap.luxuryTax - salary);
+      expect(strip.hasAttribute('data-tax-salary')).toBe(false);
+      expect(strip.hasAttribute('data-team-salary')).toBe(!needsInput);
+      expect(strip.textContent?.includes('Est. team salary')).toBe(needsInput);
+      panel.unmount();
+
+      const table = render(
+        <MemoryRouter>
+          <CapSheetFull teamCapSheet={team as never} currentYear={year} governedRightsContext={context} />
+        </MemoryRouter>
+      );
+      const total = table.container.querySelector(`[data-salary-cap-year="${year}"][data-testid^="cap-sheet-full-total-cell"]`);
+      expect(total?.textContent, code).toContain('$' + salary.toLocaleString('en-US'));
+      expect(total?.textContent?.includes('Estimated')).toBe(needsInput);
+      if (needsInput) {
+        expect(table.container.textContent).toContain(cap.capEstimate!.detail);
+        expect(table.container.textContent).not.toContain('source/version');
+      }
+      table.unmount();
 
       if (needsInput) teamsNeedingInput += 1;
       else teamsComplete += 1;

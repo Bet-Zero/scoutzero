@@ -694,6 +694,21 @@ describe('governed deadline, notice, shape, and source boundaries', () => {
       { optionDecisionDeadline: unknownTemporal() },
       'exact contractual notice deadline',
     ],
+    [
+      'unconfirmed bonuses',
+      { incentives: { likely: null, unlikely: null, criteriaEvidence: 'unknown' } },
+      'bonus amounts needed to compare',
+    ],
+    [
+      'reduced bonuses',
+      { incentives: { likely: 0, unlikely: 0, criteriaEvidence: 'known' } },
+      'bonuses may not decrease',
+    ],
+    [
+      'known decrease even with the other bonus missing',
+      { incentives: { likely: null, unlikely: 0, criteriaEvidence: 'unknown' } },
+      'bonuses may not decrease',
+    ],
     ['wrong holder', { optionHolder: 'player' }, 'holder evidence'],
     ['missing terms', { optionDecisionTerms: null }, 'shape, protection'],
   ] as const)(

@@ -152,10 +152,13 @@ export const TeamPosturePanel = ({
           <>
             {/* HERO verdict — the ruling you glance at first, on the left. */}
             <div
-              className={`flex shrink-0 items-center gap-3 rounded border px-2.5 py-1 ${TONE_CLASSES[capPosture.tone]}`}
+              className={`flex max-w-full items-center gap-2 rounded border px-2.5 py-1 md:shrink-0 ${TONE_CLASSES[capPosture.tone]}`}
+              title={capPosture.hardCapDetail ?? capPosture.detail}
               data-testid="cockpit-team-posture-summary"
             >
-              <PostureBadge tone={capPosture.tone}>Cap Status</PostureBadge>
+              <div className="hidden sm:block">
+                <PostureBadge tone={capPosture.tone}>Cap Status</PostureBadge>
+              </div>
               <div className="flex min-w-0 flex-col justify-center">
                 <span className="truncate text-[11px] font-semibold uppercase leading-tight tracking-wide text-cockpit-text-primary">
                   {capPosture.statusLabel}
@@ -165,7 +168,7 @@ export const TeamPosturePanel = ({
                 </span>
               </div>
               {capPosture.headlineAmount !== null ? (
-                <div className="flex items-baseline gap-1.5">
+                <div className="flex shrink-0 flex-col items-end sm:flex-row sm:items-baseline sm:gap-1.5">
                   <span
                     className={`text-[20px] font-bold leading-none tabular-nums ${headlineColorClass(
                       capPosture.headlineAmount
@@ -184,7 +187,10 @@ export const TeamPosturePanel = ({
             </div>
 
             {capPosture.hardCapLabel ? (
-              <div className="flex min-w-0 shrink-0 items-center">
+              <div className={`shrink-0 items-center ${
+                capPosture.statusLabel === capPosture.hardCapLabel
+                  ? 'hidden 2xl:flex' : 'flex'
+              }`}>
                 <HardCapLine capPosture={capPosture} stacked />
               </div>
             ) : null}
