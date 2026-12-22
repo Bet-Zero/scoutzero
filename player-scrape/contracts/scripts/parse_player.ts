@@ -1068,10 +1068,13 @@ function detectContractType($: cheerio.CheerioAPI, signedUsing?: string) {
   const hasRookieInTitle = /ROOKIE/.test(T);
   const hasScaleInTitle = /SCALE/.test(T);
   const isDesignated = /DESIGNATED/.test(T);
-  const isTwoWay = /TWO-WAY|2-WAY/.test(T);
+  // A rookie heading can still describe a Two-Way signing (CBA2-C20.2–3).
+  const isTwoWay =
+    /TWO-WAY|2-WAY/.test(T) || /^(?:two|2)[ -]?way$/i.test(signedUsing?.trim() ?? '');
 
   // Check signing method to determine if truly rookie-scale (1st round pick) vs other rookie deals
   const isActualRookieScale =
+    !isTwoWay &&
     (hasRookieInTitle || hasScaleInTitle) &&
     !/second\s+round|mle|mid-?level|bi-?annual|bae|minimum/i.test(
       signedUsing || ''
@@ -1102,10 +1105,13 @@ function detectContractTypeFromHeading(
   const hasScaleInTitle = /SCALE/.test(T);
   const isDesignated = /DESIGNATED/.test(T);
   const isSupermax = /SUPERMAX/.test(T);
-  const isTwoWay = /TWO-WAY|2-WAY/.test(T);
+  // A rookie heading can still describe a Two-Way signing (CBA2-C20.2–3).
+  const isTwoWay =
+    /TWO-WAY|2-WAY/.test(T) || /^(?:two|2)[ -]?way$/i.test(signedUsing?.trim() ?? '');
 
   // Check signing method to determine if truly rookie-scale
   const isActualRookieScale =
+    !isTwoWay &&
     (hasRookieInTitle || hasScaleInTitle) &&
     !/second\s+round|mle|mid-?level|bi-?annual|bae|minimum/i.test(
       signedUsing || ''

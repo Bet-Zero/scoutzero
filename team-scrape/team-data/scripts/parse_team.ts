@@ -94,7 +94,7 @@ async function enrichDraftPickFromDetail(url: string) {
 
 /* ------------------------------------------------------------------------ */
 
-export async function parseTeamHtml(html: string, context: { url: string; team: string; season: string; asOf: string; capturedAt?: string }) {
+export async function parseTeamHtml(html: string, context: { url: string; team: string; season: string; asOf: string; capturedAt?: string; collectCharges?: boolean }) {
   const TEAM_URL = context.url;
   const TEAM_CODE = context.team;
   const SEASON = context.season;
@@ -678,6 +678,7 @@ export async function parseTeamHtml(html: string, context: { url: string; team: 
     playerId?: string;
     displayName?: string;
     sourceUrl?: string;
+    charge?: { capHit?: number; guaranteed?: number; salary?: number; twoWay: boolean };
   }> = [];
   {
     const rosterTables = $('table.sw_teamProfileRosterSection__table');
@@ -716,7 +717,17 @@ export async function parseTeamHtml(html: string, context: { url: string; team: 
           const key = href || name.toLowerCase();
           if (seen.has(key)) return;
           seen.add(key);
+          const column = $table.find('thead th').toArray().findIndex((th) => norm($(th).text()) === season);
+          const cell = $(tr).children('td').eq(column);
           roster.push({
+            ...(context.collectCharges && column >= 0 ? {
+              charge: {
+                capHit: moneyNum(cell.find('.cap_hit').text()),
+                guaranteed: moneyNum(cell.find('.guaranteed').text()),
+                salary: moneyNum(cell.find('.base_salary').text()),
+                twoWay: /^two[- ]way/i.test(headerText),
+              },
+            } : {}),
             playerId: undefined,
             displayName: name,
             sourceUrl: absoluteUrl(href),

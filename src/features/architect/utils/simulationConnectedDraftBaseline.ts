@@ -12,13 +12,18 @@ export function compileSimulationConnectedDraftBaseline(args: {
   holders: Record<string, string>;
   releaseId: string;
   sourceSha256: string;
+  /** Only append disjoint programs to the exact reviewed release. */
+  appendToRelease?: string;
 }) {
   const baseline = structuredClone(
     validateGovernedDraftBaseline(args.baseline)
   );
   if (
     baseline.classification !== 'simulation' ||
-    baseline.connectedPrograms?.length ||
+    (args.appendToRelease !== undefined
+      ? args.appendToRelease !== baseline.releaseId ||
+        args.releaseId === baseline.releaseId
+      : baseline.connectedPrograms?.length) ||
     !/^[a-f0-9]{64}$/.test(args.sourceSha256)
   )
     throw new Error(
@@ -52,7 +57,10 @@ export function compileSimulationConnectedDraftBaseline(args: {
   );
   for (const id of represented)
     baseline.retainedEntitlements[id].simulationRestriction = 'represented';
-  baseline.connectedPrograms = programs;
+  baseline.connectedPrograms = DraftConnectedProgramsZ.parse([
+    ...(baseline.connectedPrograms ?? []),
+    ...programs,
+  ]);
   baseline.releaseId = args.releaseId;
   const evidence = Object.values(baseline.stepien)[0];
   for (const program of programs)
@@ -145,6 +153,8 @@ export function compileSimulationConnectedDraftBaseline(args: {
       regularSeasonEnds: [],
     });
   }
+  if (args.appendToRelease !== undefined)
+    return validateGovernedDraftBaseline(baseline);
   baseline.assumptions = (baseline.assumptions ?? []).filter(
     (a) =>
       ![
