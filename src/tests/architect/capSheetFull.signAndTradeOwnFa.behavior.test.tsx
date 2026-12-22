@@ -72,6 +72,12 @@ describe('CapSheetFull own-FA sign-and-trade entry (BZE-190)', () => {
 
     const decisionRow = screen.getByTestId('cap-sheet-full-fa-decision-row');
     expect(decisionRow).toHaveTextContent('Grant Holloway');
+    const reveal = screen.getByRole('button', {
+      name: 'Free agent actions for Grant Holloway',
+    });
+    fireEvent.click(reveal);
+    expect(reveal).toHaveFocus();
+    expect(onSignAndTradeFreeAgent).not.toHaveBeenCalled();
 
     fireEvent.click(
       screen.getByTestId('cap-sheet-full-fa-sign-and-trade-button')

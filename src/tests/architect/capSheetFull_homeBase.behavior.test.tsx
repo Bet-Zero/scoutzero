@@ -14,12 +14,15 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import {
   cleanup,
   render,
+  renderHook,
   screen,
   fireEvent,
   within,
 } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { CapSheetFull } from '@/features/architect/capSheet/CapSheetFull';
+import { useTeamPalette } from '@/features/architect/cockpit/useTeamPalette';
+import { TEAM_COLOR_MAP } from '@/shared/utils/formatting/teamColors';
 import { RIGHTS_LEDGER_WORLD_VERSION } from '@/features/architect/utils/rightsHistory';
 import { withDerivedGovernedSalaryBooks } from '@/tests/fixtures/governedSalaryBookInputs';
 import type { GovernedWaiverLifecycle } from '@/schemas/governedWaiver';
@@ -388,6 +391,30 @@ describe('CapSheetFull — home-base enrichments', () => {
     expect(onPlayerAction.mock.calls[0][1].targetYear).toBe(CURRENT_YEAR);
   });
 
+  it('keeps the signing label legible on every team accent, including black', () => {
+    const target = { current: document.createElement('div') };
+    const palette = renderHook((team) => useTeamPalette(team, { target }), {
+      initialProps: 'TOR',
+    });
+    const style = target.current.style;
+    expect(style.getPropertyValue('--team-on-secondary')).toBe('#FFFFFF');
+    for (const [team, colors] of Object.entries(TEAM_COLOR_MAP)) {
+      palette.rerender(team);
+      expect(style.getPropertyValue('--team-secondary')).toBe(colors.secondary);
+      const channels = colors.secondary.slice(1).match(/../g)!.map((hex) => {
+        const value = Number.parseInt(hex, 16) / 255;
+        return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+      });
+      const fill = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+      const text = style.getPropertyValue('--team-on-secondary');
+      expect(['#FFFFFF', '#000000']).toContain(text);
+      const contrast = text === '#FFFFFF' ? 1.05 / (fill + 0.05) : (fill + 0.05) / 0.05;
+      expect(contrast, team).toBeGreaterThanOrEqual(4.5);
+    }
+    palette.unmount();
+    expect(style.getPropertyValue('--team-on-secondary')).toBe('');
+  });
+
   it('fires onLaunchFreeAgentSearch from the Sign Free Agent button', () => {
     const onLaunchFreeAgentSearch = vi.fn();
     render(
@@ -398,9 +425,9 @@ describe('CapSheetFull — home-base enrichments', () => {
       />
     );
 
-    fireEvent.click(
-      screen.getByTestId('cap-sheet-full-sign-free-agent-button')
-    );
+    const sign = screen.getByTestId('cap-sheet-full-sign-free-agent-button');
+    expect(sign.style.color).toContain('--team-on-secondary');
+    fireEvent.click(sign);
     expect(onLaunchFreeAgentSearch).toHaveBeenCalledTimes(1);
   });
 
