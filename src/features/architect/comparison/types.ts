@@ -53,6 +53,7 @@ export type Stage3ExceptionDelta =
         exceptionId: string;
         kind: 'created' | 'used';
         amount: number;
+        usedAtCreation?: number;
         occurredAt: string | null;
       }[];
       balances: { exceptionId: string; label: string | null; remaining: number | null }[];
