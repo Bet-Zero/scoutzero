@@ -179,10 +179,11 @@ test('accepted Canon lookup resolves every representative composite authority', 
   }
 });
 
-test('lookup retains Team Salary inputs without treating a detail row as a second rule', () => {
+test('lookup resolves Team Salary without treating a detail row as a second rule or scenario', () => {
   const { leaf, scenarios } = lookupAcceptedCanonLeaf('CBA2-C01.1', repoRoot);
   assert.deepEqual(leaf.evidenceIds, ['EV2-0160']);
-  assert.equal(leaf.lifecycleInputs, 'Salary Cap Year; Contract roster');
+  assert.match(leaf.rule, /aggregate Salaries of all players then under Contract/);
+  assert.equal(leaf.lifecycleInputs, '—');
   assert.deepEqual(scenarios, []);
   const canon = readAcceptedCanon(repoRoot).toString('utf8');
   assert.throws(

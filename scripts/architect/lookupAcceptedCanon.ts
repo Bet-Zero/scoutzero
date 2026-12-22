@@ -329,7 +329,9 @@ export function parseAcceptedCanonLeafDocument(
       `Accepted Canon is structurally ambiguous: multiple scenario mappings for ${leafId}`
     );
   }
-  const mappingRow = mappingRows[0];
+  // Lifecycle inputs in the lookup are scoped to mapped scenarios. An
+  // auxiliary row without one must not change the retained lookup output.
+  const mappingRow = mappingRows.find((row) => row[1] !== '—');
   const scenarioIds = mappingRow
     ? ids(mappingRow[1], /CBA2-SC-\d{3}\([^)]+\)/g)
     : [];
