@@ -96,7 +96,7 @@ const money = (value: unknown): value is number =>
 function previousSalary(
   terms: Terms,
   context: TradeTimingContext
-): { value: number | null; conflict: boolean } {
+): { value: number | null; conflict: boolean; regularSalaryFloor?: number } {
   const first = toEndYear(terms.startSeason);
   if (!first) return { value: null, conflict: false };
   const rows = (contracts: readonly Pick<Terms, 'salaries'>[]) =>
@@ -118,7 +118,28 @@ function previousSalary(
     );
   // Regular Salary leaves out Incentive Compensation, so an Unlikely Bonus
   // does not change it. A Likely Bonus may be folded into a row's Salary
-  // (rookie-likely-bonus-in-salary), so that row stays unreadable.
+  // (C06.1). A single consistent row can still prove a lower bound:
+  // subtract the full bonus even if the source listed it separately.
+  // Never use that bound as an exact salary or to resolve competing rows.
+  if (candidates.length === 1) {
+    const { salary, capHit, incentives, tradeBonus } = candidates[0];
+    const likely = incentives.likely;
+    if (
+      money(salary) &&
+      money(likely) &&
+      likely > 0 &&
+      likely < salary &&
+      (capHit === salary || capHit === salary + likely) &&
+      !Number(tradeBonus ?? 0) &&
+      money(incentives.unlikely ?? 0)
+    ) {
+      return {
+        value: null,
+        conflict: false,
+        regularSalaryFloor: salary - likely,
+      };
+    }
+  }
   if (
     !candidates.length ||
     candidates.some(
@@ -213,9 +234,10 @@ export function signingTradeRestrictions(
     asOfDate < january15
   ) {
     const firstYear = toEndYear(terms.startSeason);
-    const firstSalary = terms.salaries.find(
+    const firstRows = terms.salaries.filter(
       (row) => toEndYear(row.season) === firstYear
-    )?.salary;
+    );
+    const firstSalary = firstRows.length === 1 ? firstRows[0].salary : null;
     const evidence = GovernedTradeSalaryBasisEvidenceZ.safeParse(
       terms.tradeSalaryBasisEvidence
     );
@@ -231,14 +253,21 @@ export function signingTradeRestrictions(
       prior.value ?? matchingEvidence?.priorSeasonRegularSalary ?? null;
     const conflict =
       prior.conflict ||
+      (terms.tradeSalaryBasisEvidence != null && !evidence.success) ||
+      (prior.regularSalaryFloor !== undefined && retained !== undefined) ||
       (retained &&
         (!matchingEvidence ||
           (prior.value !== null &&
             prior.value !== retained.priorSeasonRegularSalary)));
+    // For a fixed new salary the L03.18 test can be decisive even if the
+    // old bonus presentation is ambiguous. Require both readings to clear.
     const belowThreshold =
       money(firstSalary) &&
-      money(priorSalary) &&
-      firstSalary <= priorSalary * 1.2;
+      ((money(priorSalary) && firstSalary <= priorSalary * 1.2) ||
+        (prior.regularSalaryFloor !== undefined &&
+          noBonuses(terms) &&
+          firstRows[0].capHit === firstSalary &&
+          firstSalary <= prior.regularSalaryFloor * 1.2));
     const belowCap =
       matchingEvidence &&
       matchingEvidence.teamSalaryAfterSigning <=
@@ -344,7 +373,8 @@ export function amendmentTradeRestrictions(
   if (day < '2024-07-01')
     return needs('the historical extension-and-trade salary ceiling');
   const prior = previousSalary(terms, context);
-  if (prior.conflict) return needs('unambiguous original-term Regular Salary');
+  if (prior.conflict || prior.regularSalaryFloor !== undefined)
+    return needs('unambiguous original-term Regular Salary');
   const league = GovernedExtensionLeagueEvidenceZ.safeParse(
     terms.extensionLeagueEvidence
   );
