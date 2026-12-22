@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   decideYearsOfService,
   matchNbaId,
+  retainedSalaryCount,
   nameKey,
 } from '../../scripts/architect/nbaYearsOfService.ts';
 
@@ -67,6 +68,22 @@ test('one rule for every player', () => {
     decideYearsOfService({ nbaSeasons: null, salarySiteCount: 4, status: 'not-in-nba-index' }),
     { yearsOfService: null, status: 'not-in-nba-index' }
   );
+});
+
+test('a checked count without a game survives a same-season free-agent rebuild only', () => {
+  const row = {
+    nbaId: 12, group: 'free-agent', salarySiteCount: 1, salarySiteCheckedAt: '2026-12-22',
+  };
+  const reuse = (changes = {}, id = 12, season = '2025-26') =>
+    retainedSalaryCount({ ...row, ...changes }, id, '2025-26', season);
+  assert.deepEqual(reuse(), { salarySiteCount: 1, salarySiteCheckedAt: '2026-12-22' });
+  assert.equal(reuse({ salarySiteCount: 0 })?.salarySiteCount, 0);
+  assert.equal(reuse({ salarySiteCheckedAt: undefined }), null);
+  assert.equal(reuse({ salarySiteCount: null }), null);
+  assert.equal(reuse({ group: 'rostered' }), null);
+  assert.equal(reuse({}, 99), null);
+  assert.equal(reuse({}, 12, '2026-27'), null);
+  assert.equal(decideYearsOfService({ nbaSeasons: 2, salarySiteCount: reuse()!.salarySiteCount }).yearsOfService, null);
 });
 
 test('NBA IDs: a known ID wins, a unique name matches, ambiguity returns null', () => {

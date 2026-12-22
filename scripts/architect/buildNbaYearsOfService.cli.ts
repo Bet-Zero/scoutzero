@@ -35,6 +35,7 @@ import {
   fetchRegularSeasons,
   loadNbaIndex,
   matchNbaId,
+  retainedSalaryCount,
 } from './nbaYearsOfService';
 
 const args = process.argv.slice(2);
@@ -68,7 +69,14 @@ const knownIds: Record<string, string> = existsSync(cachePath)
   ? JSON.parse(readFileSync(cachePath, 'utf8'))
   : {};
 
-type Previous = { playerId: string; nbaId: number | null; seasons?: string[] };
+type Previous = {
+  playerId: string;
+  nbaId: number | null;
+  seasons?: string[];
+  group?: string;
+  salarySiteCount?: number | null;
+  salarySiteCheckedAt?: string;
+};
 const previousFile =
   reusePath && existsSync(reusePath)
     ? (JSON.parse(readFileSync(reusePath, 'utf8')) as { throughSeason?: string; players: Previous[] })
@@ -170,7 +178,11 @@ for (const [i, subject] of subjects.entries()) {
     }
     await new Promise((resolve) => setTimeout(resolve, 700));
   }
-  const salarySiteCount = seasons ? subject.salarySiteCount(seasons) : null;
+  const supplied = seasons ? subject.salarySiteCount(seasons) : null;
+  const retained = seasons && supplied === null && subject.group === 'free-agent'
+    ? retainedSalaryCount(reused, nbaId, previousFile?.throughSeason, throughSeason)
+    : null;
+  const salarySiteCount = supplied ?? retained?.salarySiteCount ?? null;
   const possibleSeasons = nbaId && seasons
     ? possibleSeasonCount(transactions.get(nbaId) ?? [], seasons, windows)
     : null;
@@ -191,6 +203,7 @@ for (const [i, subject] of subjects.entries()) {
     salarySiteCount,
     possibleSeasons,
     ...decision,
+    ...(retained ? { salarySiteCheckedAt: retained.salarySiteCheckedAt } : {}),
   });
   if ((i + 1) % 50 === 0) console.error(`${i + 1}/${subjects.length}`);
 }
