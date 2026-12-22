@@ -21,6 +21,7 @@ vi.mock('@/firebaseConfig', () => ({
 }));
 
 import { applyWorldMutation } from '@/features/architect/utils/mutationPipeline';
+import { createCanonicalTeamTotalsSnapshot } from '@/features/architect/utils/capTotals/computeTeamCapTotals';
 import { getTeam } from '@/features/architect/utils/teamLoader';
 import { openBrowserSandbox } from '@/features/architect/workspace/browserSandbox';
 import {
@@ -114,6 +115,38 @@ describe('free-agent signings in the Sandbox', { timeout: 120_000 }, () => {
     // He is no longer a free agent: a second signing is refused.
     const again = await sign(store.scopeId, 'NYK', 'aaron_holiday', 'Full MLE', 1_000_000);
     expect(again.success).toBe(false);
+    expect(store.version.revision).toBe(1);
+  });
+
+  it('removes only the previous team’s live hold when another team signs the player', async () => {
+    const published = await loadSandboxStartWithEvidence();
+    const storage = createMemorySandboxStorage();
+    const open = () => openBrowserSandbox({
+      storage, sourceVersion: published.startId, loadStart: async () => published,
+      now: () => '2026-12-01T00:00:00.000Z',
+    });
+    let store = await open();
+    // The pool's last-team label says MIL, but PHX actually carries this hold.
+    const team = async (code: string) => getTeam(store.scopeId, code);
+    const before = await team('PHX');
+    const other = await team('MIL');
+    const salary = (snapshot: typeof before) =>
+      Number(createCanonicalTeamTotalsSnapshot(snapshot, 2027, { asOfDate: '2026-11-14' }).teamSalary);
+    expect(salary(before)).toBeGreaterThan(160_000_000);
+    const holds = (snapshot: typeof before) => snapshot.capHolds ?? [];
+    const playerId = 'amir_coffey';
+    expect(holds(before)).toContainEqual(expect.objectContaining({
+      playerId, season: '2026-27', amount: 2_449_421,
+    }));
+    const result = await sign(store.scopeId, 'POR', playerId, 'Full MLE', 5_000_000);
+    expect(result.error ?? null).toBeNull();
+    store = await open();
+    const after = await team('PHX');
+    // CBA2-C01.2 and .8: a signed veteran no longer counts as an unsigned free agent.
+    expect(salary(after)).toBe(salary(before) - 2_449_421);
+    expect(holds(after)).toEqual(holds(before).filter((row) => row.playerId !== playerId));
+    expect(salary(await team('MIL'))).toBe(salary(other));
+    expect((await team('POR')).roster).toContain(playerId);
     expect(store.version.revision).toBe(1);
   });
 

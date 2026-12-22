@@ -51,6 +51,31 @@ describe('resolveHardCapSnapshotOverlay — band label is not a hard cap', () =>
     expect(result.hardCapLevel).toBe('firstApron');
   });
 
+  it('keeps a triggered second-apron ceiling across repeated salary recomputations', () => {
+    const books = { firstApron: 209_015_000, secondApron: 221_686_000, apronTeamSalary: 217_225_506 };
+    const team = { hardCapped: true, hardCapLevel: 'secondApron' };
+    const prior = { hardCapLevel: 'firstApron', hardCapDetail: '1st Apron' };
+    const first = resolveHardCapSnapshotOverlay({ ...team, totals: prior }, books);
+    expect(first).toMatchObject({
+      isHardCapped: true, hardCapLevel: 'secondApron', hardCapRoom: 4_460_494,
+    });
+    expect(first.hardCapDetail).not.toBe('1st Apron');
+    expect(resolveHardCapSnapshotOverlay({ ...team, totals: { ...first } }, books)).toEqual(first);
+  });
+
+  it('keeps the first-apron limit for an explicit trigger or an ambiguous flag', () => {
+    const books = { ...lakersTotals, apronTeamSalary: 200_000_000 };
+    for (const team of [
+      { hardCapped: 1, hardCapLevel: 'secondApron' },
+      { hardCapped: true },
+      { hardCapped: true, totals: { hardCapLevel: 'secondApron' } },
+    ]) {
+      expect(resolveHardCapSnapshotOverlay(team, books)).toMatchObject({
+        isHardCapped: true, hardCapLevel: 'firstApron', hardCapRoom: -4_055_000,
+      });
+    }
+  });
+
   it('respects an explicit canonical isHardCapped flag', () => {
     const teamCapSheet = {
       totals: { isHardCapped: true, hardCapLevel: 'secondApron' },

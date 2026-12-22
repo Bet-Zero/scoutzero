@@ -12,6 +12,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 import {
   getTeam,
   getLeague,
+  getSigningHoldTeam,
   getPlayer,
   mergePlayerOverride,
 } from '@/features/architect/utils/teamLoader';
@@ -534,7 +535,16 @@ describe('Team Loader', () => {
           salaryCapYear: 2027, source: { evidenceCatalog: {} }, records: [],
           coverage: { completeRecordIds: [], needsInputRecordIds: [] },
         },
-        financial: { teams: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i, {}])) },
+        financial: {
+          teams: {
+            ...Object.fromEntries(Array.from({ length: 28 }, (_, i) => [i, {}])),
+            PHX: { capHolds: [{ playerId: 'fresh_agent', season: '2026-27' }] },
+            MIL: { capHolds: [
+              { playerId: 'fresh_agent', season: '2026-27', active: false },
+              { playerId: 'fresh_agent', season: '2026-27', isSigned: true },
+            ] },
+          },
+        },
         draft: {}, draftMetadata: {},
         freeAgents: [{
           id: 'fresh_agent', playerId: 'fresh_agent', lastTeam: null,
@@ -554,6 +564,8 @@ describe('Team Loader', () => {
           playerId: 'fresh_agent', bio: { yearsOfService: 2 },
         });
         await expect(getPlayer('published', 'LAL', 'lebron_james')).rejects.toThrow('this World');
+        expect(await getSigningHoldTeam('published', 'fresh_agent', '2026-27')).toBe('PHX');
+        expect(await getSigningHoldTeam('published', 'fresh_agent', '2027-28')).toBeNull();
         expect(fetchStart).toHaveBeenCalledTimes(1);
         expect(fetchStart).toHaveBeenCalledWith(
           `/api/architect/sandbox-start?snapshot=${snapshotId}`, { cache: 'force-cache' }

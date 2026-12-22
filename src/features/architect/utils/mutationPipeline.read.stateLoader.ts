@@ -8,9 +8,11 @@
  * Wave 48 Step 1: Lineage helpers extracted to submodule.
  */
 
+import { readArchitectString } from '@/features/architect/utils/architectFirestoreBoundary';
 import { readWorldDoc } from '@/features/architect/workspace/workspaceRegistry';
 import {
   getTeam,
+  getSigningHoldTeam,
   getPlayer,
   getLeague,
 } from '@/features/architect/utils/teamLoader';
@@ -1121,11 +1123,14 @@ export async function loadStateForMutation(
         getPlayer(worldId, teamCode, playerId),
       ])) as [LoadedMutationTeam, LoadedMutationPlayer];
 
-      // For RFA finalization, we may need to clean up the home team's incomingOfferSheets
-      const homeTeamCode = (player.teamCode || player.contract?.signingTeam) as
-        | string
-        | null
-        | undefined;
+      // Include the team carrying the unsigned player's hold even when the
+      // free agent has no current team or contract (CBA2-C01.8).
+      const homeTeamCode =
+        player.teamCode ||
+        readArchitectString(player.contract?.signingTeam) ||
+        (team.season
+          ? await getSigningHoldTeam(worldId, playerId, team.season)
+          : null);
       let homeTeam = null;
       let signingPriorTeamSnapshot = null;
       if (homeTeamCode && homeTeamCode !== teamCode) {
