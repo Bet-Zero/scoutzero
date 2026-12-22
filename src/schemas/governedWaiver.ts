@@ -131,6 +131,13 @@ export const GovernedWaiverLifecycleZ = z
     teamId: NonEmptyStringZ,
     playerId: NonEmptyStringZ,
     playerName: NonEmptyStringZ,
+    // A new waiver keeps the facts needed after the roster record is removed.
+    // Existing Worlds retain their original lifecycle and financial schedule.
+    serviceAtWaiver: z.number().int().nonnegative().nullable().optional(),
+    positionAtWaiver: NonEmptyStringZ.nullable().optional(),
+    birthdateAtWaiver: NonEmptyStringZ.nullable().optional(),
+    salaryAtWaiver: MoneyZ.nullable().optional(),
+    tradedFromTeam: NonEmptyStringZ.nullable().optional(),
     contractId: NonEmptyStringZ,
     path: GovernedWaiverPathZ,
     leagueReceivedAt: EasternInstantZ,

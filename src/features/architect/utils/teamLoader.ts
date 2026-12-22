@@ -19,7 +19,8 @@ import {
   loadWorldStartingFreeAgents,
   type WorldStartPin,
 } from '@/features/architect/workspace/sandboxStart';
-import { SANDBOX_FREE_AGENTS } from '@/features/architect/workspace/sandboxFreeAgentPool';
+import { hasGovernedWaiverTerminated } from './waivers/governedWaiverProjection';
+import { leagueWaivers, releasedPlayer, SANDBOX_FREE_AGENTS } from '@/features/architect/workspace/sandboxFreeAgentPool';
 import {
   sandboxCollection,
   sandboxDocument,
@@ -352,7 +353,7 @@ export async function getPlayer(
   const metadata = worldId && !sandbox ? await getWorldMetadata(worldId) : null;
   const pin = worldStartPin(metadata);
   if (worldId && (sandbox || pin)) {
-    return getSnapshotPlayer(worldId, teamCode, playerId, sandbox, pin);
+    return getSnapshotPlayer(worldId, teamCode, playerId, sandbox, pin, metadata?.asOfDate);
   }
 
   // Get base player
@@ -416,7 +417,8 @@ async function getSnapshotPlayer(
   teamCode: string,
   playerId: string,
   sandbox: ReturnType<typeof sandboxStoreForScope>,
-  pin: WorldStartPin | null
+  pin: WorldStartPin | null,
+  asOfDate?: string | null
 ): Promise<PlayerLike> {
   const teamPath = `teams/${teamCode}`;
   const [teamSnap, overrideSnap] = await Promise.all([
@@ -445,6 +447,44 @@ async function getSnapshotPlayer(
       )
     : null;
   if (!carried) {
+    // A stale selection must not sign an already-rostered player. Check the
+    // saved rosters and waiver records before consulting the immutable pool.
+    const snapshots = sandbox
+      ? await sandboxCollection(sandbox, 'teams')
+      : await getDocs(worldTeamsCol(worldId));
+    const teams = snapshots.docs.map((snapshot) => ({
+      ...readArchitectRecord(snapshot.data()), teamCode: snapshot.id,
+    }));
+    for (const input of teams) {
+      const current = readArchitectRecord(input);
+      for (const list of [current?.roster, current?.players]) {
+        if (!Array.isArray(list)) continue;
+        if (list.some((entry) => {
+          const row = readArchitectRecord(entry);
+          return (row?.playerId ?? row?.player_id ?? row?.id ?? entry) === playerId;
+        })) {
+          const scope = sandbox ? 'Sandbox' : 'World';
+          throw new Error(`Player ${playerId} is not on ${teamCode} in this ${scope}. He is already on ${input.teamCode}.`);
+        }
+      }
+    }
+    const waivers = leagueWaivers(teams).filter((entry) => entry.playerId === playerId);
+    const waiver = waivers.at(-1);
+    if (waiver) {
+      const date = sandbox ? (await getWorldMetadata(worldId)).asOfDate : asOfDate;
+      if (!hasGovernedWaiverTerminated(date, waiver.expiresAt)) {
+        throw new Error('This player is on waivers until ' + waiver.expiresAt + '.');
+      }
+      if (waivers.length > 1) {
+        throw new Error('Successive waivers need a verified set-off calculation.');
+      }
+      if (waiver.tradedFromTeam === teamCode ||
+          (waiver.teamId === teamCode && waiver.reacquisitionRestrictedUntil &&
+           !hasGovernedWaiverTerminated(date, waiver.reacquisitionRestrictedUntil))) {
+        throw new Error('This team cannot reacquire the waived player this season.');
+      }
+      return readPlayerDoc(releasedPlayer(waiver), playerId, 'saved waiver history');
+    }
     if (override) return override;
     const agentPath = `${SANDBOX_FREE_AGENTS}/${playerId}`;
     const agent = sandbox

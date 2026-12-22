@@ -114,7 +114,7 @@ export function applyGovernedSigningSetOff<
         'Waiver set-off needs exact overlapping Base Compensation and Minimum Salary inputs. No changes were saved.'
       );
     }
-    const minimum = rules.salaries.getMinimumForYOS(1);
+    const minimum = rules.salaries.getMinimumForYOS(lifecycle.serviceAtWaiver === 0 ? 0 : 1);
     newBaseCompensation += salary;
     applicableMinimumSalary += minimum;
     reduction += Math.floor(Math.max(salary - minimum, 0) / 2);

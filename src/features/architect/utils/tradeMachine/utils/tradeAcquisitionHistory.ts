@@ -7,7 +7,7 @@ import { isTwoWayTradePlayer } from './twoWayTradeSalary';
 /** Called only after apply-time validation, within the existing atomic team write. */
 export function recordTradeAcquisitions(input: {
   teamUpdates: readonly TradeTeamUpdate[];
-  movements: readonly { playerId: string; destinationTeamCode: string }[];
+  movements: readonly { playerId: string; sourceTeamCode?: string; destinationTeamCode: string }[];
   salaryMatchingPaths: readonly {
     teamCode: string;
     evaluation: TradeSalaryPathEvaluation;
@@ -64,6 +64,7 @@ export function recordTradeAcquisitions(input: {
       transactionId: input.transactionId,
       playerId: move.playerId,
       teamCode: move.destinationTeamCode,
+      ...(move.sourceTeamCode ? { sourceTeamCode: move.sourceTeamCode } : {}),
       acquiredAt: input.asOfDate,
       viaException: components[0].path !== 'ROOM',
     };

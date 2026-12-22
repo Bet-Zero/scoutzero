@@ -267,6 +267,7 @@ export type ArchitectDashboardCapSheet = DashboardBaseTeamCapSheet & {
 export type CapSheet = ArchitectDashboardCapSheet;
 
 export type CoordinatedWorldRosterBundle = {
+  waivers?: import('@/schemas/governedWaiver').GovernedWaiverLifecycle[];
   rosterIndex: Set<string> | null;
   playerOverrides: Record<string, ArchitectPlayer>;
 };

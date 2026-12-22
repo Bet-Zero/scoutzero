@@ -19,6 +19,10 @@ vi.mock('@/firebaseConfig', () => ({
 }));
 
 import { applyWorldMutation } from '@/features/architect/utils/mutationPipeline';
+import { updateWorldAsOfDate } from '@/features/architect/utils/worldManager';
+import {
+  availableFreeAgents, leagueWaivers, loadSandboxFreeAgents,
+} from '@/features/architect/workspace/sandboxFreeAgentPool';
 import { getPlayer, getTeam } from '@/features/architect/utils/teamLoader';
 import { loadWorldGovernedWaiverEntries } from '@/features/architect/utils/waivers/worldWaiverAuthority';
 import { openBrowserSandbox } from '@/features/architect/workspace/browserSandbox';
@@ -145,6 +149,88 @@ describe('waivers in the Sandbox', { timeout: 120_000 }, () => {
       waiveDate: RECEIVED_AT,
     });
     expect(store.version.revision).toBe(3);
+    await updateWorldAsOfDate(store.scopeId, '2026-11-17');
+    await expect(getPlayer(store.scopeId, 'BOS', 'sam_hauser')).rejects.toThrow(/cannot reacquire/);
+    await expect(getPlayer(store.scopeId, 'LAL', 'jake_laravia')).rejects.toThrow(/cannot reacquire/);
+  });
+
+  it('keeps waivers pending until expiry, then signs the released player with prior-team set-off', async () => {
+    const storage = createMemorySandboxStorage();
+    const open = () => openBrowserSandbox({
+      storage, loadStart: async () => start, now: () => '2026-11-30T00:00:00.000Z',
+    });
+    const store = await open();
+    const id = 'luka_garza';
+    const waived = await waive(store.scopeId, 'BOS', id,
+      'sz:luka-garza:july-8-2025:2025-26:2026-27:veteran-contract', 'standard');
+    expect(waived.error ?? null).toBeNull();
+    const original = await loadSandboxFreeAgents(store);
+    const waivers = leagueWaivers([await getTeam(store.scopeId, 'BOS')]);
+    const visible = (when: string) =>
+      availableFreeAgents(original, new Set(), waivers, when).some((row) => row.id === id);
+    expect(visible('2026-11-16T11:59:59-05:00')).toBe(false);
+    expect(visible('2026-11-16T12:00:00-05:00')).toBe(true);
+    expect(visible('2026-11-16')).toBe(false);
+    expect(visible('2026-11-17')).toBe(true);
+    await expect(getPlayer(store.scopeId, 'POR', id)).rejects.toThrow(/on waivers/);
+    await updateWorldAsOfDate(store.scopeId, '2026-11-17');
+    const reopened = await open();
+    expect(await getPlayer(reopened.scopeId, 'POR', id)).toMatchObject({
+      teamCode: 'BOS', bio: { yearsOfService: expect.any(Number) },
+    });
+    const signed = await applyWorldMutation({
+      userId: 'anonymous-visitor', worldId: reopened.scopeId, seasonId: '2026-27',
+      mutationType: 'signFreeAgent', operationId: 'sign-cleared-waiver',
+      payload: {
+        teamCode: 'POR', playerId: id, asOfDate: '2026-11-17', signedUsing: 'Full MLE',
+        contract: {
+          contractType: 'Standard', years: 1, contractYears: 1,
+          totalValue: 5_000_000, signedUsing: 'Full MLE',
+          salariesByYear: [{ season: '2026-27', salary: 5_000_000, capHit: 5_000_000, guaranteed: true }],
+        },
+      },
+    });
+    expect(signed.error ?? null).toBeNull();
+    const after = await open();
+    expect(await playerIds(after.scopeId, 'POR')).toContain(id);
+    expect(await deadCapFor(after.scopeId, 'BOS', id)).toMatchObject({
+      governedLifecycle: {
+        setOffStatus: 'applied-nba-signing',
+        setOffApplication: { signingTeamId: 'POR', reduction: 1_407_442 },
+      },
+    });
+    expect(availableFreeAgents(original, new Set([id]), waivers, '2026-11-17')
+      .some((row) => row.id === id)).toBe(false);
+    await expect(getPlayer(after.scopeId, 'LAL', id)).rejects.toThrow(/already on POR/);
+  });
+
+  it('applies the waiver first apron even on a veteran Minimum signing', async () => {
+    const store = await openReal();
+    const id = 'cj_mccollum';
+    const waived = await waive(store.scopeId, 'ATL', id,
+      'sz:cj-mccollum:june-22-2026:2026-27:2026-27:veteran-extension', 'standard');
+    expect(waived.error ?? null).toBeNull();
+    await updateWorldAsOfDate(store.scopeId, '2026-11-17');
+    // His terminated deal paid $21M, above the $15,044,000 full MLE.
+    const sign = (teamCode: string) => applyWorldMutation({
+      userId: 'anonymous-visitor', worldId: store.scopeId, seasonId: '2026-27',
+      mutationType: 'signFreeAgent', operationId: 'sign-cleared-' + teamCode,
+      payload: {
+        teamCode, playerId: id, asOfDate: '2026-11-17', signedUsing: 'Minimum',
+        contract: {
+          contractType: 'Standard', years: 1, contractYears: 1, yearsOfService: 13,
+          totalValue: 3_252_720, signedUsing: 'Minimum',
+          salariesByYear: [{ season: '2026-27', salary: 3_252_720, capHit: 2_055_261, guaranteed: true }],
+        },
+      },
+    });
+    const before = store.version.revision;
+    expect((await sign('NYK')).error).toMatch(/first apron/i);
+    expect(store.version.revision).toBe(before);
+    expect((await sign('POR')).error ?? null).toBeNull();
+    expect(await getTeam(store.scopeId, 'POR')).toMatchObject({
+      hardCapLevel: 'firstApron', hardCapTriggeredBy: 'waivedPlayer',
+    });
   });
 
   it('survives reload and chains with a trade', async () => {
