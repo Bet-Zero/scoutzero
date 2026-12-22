@@ -3,6 +3,7 @@ import { buildSimulationTeam } from '@/features/architect/utils/simulationFinanc
 import { minimumUpliftFor } from '@/features/architect/utils/simulationMinimumUplift';
 import {
   checkSimulationTpes,
+  assertSameSeasonHardCap,
   resolveSimulationHardCap,
 } from '@/features/architect/utils/simulationHardCap';
 import { simulationAssumptionsForWorld } from '@/features/architect/utils/simulationAssumptions';
@@ -104,6 +105,55 @@ function currentDraft() {
 }
 
 describe('direct current-season SIMULATION starting state', () => {
+  it('keeps a prior signing ceiling even on a later refresh without the signee', () => {
+    expect(() =>
+      assertSameSeasonHardCap('LAC', 'firstApron', 'firstApron')
+    ).not.toThrow();
+    expect(() => assertSameSeasonHardCap('LAC', 'firstApron', 'none')).toThrow(
+      'relax'
+    );
+    expect(() =>
+      assertSameSeasonHardCap('LAC', 'firstApron', 'secondApron')
+    ).toThrow('relax');
+    expect(() =>
+      assertSameSeasonHardCap('LAC', 'secondApron', 'firstApron')
+    ).not.toThrow();
+  });
+
+  it.each(['Mle', 'Biannual Exception'])(
+    'keeps %s use with the signing team after a trade',
+    (signedUsing) => {
+      const check = (
+        teamCode: string,
+        signingTeam: string,
+        signedByCurrentTeam?: boolean
+      ) =>
+        resolveSimulationHardCap({
+          teamCode,
+          season: SEASON,
+          sourceLabel: 'none',
+          apronTeamSalary: 185_000_000,
+          releaseDocs: {
+            player: {
+              contract: {
+                signedUsing,
+                signingTeam,
+                signedByCurrentTeam,
+                salariesByYear: [{ season: SEASON, salary: 14_000_000 }],
+              },
+            },
+          },
+        });
+
+      expect(check('DEN', 'LAC', false).signingTriggers).toEqual([]);
+      expect(() => check('LAC', 'LAC', true)).toThrow('but signed');
+      expect(() => check('DEN', 'UNK', false)).toThrow('but signed');
+      expect(() => check('DEN', 'LAC', true)).toThrow(
+        'inconsistent signing team'
+      );
+    }
+  );
+
   it('uses the current apron and MLE thresholds and counts only open TPE balances', () => {
     const args = {
       teamCode: 'AAA',

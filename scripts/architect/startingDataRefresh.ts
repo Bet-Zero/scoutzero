@@ -18,6 +18,12 @@ import { createHash } from 'node:crypto';
 import { parseTeamHtml } from '../../team-scrape/team-data/scripts/parse_team';
 import { buildMaintenanceTeam } from '../../team-scrape/shared/firestore_staging/scripts/stage_team';
 import { parsePlayer } from '../../player-scrape/contracts/scripts/parse_player';
+import {
+  assertSameSeasonHardCap,
+  contractSigningTeam,
+  readHardCapLabel,
+  signingHardCapTriggers,
+} from '../../src/features/architect/utils/simulationHardCap';
 import { buildSimulationTeam } from '../../src/features/architect/utils/simulationFinancialInputs';
 import { prepareSimulationFinancialBaseline } from '../../src/features/architect/utils/prepareSimulationFinancialBaseline';
 import {
@@ -365,6 +371,7 @@ export async function refreshTeams({
     const after = new Set((baseDoc.roster as string[]) ?? []);
     const deadBefore = new Set(((current.deadCap as Doc[]) ?? []).map((entry) => String(entry.playerId)));
     rebuilt[teamCode] = built.team as unknown as Json;
+    assertSameSeasonHardCap(teamCode, current.hardCapLevel, rebuilt[teamCode].hardCapLevel);
     reports.push({
       teamCode,
       joined: [...after].filter((playerId) => !before.has(playerId)).sort(),
@@ -377,6 +384,18 @@ export async function refreshTeams({
       pagesCollected: pages,
       staleCapHolds: staleHolds.map((hold) => hold.playerName),
     });
+  }
+
+  // A traded player's signing is no longer in the original team's roster
+  // check. Check the actual signer against the completed books, even when
+  // it was rebuilt after the destination or wasn't touched this run.
+  for (const observation of added) {
+    const doc = JSON.parse(observation.artifactContent) as Doc;
+    const signer = contractSigningTeam(doc, observation.teamId);
+    if (signer === observation.teamId) continue;
+    const triggers = signingHardCapTriggers({ [observation.playerId]: doc }, season);
+    if (triggers.length && readHardCapLabel((rebuilt[signer] ?? currentTeams[signer])?.hardCapLevel) !== 'firstApron')
+      throw new Error(`${signer}: missing first-apron hard cap after signing ${triggers.join(', ')}.`);
   }
 
   // The release holds the contracts of rostered players only, as the
