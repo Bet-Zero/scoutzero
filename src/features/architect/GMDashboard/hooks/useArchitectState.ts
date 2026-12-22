@@ -66,7 +66,8 @@ import { openBrowserSandbox } from '@/features/architect/workspace/browserSandbo
 import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
 import { sandboxStoreForScope } from '@/features/architect/workspace/workspaceRegistry';
 import { loadWorldStartingFreeAgents, worldStartPin } from '@/features/architect/workspace/sandboxStart';
-import { freeAgentRows, loadSandboxFreeAgents } from '@/features/architect/workspace/sandboxFreeAgentPool';
+import type { GovernedWaiverLifecycle } from '@/schemas/governedWaiver';
+import { availableFreeAgents, freeAgentRows, loadSandboxFreeAgents } from '@/features/architect/workspace/sandboxFreeAgentPool';
 import { resolveWorldLineageIdsFromMetadata } from '@/features/architect/utils/worldManager.readUtils';
 
 function deepClone<T>(obj: T): T {
@@ -112,6 +113,7 @@ export function useArchitectState({
     useState<boolean>(false);
   const [isUpdatingWorldAsOfDate, setIsUpdatingWorldAsOfDate] =
     useState<boolean>(false);
+  const [worldWaivers, setWorldWaivers] = useState<GovernedWaiverLifecycle[]>([]);
   const [worldRosterIndex, setWorldRosterIndex] = useState<Set<string> | null>(
     null
   );
@@ -318,6 +320,7 @@ export function useArchitectState({
     setIsUpdatingWorldAsOfDate,
     setWorldRosterIndex,
     setWorldPlayerOverrides,
+    setWorldWaivers,
     setFreeAgents,
     setIsLoading,
     setError,
@@ -613,7 +616,7 @@ export function useArchitectState({
   // A Sandbox lists its own free-agent pool; reloading its rosters (after a
   // move) reloads the pool too.
   useEffect(() => {
-    if (!worldId || !isSandboxScopeId(worldId)) return;
+    if (!worldId || !isSandboxScopeId(worldId) || !worldRosterIndex) return;
     let isCancelled = false;
     void Promise.resolve()
       .then(() => {
@@ -621,7 +624,9 @@ export function useArchitectState({
         return store ? loadSandboxFreeAgents(store) : [];
       })
       .then((pool) => {
-        if (!isCancelled) setFreeAgents(pool);
+        if (!isCancelled && worldRosterIndex) {
+          setFreeAgents(availableFreeAgents(pool, worldRosterIndex, worldWaivers, worldAsOfDate));
+        }
       })
       .catch((err) => {
         if (!isCancelled) {
@@ -634,14 +639,14 @@ export function useArchitectState({
     return () => {
       isCancelled = true;
     };
-  }, [worldId, worldRosterIndex]);
+  }, [worldId, worldRosterIndex, worldWaivers, worldAsOfDate]);
 
   useEffect(() => {
     if (worldId && isSandboxScopeId(worldId)) return;
     if (worldId) {
       if (savedPool?.worldId !== worldId || !worldRosterIndex) return;
       if (savedPool.agents !== null) {
-        setFreeAgents(savedPool.agents.filter((row) => !worldRosterIndex.has(String(row.id))));
+        setFreeAgents(availableFreeAgents(savedPool.agents, worldRosterIndex, worldWaivers, worldAsOfDate));
         return;
       }
     }
@@ -654,7 +659,7 @@ export function useArchitectState({
         worldRosterIndex
       )
     );
-  }, [worldAwarePlayers, currentYear, worldId, worldRosterIndex, savedPool]);
+  }, [worldAwarePlayers, currentYear, worldId, worldRosterIndex, savedPool, worldWaivers, worldAsOfDate]);
 
   // === Higher-level action functions ===
   const startLoad = useCallback(() => {

@@ -19,7 +19,8 @@ import {
   loadWorldStartingFreeAgents,
   type WorldStartPin,
 } from '@/features/architect/workspace/sandboxStart';
-import { SANDBOX_FREE_AGENTS } from '@/features/architect/workspace/sandboxFreeAgentPool';
+import { hasGovernedWaiverTerminated } from './waivers/governedWaiverProjection';
+import { leagueWaivers, releasedPlayer, SANDBOX_FREE_AGENTS } from '@/features/architect/workspace/sandboxFreeAgentPool';
 import {
   sandboxCollection,
   sandboxDocument,
@@ -342,7 +343,8 @@ export async function getLeague(worldId: string | null): Promise<TeamLike[]> {
 export async function getPlayer(
   worldId: string | null,
   teamCode: string,
-  playerId: string
+  playerId: string,
+  purpose?: 'signFreeAgent'
 ): Promise<PlayerLike> {
   if (!teamCode || !playerId) {
     throw new Error('teamCode and playerId are required');
@@ -352,7 +354,7 @@ export async function getPlayer(
   const metadata = worldId && !sandbox ? await getWorldMetadata(worldId) : null;
   const pin = worldStartPin(metadata);
   if (worldId && (sandbox || pin)) {
-    return getSnapshotPlayer(worldId, teamCode, playerId, sandbox, pin);
+    return getSnapshotPlayer(worldId, teamCode, playerId, sandbox, pin, metadata?.asOfDate, purpose);
   }
 
   // Get base player
@@ -416,7 +418,9 @@ async function getSnapshotPlayer(
   teamCode: string,
   playerId: string,
   sandbox: ReturnType<typeof sandboxStoreForScope>,
-  pin: WorldStartPin | null
+  pin: WorldStartPin | null,
+  asOfDate?: string | null,
+  purpose?: 'signFreeAgent'
 ): Promise<PlayerLike> {
   const teamPath = `teams/${teamCode}`;
   const [teamSnap, overrideSnap] = await Promise.all([
@@ -437,6 +441,9 @@ async function getSnapshotPlayer(
         readArchitectRecord(record?.bio)?.playerId;
       return id === playerId;
     });
+  if (carried && purpose === 'signFreeAgent') {
+    throw new Error(`This player is already on ${teamCode}. Reload the free-agent list.`);
+  }
   const override = overrideSnap.exists()
     ? readPlayerDoc(
         overrideSnap.data(),
@@ -445,6 +452,44 @@ async function getSnapshotPlayer(
       )
     : null;
   if (!carried) {
+    // A stale selection must not sign an already-rostered player. Check the
+    // saved rosters and waiver records before consulting the immutable pool.
+    const snapshots = sandbox
+      ? await sandboxCollection(sandbox, 'teams')
+      : await getDocs(worldTeamsCol(worldId));
+    const teams = snapshots.docs.map((snapshot) => ({
+      ...readArchitectRecord(snapshot.data()), teamCode: snapshot.id,
+    }));
+    for (const input of teams) {
+      const current = readArchitectRecord(input);
+      for (const list of [current?.roster, current?.players]) {
+        if (!Array.isArray(list)) continue;
+        if (list.some((entry) => {
+          const row = readArchitectRecord(entry);
+          return (row?.playerId ?? row?.player_id ?? row?.id ?? entry) === playerId;
+        })) {
+          const scope = sandbox ? 'Sandbox' : 'World';
+          throw new Error(`Player ${playerId} is not on ${teamCode} in this ${scope}. He is already on ${input.teamCode}.`);
+        }
+      }
+    }
+    const waivers = leagueWaivers(teams).filter((entry) => entry.playerId === playerId);
+    const waiver = waivers.at(-1);
+    if (waiver) {
+      const date = sandbox ? (await getWorldMetadata(worldId)).asOfDate : asOfDate;
+      if (!hasGovernedWaiverTerminated(date, waiver.expiresAt)) {
+        throw new Error('This player is on waivers until ' + waiver.expiresAt + '.');
+      }
+      if (waivers.length > 1) {
+        throw new Error('Successive waivers need a verified set-off calculation.');
+      }
+      if (waiver.tradedFromTeam === teamCode ||
+          (waiver.teamId === teamCode && waiver.reacquisitionRestrictedUntil &&
+           !hasGovernedWaiverTerminated(date, waiver.reacquisitionRestrictedUntil))) {
+        throw new Error('This team cannot reacquire the waived player this season.');
+      }
+      return readPlayerDoc(releasedPlayer(waiver), playerId, 'saved waiver history');
+    }
     if (override) return override;
     const agentPath = `${SANDBOX_FREE_AGENTS}/${playerId}`;
     const agent = sandbox
@@ -456,10 +501,39 @@ async function getSnapshotPlayer(
     const scope = sandbox ? 'Sandbox' : 'World';
     throw new Error(`Player ${playerId} is not on ${teamCode} in this ${scope}.`);
   }
-  return mergePlayerOverride(
+  const player = mergePlayerOverride(
     readPlayerDoc(carried, playerId, `architect_worlds/${worldId}/${teamPath}`),
     override
   );
+  return withPublishedService(player, serviceByPlayer(team), playerId);
+}
+
+// The initial contract rows include explicit zero for rookies with no
+// experience on their bio. Team writes retain players, not the source rows.
+function serviceByPlayer(team: UnknownRecord): Map<string, number> {
+  const services = new Map<string, number>();
+  if (Array.isArray(team.activeContracts)) {
+    for (const value of team.activeContracts) {
+      const row = readArchitectRecord(value);
+      const id = readArchitectString(row?.player_id ?? row?.playerId);
+      const years = row?.yearsOfService;
+      if (id && typeof years === 'number' && Number.isSafeInteger(years) && years >= 0) {
+        services.set(id, years);
+      }
+    }
+  }
+  return services;
+}
+
+function withPublishedService(
+  player: PlayerLike,
+  services: Map<string, number>,
+  id = readArchitectString(player.id ?? player.playerId ?? player.player_id ?? player.bio?.playerId)
+): PlayerLike {
+  const years = id && services.get(id);
+  return typeof years === 'number'
+    ? { ...player, bio: { ...player.bio, yearsOfService: years } }
+    : player;
 }
 
 /**
@@ -559,6 +633,10 @@ function readTeamDoc(
   worldLineage: readonly string[] = []
 ): TeamLike {
   const team = readArchitectTeam(value, context, fallbackTeamCode);
+  if (worldLineage.length && team.players && Array.isArray(team.activeContracts)) {
+    const services = serviceByPlayer(team);
+    team.players = team.players.map((player) => withPublishedService(player, services));
+  }
   if (team.hardCapLedger === null) return team;
   if (team.hardCapLedger !== undefined) {
     const parsedLedger = parsePersistedTradeHardCapLedger(team.hardCapLedger, {

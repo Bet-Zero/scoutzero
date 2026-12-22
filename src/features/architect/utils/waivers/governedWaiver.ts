@@ -57,6 +57,10 @@ export interface GovernedWaiverRequest {
   teamId: string;
   playerId: string;
   playerName: string;
+  serviceAtWaiver?: number | null;
+  positionAtWaiver?: string | null;
+  birthdateAtWaiver?: string | null;
+  tradedFromTeam?: string | null;
   contractId: string;
   worldAsOfDate: string;
   /** Salary Cap Year containing the Team Plan date and League receipt. */
@@ -804,6 +808,11 @@ export function decideGovernedWaiver(
     teamId: request.teamId,
     playerId: request.playerId,
     playerName: request.playerName,
+    serviceAtWaiver: request.serviceAtWaiver ?? null,
+    positionAtWaiver: request.positionAtWaiver ?? null,
+    birthdateAtWaiver: request.birthdateAtWaiver ?? null,
+    salaryAtWaiver: allRows.find(({ row }) => row.season === currentSeason)?.row.salary ?? null,
+    tradedFromTeam: request.tradedFromTeam ?? null,
     contractId: request.contractId,
     path: proposal.path,
     leagueReceivedAt: receiptAt,

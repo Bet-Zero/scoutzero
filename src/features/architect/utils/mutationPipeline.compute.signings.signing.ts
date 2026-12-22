@@ -851,6 +851,25 @@ export function computeSigningResult({
     ];
   }
 
+  // CBA2-A05.6: a salary above the full MLE on a contract terminated
+  // during this regular season also triggers the first apron, even when
+  // the new contract itself uses the Minimum exception.
+  const waiver = (currentState.homeTeam ?? team).deadCap?.find(
+    (entry) => entry.governedLifecycle?.playerId === playerId
+  )?.governedLifecycle;
+  let waiverApron: number | null = null;
+  if (
+    signingAuthority && waiver &&
+    minimumSigningSeasonDays(signingAuthority.worldDate, signingAuthority.salaryCapYear)?.inRegularSeason &&
+    minimumSigningSeasonDays(waiver.terminationAt, signingAuthority.salaryCapYear)?.inRegularSeason
+  ) {
+    const rules = getCapRulesForYear(signingAuthority.salaryCapYear);
+    if (waiver.salaryAtWaiver == null || !rules.exceptions.fullMLE) {
+      return { success: false, error: 'The prior salary and MLE are needed to check the first apron after waivers.' };
+    }
+    if (waiver.salaryAtWaiver > rules.exceptions.fullMLE) waiverApron = rules.cap.firstApron;
+  }
+
   const signingHardCapTrigger =
     consumedExceptionKey && getSigningHardCapTriggerMetadata(signingMechanism);
   if (signingHardCapTrigger) {
@@ -858,6 +877,13 @@ export function computeSigningResult({
     updatedTeam.hardCapLevel = signingHardCapTrigger.hardCapLevel;
     updatedTeam.hardCapReason = signingHardCapTrigger.hardCapReason;
     updatedTeam.hardCapTriggeredBy = signingHardCapTrigger.hardCapTriggeredBy;
+  }
+
+  if (waiverApron !== null && !signingHardCapTrigger) {
+    updatedTeam.hardCapped = 1;
+    updatedTeam.hardCapLevel = 'firstApron';
+    updatedTeam.hardCapReason = 'Signed a waived player whose prior salary exceeded the full MLE';
+    updatedTeam.hardCapTriggeredBy = 'waivedPlayer';
   }
 
   // Remove cap hold if player had one
@@ -913,6 +939,16 @@ export function computeSigningResult({
     toEndYear(seasonId),
     asOfDate
   ).totals;
+
+  if (waiverApron !== null) {
+    const projected = updatedTeam.totals?.apronTeamSalary;
+    if (typeof projected !== 'number' || projected > waiverApron) {
+      return {
+        success: false,
+        error: 'A player waived above the full MLE can only sign if the team stays within the first apron.',
+      };
+    }
+  }
 
   const teamUpdates: ArchitectMutationTeamUpdate[] = [
     { teamCode, team: updatedTeam },

@@ -114,7 +114,16 @@ export function applyGovernedSigningSetOff<
         'Waiver set-off needs exact overlapping Base Compensation and Minimum Salary inputs. No changes were saved.'
       );
     }
-    const minimum = rules.salaries.getMinimumForYOS(1);
+    // R05.7 distinguishes rookies from veterans. Legacy waivers can
+    // still use the team's verified player record when present.
+    const service = lifecycle.serviceAtWaiver === undefined
+      ? player.bio?.yearsOfService ?? player.bio?.experience ?? player.bio?.yearsExperience
+      : lifecycle.serviceAtWaiver;
+    if (typeof service !== 'number' || !Number.isSafeInteger(service) || service < 0) {
+      if (salary <= rules.salaries.getMinimumForYOS(0)) continue;
+      throw new Error('Waiver set-off needs verified years of service. No changes were saved.');
+    }
+    const minimum = rules.salaries.getMinimumForYOS(service === 0 ? 0 : 1);
     newBaseCompensation += salary;
     applicableMinimumSalary += minimum;
     reduction += Math.floor(Math.max(salary - minimum, 0) / 2);
