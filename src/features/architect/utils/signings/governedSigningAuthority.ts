@@ -1,4 +1,9 @@
-import { minimumSigningSeasonDays } from './minimumSigningProration';
+import {
+  datedSigningIssue,
+  isOrdinaryStandardContract,
+  minimumSigningSeasonDays,
+  signingServiceYears,
+} from './minimumSigningProration';
 import {
   getCanonicalExceptionAvailability,
   getCanonicalExceptionKeyForSigningMechanism,
@@ -211,12 +216,14 @@ export function resolveOrdinaryExceptionSigningProration(
 }
 
 export function resolveGovernedSigningAuthority({
+  player,
   team,
   contract,
   mechanism,
   worldDate,
   salaryCapYear,
 }: {
+  player?: unknown;
   team: ArchitectMutationTeamRecord;
   contract: ArchitectMutationContract | null | undefined;
   mechanism: string;
@@ -314,6 +321,13 @@ export function resolveGovernedSigningAuthority({
     reasons.push(exceptionProration.reason);
   }
   const signingDays = minimumSigningSeasonDays(exactDate, salaryCapYear);
+  const ordinary = isOrdinaryStandardContract(contract);
+  // The season/exception-only callers have no player. Both actual save
+  // stages supply the player read from this workspace, never the request.
+  if (player !== undefined && mechanism !== 'BIRD_RIGHTS') {
+    const issue = datedSigningIssue(contract, signingServiceYears(player), signingDays, salaryCapYear);
+    if (issue) reasons.push(issue);
+  }
   if (
     years > 1 &&
     ((mechanism === 'MINIMUM' && signingDays?.inRegularSeason) ||
@@ -376,8 +390,9 @@ export function resolveGovernedSigningAuthority({
       canonLeafIds: Object.freeze([
         ...GOVERNED_SIGNING_BASE_CANON_LEAVES,
         ...(METHOD_CANON_LEAVES[mechanism] || []),
-        ...(signingDays && signingDays.remaining < signingDays.total
-          ? ['CBA2-C19.13', 'CBA2-C19.14', 'CBA2-C19.16', 'CBA2-C19.17']
+        ...(ordinary && signingDays && signingDays.remaining < signingDays.total
+          ? ['CBA2-C19.13', 'CBA2-C19.14', 'CBA2-C19.16', 'CBA2-C19.17',
+            'CBA2-C01.1', 'CBA2-C08.2', 'CBA2-S01.5', 'CBA2-S01.7']
           : []),
         ...(exceptionProration ? ['CBA2-C13.3', 'CBA2-C13.5'] : []),
       ]),

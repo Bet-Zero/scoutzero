@@ -4,7 +4,13 @@
  * salary come from the team's rights history, never from the request, so a
  * caller cannot pick a richer route than the player qualifies for (C14.22).
  */
-import { minimumSigningSeasonDays, prorateSigningMinimum } from './minimumSigningProration';
+import {
+  futureSigningMinimumIssue,
+  futureSigningMinimums,
+  minimumSigningSeasonDays,
+  prorateSigningMinimum,
+} from './minimumSigningProration';
+import { minimumAnnualSalaryScale } from '../governedSeason/minimumAnnualSalaryScale';
 import { toSeasonCode } from '@/features/architect/utils/seasonFormat';
 import {
   createRightsEventLedger,
@@ -120,6 +126,7 @@ export function resolveBirdResignLimits({
         maxYears: number;
         raisePct: number;
         aboveCeilingNeeds: string | null;
+        futureMinimums?: number[];
       };
     } {
   if (ledgerInput == null) {
@@ -208,6 +215,7 @@ export function resolveBirdResignLimits({
       aboveCeilingNeeds = `Above ${dollars(ceiling)}, a Non-Bird re-sign of a restricted free agent needs his Qualifying Offer amount.`;
     }
   }
+  const days = minimumSigningSeasonDays(asOfDate, salaryCapYear);
   return {
     status: 'complete',
     limits: {
@@ -215,10 +223,8 @@ export function resolveBirdResignLimits({
       priorRegularSalary,
       // C19.14/.16 reduce the current salary floor only. C14.16 above
       // explicitly uses Minimum Annual Salary for the Non-Bird ceiling.
-      applicableMinimum: prorateSigningMinimum(
-        annualMinimum,
-        minimumSigningSeasonDays(asOfDate, salaryCapYear)
-      ),
+      applicableMinimum: prorateSigningMinimum(annualMinimum, days),
+      futureMinimums: futureSigningMinimums(days, salaryCapYear, annualMinimum),
       applicableMaximum,
       firstYearCeiling: ceiling,
       aboveCeilingNeeds,
@@ -307,6 +313,18 @@ export function resolveGovernedBirdResign({
       `First-year salary ${dollars(first)} is above the ${birdType} limit of ${dollars(ceiling)}.`
     );
   }
+  const days = minimumSigningSeasonDays(context.asOfDate, salaryCapYear);
+  if (days?.inRegularSeason) {
+    const twoYearAmount = minimumAnnualSalaryScale(salaryCapYear)?.[2]?.[0];
+    const reimbursed = rows.length === 1 && first === applicableMinimum && twoYearAmount
+      ? Math.min(first, prorateSigningMinimum(twoYearAmount, days))
+      : null;
+    if (rows.some((row) => row.capHit != null && row.capHit !== (reimbursed ?? row.salary))) {
+      reasons.push('The cap hit must reflect the salary and any one-season minimum reimbursement.');
+    }
+  }
+  const upcomingIssue = futureSigningMinimumIssue(exact, result.limits.futureMinimums);
+  if (upcomingIssue) reasons.push(upcomingIssue);
   if (first < applicableMinimum) {
     reasons.push(
       `First-year salary ${dollars(first)} is below his minimum of ${dollars(applicableMinimum)}.`

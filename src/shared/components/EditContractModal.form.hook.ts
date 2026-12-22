@@ -3,9 +3,11 @@ import {
   resolveBirdResignLimits,
 } from '@/features/architect/utils/signings/governedBirdResign';
 import { getCapRulesForYear } from '@/features/architect/utils/capRulesProfile';
-import { getYearsOfService } from '@/features/architect/utils/playerRulesProfile/minimumSalaryRules';
 import { resolveOrdinaryExceptionSigningProration } from '@/features/architect/utils/signings/governedSigningAuthority';
 import {
+  futureSigningMinimums,
+  SERVICE_NEEDED,
+  signingServiceYears,
   minimumSigningSeasonDays,
   prorateSigningMinimum,
 } from '@/features/architect/utils/signings/minimumSigningProration';
@@ -141,10 +143,7 @@ export const useEditContractModalForm = ({
       : null;
   const ordinaryExceptionTeam =
     ordinarySigningDate && selectedException !== 'Minimum' ? teamCapSheet : null;
-  const minimumYearsOfService =
-    !ordinarySigningDate || !player || player.yearsOfService === null
-      ? null
-      : player.yearsOfService ?? getYearsOfService(player);
+  const minimumYearsOfService = ordinarySigningDate ? signingServiceYears(player) : null;
 
   const playerId = String(
     player?.player_id || player?.id || player?.playerId || ''
@@ -182,6 +181,7 @@ export const useEditContractModalForm = ({
         birdRightsType: limits.birdType,
         canSignToMax: limits.birdType === 'Full Bird',
         minFirstYear: limits.applicableMinimum,
+        futureMinimums: limits.futureMinimums,
         maxFirstYear: limits.firstYearCeiling,
         maxYears: limits.maxYears,
         raisePct: limits.raisePct,
@@ -197,21 +197,20 @@ export const useEditContractModalForm = ({
     }
     if (!ordinarySigningDate) return guardrails;
     const days = minimumSigningSeasonDays(ordinarySigningDate, ACTION_YEAR);
-    if (days && minimumYearsOfService === null) {
+    if ((days?.inRegularSeason || selectedException === 'Minimum') && minimumYearsOfService === null) {
       return {
         ...guardrails,
-        signingBlockReason: 'Verified years of service are needed to determine the minimum salary.',
+        signingBlockReason: SERVICE_NEEDED,
       };
     }
-    const minimum = days && minimumYearsOfService !== null
-      ? prorateSigningMinimum(
-          getCapRulesForYear(ACTION_YEAR).salaries.getMinimumForYOS(minimumYearsOfService),
-          days
-        )
+    const annual = days && minimumYearsOfService !== null
+      ? getCapRulesForYear(ACTION_YEAR).salaries.getMinimumForYOS(minimumYearsOfService)
       : null;
-    const datedGuardrails = minimum === null ? guardrails : {
+    const minimum = annual === null ? null : prorateSigningMinimum(annual, days);
+    const datedGuardrails = annual === null || minimum === null ? guardrails : {
       ...guardrails,
       minFirstYear: Math.max(minimum, guardrails.qoAmount),
+      futureMinimums: futureSigningMinimums(days, ACTION_YEAR, annual),
     };
     if (selectedException === 'Minimum' && days && minimum !== null) {
       return {
