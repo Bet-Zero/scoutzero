@@ -8,6 +8,7 @@
  * Wave 48 Step 1: Lineage helpers extracted to submodule.
  */
 
+import { readArchitectString } from '@/features/architect/utils/architectFirestoreBoundary';
 import { readWorldDoc } from '@/features/architect/workspace/workspaceRegistry';
 import {
   getTeam,
@@ -80,6 +81,7 @@ import {
   getSnapshotRosterMembership,
   getSnapshotPlayersMembership,
   getSnapshotCapHoldMembership,
+  getSigningHoldTeam,
 } from './mutationPipeline.read.stateLoader.lineage';
 
 import type {
@@ -1118,25 +1120,26 @@ export async function loadStateForMutation(
         });
       const [team, player] = (await Promise.all([
         getTeam(worldId, teamCode),
-        getPlayer(worldId, teamCode, playerId),
+        getPlayer(worldId, teamCode, playerId, 'signFreeAgent'),
       ])) as [LoadedMutationTeam, LoadedMutationPlayer];
 
-      // For RFA finalization, we may need to clean up the home team's incomingOfferSheets
-      const homeTeamCode = (player.teamCode || player.contract?.signingTeam) as
-        | string
-        | null
-        | undefined;
+      // Include the team carrying the unsigned player's hold even when the
+      // free agent has no current team or contract (CBA2-C01.8).
+      const homeTeamCode =
+        player.teamCode ||
+        readArchitectString(player.contract?.signingTeam) ||
+        (await getSigningHoldTeam(worldId, playerId));
       let homeTeam = null;
       let signingPriorTeamSnapshot = null;
       if (homeTeamCode && homeTeamCode !== teamCode) {
-        const [loadedHomeTeam, priorSnapshots] = await Promise.all([
-          getTeam(worldId, homeTeamCode),
-          loadGovernedPlayerOperationSnapshotReceipts({
-            worldId,
-            teamCode: String(homeTeamCode),
-            playerId: String(playerId),
-          }),
-        ]);
+        // Capture the commit precondition first, as for the signing team.
+        // A concurrent edit after this point must stop the entire signing.
+        const priorSnapshots = await loadGovernedPlayerOperationSnapshotReceipts({
+          worldId,
+          teamCode: homeTeamCode,
+          playerId: String(playerId),
+        });
+        const loadedHomeTeam = await getTeam(worldId, homeTeamCode);
         homeTeam = toCurrentStateTeam(
           loadedHomeTeam as MutationCurrentStateOfferSheetTeamIngress | null,
           'offerSheetMirror',

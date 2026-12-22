@@ -13,6 +13,7 @@ import {
   getWorldMetadata,
   updateWorldAsOfDate,
 } from '@/features/architect/utils/worldManager';
+import { leagueWaivers } from '@/features/architect/workspace/sandboxFreeAgentPool';
 import { getLeague } from '@/features/architect/utils/teamLoader';
 import { addDaysToIsoDate } from './useArchitectState.helpers';
 import type {
@@ -44,6 +45,7 @@ export type UseWorldLoaderParams = {
   setWorldMetadataLoading: (v: boolean) => void;
   setIsUpdatingWorldAsOfDate: (v: boolean) => void;
   setWorldRosterIndex: (v: Set<string> | null) => void;
+  setWorldWaivers: (v: NonNullable<CoordinatedWorldRosterBundle['waivers']>) => void;
   setWorldPlayerOverrides: (v: Record<string, ArchitectPlayer>) => void;
   setFreeAgents: (v: FreeAgent[]) => void;
   setIsLoading: (v: boolean) => void;
@@ -98,6 +100,7 @@ export function useWorldLoader(params: UseWorldLoaderParams): UseWorldLoaderResu
     setIsUpdatingWorldAsOfDate,
     setWorldRosterIndex,
     setWorldPlayerOverrides,
+    setWorldWaivers,
     setFreeAgents,
     setIsLoading,
     setError,
@@ -162,8 +165,9 @@ export function useWorldLoader(params: UseWorldLoaderParams): UseWorldLoaderResu
     (rosterBundle: CoordinatedWorldRosterBundle | null | undefined) => {
       setWorldRosterIndex(rosterBundle?.rosterIndex ?? null);
       setWorldPlayerOverrides(rosterBundle?.playerOverrides ?? {});
+      setWorldWaivers(rosterBundle?.waivers ?? []);
     },
-    [setWorldRosterIndex, setWorldPlayerOverrides]
+    [setWorldRosterIndex, setWorldPlayerOverrides, setWorldWaivers]
   );
 
   const mergeWorldMetadataSnapshots = useCallback(
@@ -278,7 +282,7 @@ export function useWorldLoader(params: UseWorldLoaderParams): UseWorldLoaderResu
           });
         });
 
-        return { rosterIndex: nextIndex, playerOverrides: nextOverrides };
+        return { rosterIndex: nextIndex, playerOverrides: nextOverrides, waivers: leagueWaivers(league) };
       } catch (error) {
         console.warn('Failed to load world roster index:', error);
         return { rosterIndex: null, playerOverrides: {} };

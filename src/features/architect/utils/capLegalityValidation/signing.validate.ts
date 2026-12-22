@@ -7,6 +7,10 @@
  */
 
 import {
+  datedMinimumContract,
+  datedSigningIssue,
+  isOrdinaryStandardContract,
+  signingServiceYears,
   minimumSigningSeasonDays,
   prorateSigningMinimum,
 } from '@/features/architect/utils/signings/minimumSigningProration';
@@ -570,10 +574,12 @@ export function validateSigning({
 
   // 1. Roster size check
   const currentStandardRoster = countStandardRoster(players);
-  const isTwoWay = getNormalizedContractType(contract) === 'two-way';
+  const contractType = getNormalizedContractType(contract);
+  const isTwoWay = contractType === 'two-way';
   const signingMechanism = resolveSigningMechanism(contract, signedUsing);
   const signingContractYears = getContractYears(contract);
-  const signingYearsOfService = getMutationYearsOfService(player);
+  const verifiedYears = signingServiceYears(player);
+  const signingYearsOfService = verifiedYears ?? getMutationYearsOfService(player);
   const signingPlayerBio = asRecordLike(player?.bio);
   const signingPlayerAge = toFiniteNumber(
     signingPlayerBio?.age ?? player?.age,
@@ -584,13 +590,20 @@ export function validateSigning({
     signingYearsOfService === 0 &&
     !signingPlayerHasDraftYear &&
     signingPlayerAge >= 25;
+  const minimumSigningDays =
+    isOrdinaryStandardContract(contract) || signingMechanism === 'MINIMUM'
+      ? minimumSigningSeasonDays(asOfDate, year)
+      : null;
   const minimumReimbursementApplies =
-    signingMechanism === 'MINIMUM' &&
+    (signingMechanism === 'MINIMUM' ||
+      !!datedMinimumContract(contract, verifiedYears, minimumSigningDays, year)) &&
     signingContractYears === 1 &&
     !isSigningYosUnreliable &&
     signingYearsOfService >= 3;
-  const minimumSigningDays =
-    signingMechanism === 'MINIMUM' ? minimumSigningSeasonDays(asOfDate, year) : null;
+  if (!governedBirdRoute) {
+    const issue = datedSigningIssue(contract, verifiedYears, minimumSigningDays, year);
+    if (issue) violations.push({ rule: 'min_salary_violation', message: issue, severity: 'error' });
+  }
   const firstYearMinimum = (yearsOfService: number) =>
     prorateSigningMinimum(rules.salaries.getMinimumForYOS(yearsOfService), minimumSigningDays);
   const minimumTeamCharge = !isSigningYosUnreliable
@@ -663,7 +676,7 @@ export function validateSigning({
 
     if (Number.isFinite(firstYearSalary)) {
       // Get player's years of service - defaults to 0 (rookie) if not found
-      const yos = getMutationYearsOfService(player);
+      const yos = signingYearsOfService;
       const minSalary = firstYearMinimum(yos);
 
       // Check if first-year salary is below minimum
@@ -815,7 +828,7 @@ export function validateSigning({
       if (signingMechanism === 'MINIMUM') {
         // MINIMUM mechanism: salary must be EXACTLY at minimum (not above)
         // This enforces "minimum exception" means minimum salary, not just "at least minimum"
-        const yos = getMutationYearsOfService(player);
+        const yos = signingYearsOfService;
         const minSalary = firstYearMinimum(yos);
 
         if (!isSigningYosUnreliable && firstYearSalary > minSalary) {
@@ -1053,7 +1066,7 @@ export function validateSigning({
         getFirstYearAmounts(contract);
 
       if (firstYearSalary !== null) {
-        const yos = getMutationYearsOfService(player);
+        const yos = signingYearsOfService;
         const minSalary = firstYearMinimum(yos);
 
         // Block if salary is above minimum while team is at/above second apron

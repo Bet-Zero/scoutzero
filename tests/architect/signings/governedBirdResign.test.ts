@@ -29,9 +29,14 @@ function resolve(
     birthdate = '1995-01-01',
     options = {},
     eaps,
-  }: { birthdate?: string; options?: Record<number, string>; eaps?: 'missing' } = {}
+    asOfDate = RIGHTS_FIXTURE_AS_OF_DATE,
+    priorSalary = 10_000_000,
+  }: { asOfDate?: string; priorSalary?: number; birthdate?: string; options?: Record<number, string>; eaps?: 'missing' } = {}
 ) {
-  const event = makeRightsEstablishedEvent({ qualifiedSeasons });
+  const event = makeRightsEstablishedEvent({
+    qualifiedSeasons,
+    amountOverrides: { 'prior-regular-salary': priorSalary },
+  });
   if (eaps === 'missing') {
     event.amountRecords = event.amountRecords.filter(
       (row) => row.kind !== 'estimated-average-player-salary'
@@ -42,7 +47,7 @@ function resolve(
     worldId: RIGHTS_FIXTURE_WORLD_ID,
     teamId: RIGHTS_FIXTURE_TEAM_ID,
     playerId: RIGHTS_FIXTURE_PLAYER_ID,
-    asOfDate: RIGHTS_FIXTURE_AS_OF_DATE,
+    asOfDate,
     salaryCapYear: RIGHTS_FIXTURE_SALARY_CAP_YEAR,
     birthdate,
     contract: {
@@ -103,6 +108,25 @@ describe('Bird re-sign limits', () => {
     expect(reasons(resolve(1, [12_000_001]))[0]).toMatch(/above the Non-Bird limit of \$12,000,000/);
     expect(reasons(resolve(1, [12_000_000, 12_600_001]))[0]).toMatch(/more than 5%/);
     expect(reasons(resolve(1, Array(5).fill(5_000_000)))[0]).toMatch(/at most 4 seasons/);
+  });
+
+  it('prorates only the Non-Bird floor after opening day, keeping the annual 120% alternative', () => {
+    const terms = { asOfDate: '2026-12-22', priorSalary: 1_000_000 };
+    // 111 of 174 days remain. The annual minimum in this history is $1.5M.
+    expect(resolve(1, [956_897], terms)).toMatchObject({
+      status: 'complete',
+      resign: { applicableMinimum: 956_897, firstYearCeiling: 1_800_000 },
+    });
+    expect(reasons(resolve(1, [956_896], terms))[0]).toMatch(/below his minimum/);
+    expect(reasons(resolve(1, [1_800_001], terms))[0]).toMatch(/above the Non-Bird limit/);
+  });
+
+  it('keeps the minimum of two non-option seasons specific to Early Bird', () => {
+    // General option eligibility is checked separately from the Bird terms.
+    for (const seasons of [1, 3]) {
+      const result = resolve(seasons, [5_000_000], { options: { 0: 'PO' } });
+      expect(reasons(result).join(' ')).not.toMatch(/Early Bird/);
+    }
   });
 
   it('refuses below the minimum, misplaced options and bonuses', () => {

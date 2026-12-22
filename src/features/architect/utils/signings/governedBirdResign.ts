@@ -4,6 +4,13 @@
  * salary come from the team's rights history, never from the request, so a
  * caller cannot pick a richer route than the player qualifies for (C14.22).
  */
+import {
+  futureSigningMinimumIssue,
+  futureSigningMinimums,
+  minimumSigningSeasonDays,
+  prorateSigningMinimum,
+} from './minimumSigningProration';
+import { minimumAnnualSalaryScale } from '../governedSeason/minimumAnnualSalaryScale';
 import { toSeasonCode } from '@/features/architect/utils/seasonFormat';
 import {
   createRightsEventLedger,
@@ -92,25 +99,36 @@ function currentAmount(
   return rows.length === 1 ? money(rows[0].amount) : null;
 }
 
-export function resolveGovernedBirdResign({
-  ledger: ledgerInput,
-  worldId,
-  teamId,
-  playerId,
-  asOfDate,
-  salaryCapYear,
-  contract,
-  birthdate,
-}: {
+type BirdResignContext = {
   ledger: unknown;
   worldId: string;
   teamId: string;
   playerId: string;
   asOfDate: string;
   salaryCapYear: number;
-  contract: ArchitectMutationContract | null | undefined;
-  birthdate?: unknown;
-}): GovernedBirdResignResult {
+};
+
+/** Shared limits for the offer form and the independent check at signing.
+ * Higher Early Bird or RFA amounts can require an additional source fact. */
+export function resolveBirdResignLimits({
+  ledger: ledgerInput,
+  worldId,
+  teamId,
+  playerId,
+  asOfDate,
+  salaryCapYear,
+}: BirdResignContext):
+  | { status: 'needs-input' | 'blocked'; reasons: readonly string[] }
+  | {
+      status: 'complete';
+      limits: Omit<GovernedBirdResign, 'canonLeafIds' | 'signedUsing'> & {
+        minYears: number;
+        maxYears: number;
+        raisePct: number;
+        aboveCeilingNeeds: string | null;
+        futureMinimums?: number[];
+      };
+    } {
   if (ledgerInput == null) {
     return {
       status: 'needs-input',
@@ -162,15 +180,85 @@ export function resolveGovernedBirdResign({
 
   const birdType = projection.signingBirdType;
   const priorRegularSalary = currentAmount(root, 'prior-regular-salary', salaryCapYear);
-  const applicableMinimum = currentAmount(root, 'applicable-minimum-salary', salaryCapYear);
+  const annualMinimum = currentAmount(root, 'applicable-minimum-salary', salaryCapYear);
   const applicableMaximum = currentAmount(root, 'applicable-maximum-salary', salaryCapYear);
-  if (priorRegularSalary === null || applicableMinimum === null || applicableMaximum === null) {
+  if (priorRegularSalary === null || annualMinimum === null || applicableMaximum === null) {
     return {
       status: 'needs-input',
       reasons: ['The rights history lacks his prior salary, minimum or maximum for this season.'],
     };
   }
 
+  // First-year ceiling.
+  let ceiling: number;
+  let aboveCeilingNeeds: string | null = null;
+  if (birdType === 'Full Bird') {
+    ceiling = applicableMaximum;
+  } else if (birdType === 'Early Bird') {
+    // (A) 175% of prior Regular Salary. (B) 105% of the prior season's
+    // Average Player Salary is not recorded, so above (A) needs that figure.
+    ceiling = Math.min(applicableMaximum, Math.floor((priorRegularSalary * 7) / 4));
+    if (ceiling < applicableMaximum) {
+      aboveCeilingNeeds = `Above ${dollars(ceiling)} (175% of his prior salary), an Early Bird re-sign needs last season's Average Player Salary, which is not recorded yet.`;
+    }
+  } else {
+    // (A) 120% of prior Regular Salary, (B) 120% of the minimum, (C) the
+    // Qualifying Offer. The Qualifying Offer amount is not read here.
+    ceiling = Math.min(
+      applicableMaximum,
+      Math.max(
+        Math.floor((priorRegularSalary * 6) / 5),
+        Math.floor((annualMinimum * 6) / 5)
+      )
+    );
+    if (projection.freeAgentStatus === 'RFA' && ceiling < applicableMaximum) {
+      aboveCeilingNeeds = `Above ${dollars(ceiling)}, a Non-Bird re-sign of a restricted free agent needs his Qualifying Offer amount.`;
+    }
+  }
+  const days = minimumSigningSeasonDays(asOfDate, salaryCapYear);
+  return {
+    status: 'complete',
+    limits: {
+      birdType,
+      priorRegularSalary,
+      // C19.14/.16 reduce the current salary floor only. C14.16 above
+      // explicitly uses Minimum Annual Salary for the Non-Bird ceiling.
+      applicableMinimum: prorateSigningMinimum(annualMinimum, days),
+      futureMinimums: futureSigningMinimums(days, salaryCapYear, annualMinimum),
+      applicableMaximum,
+      firstYearCeiling: ceiling,
+      aboveCeilingNeeds,
+      minYears: birdType === 'Early Bird' ? 2 : 1,
+      maxYears: birdType === 'Full Bird' ? 5 : 4,
+      raisePct: birdType === 'Non-Bird' ? 0.05 : 0.08,
+      rightsLedgerId: projection.ledgerReference.ledgerId,
+      rightsLedgerVersion: projection.ledgerReference.ledgerVersion,
+      rightsEventIds: projection.consumedEventIds,
+    },
+  };
+}
+
+/** C14.12/.15/.18 use the first salary for both raises and cuts.
+ * Whole dollars, with the rate expressed as an exact fraction. */
+export function birdAnnualChangeLimit(first: number, raisePct: number) {
+  return raisePct === 0.05 ? Math.floor(first / 20) : Math.floor((first * 2) / 25);
+}
+
+export function resolveGovernedBirdResign({
+  contract,
+  birthdate,
+  ...context
+}: BirdResignContext & {
+  contract: ArchitectMutationContract | null | undefined;
+  birthdate?: unknown;
+}): GovernedBirdResignResult {
+  const result = resolveBirdResignLimits(context);
+  if (result.status !== 'complete') return result;
+  const { salaryCapYear } = context;
+  const {
+    birdType, minYears, maxYears, raisePct, aboveCeilingNeeds,
+    firstYearCeiling: ceiling, applicableMinimum, applicableMaximum,
+  } = result.limits;
   const reasons: string[] = [];
   const leaves = new Set<string>(['CBA2-C14.22', ...ROUTE_LEAVES[birdType]]);
   const rows = Array.isArray(contract?.salariesByYear) ? contract.salariesByYear : [];
@@ -210,69 +298,44 @@ export function resolveGovernedBirdResign({
   const nonOptionSeasons = rows.length - optionIndexes.length;
 
   // Length: C14.11 (5), C14.14 (2 to 4, option year not counted toward 2), C14.17 (4).
-  const maxSeasons = birdType === 'Full Bird' ? 5 : 4;
-  if (rows.length > maxSeasons) {
-    reasons.push(`A ${birdType} re-sign can cover at most ${maxSeasons} seasons.`);
+  if (rows.length > maxYears) {
+    reasons.push(`A ${birdType} re-sign can cover at most ${maxYears} seasons.`);
   }
-  if (birdType === 'Early Bird' && nonOptionSeasons < 2) {
+  if (birdType === 'Early Bird' && nonOptionSeasons < minYears) {
     reasons.push('An Early Bird re-sign must cover at least two seasons, not counting an option year.');
   }
 
-  // First-year ceiling.
-  let ceiling: number;
-  if (birdType === 'Full Bird') {
-    ceiling = applicableMaximum;
-  } else if (birdType === 'Early Bird') {
-    // (A) 175% of prior Regular Salary. (B) 105% of the prior season's
-    // Average Player Salary is not recorded, so above (A) needs that figure.
-    ceiling = Math.min(applicableMaximum, Math.floor((priorRegularSalary * 7) / 4));
-    if (first > ceiling && first <= applicableMaximum) {
-      return {
-        status: 'needs-input',
-        reasons: [
-          `Above ${dollars(ceiling)} (175% of his prior salary), an Early Bird re-sign needs last season's Average Player Salary, which is not recorded yet.`,
-        ],
-      };
-    }
-  } else {
-    // (A) 120% of prior Regular Salary, (B) 120% of the minimum, (C) the
-    // Qualifying Offer. The Qualifying Offer amount is not read here.
-    ceiling = Math.min(
-      applicableMaximum,
-      Math.max(
-        Math.floor((priorRegularSalary * 6) / 5),
-        Math.floor((applicableMinimum * 6) / 5)
-      )
-    );
-    if (projection.freeAgentStatus === 'RFA' && first > ceiling && first <= applicableMaximum) {
-      return {
-        status: 'needs-input',
-        reasons: [
-          `Above ${dollars(ceiling)}, a Non-Bird re-sign of a restricted free agent needs his Qualifying Offer amount.`,
-        ],
-      };
-    }
+  if (aboveCeilingNeeds && first > ceiling && first <= applicableMaximum) {
+    return { status: 'needs-input', reasons: [aboveCeilingNeeds] };
   }
   if (first > ceiling) {
     reasons.push(
       `First-year salary ${dollars(first)} is above the ${birdType} limit of ${dollars(ceiling)}.`
     );
   }
+  const days = minimumSigningSeasonDays(context.asOfDate, salaryCapYear);
+  if (days?.inRegularSeason) {
+    const twoYearAmount = minimumAnnualSalaryScale(salaryCapYear)?.[2]?.[0];
+    const reimbursed = rows.length === 1 && first === applicableMinimum && twoYearAmount
+      ? Math.min(first, prorateSigningMinimum(twoYearAmount, days))
+      : null;
+    if (rows.some((row) => row.capHit != null && row.capHit !== (reimbursed ?? row.salary))) {
+      reasons.push('The cap hit must reflect the salary and any one-season minimum reimbursement.');
+    }
+  }
+  const upcomingIssue = futureSigningMinimumIssue(exact, result.limits.futureMinimums);
+  if (upcomingIssue) reasons.push(upcomingIssue);
   if (first < applicableMinimum) {
     reasons.push(
       `First-year salary ${dollars(first)} is below his minimum of ${dollars(applicableMinimum)}.`
     );
   }
 
-  // Annual change: each season may rise or fall by at most 8% (5% Non-Bird)
-  // of the first-year salary (C14.12/.15/.18).
-  const rate = birdType === 'Non-Bird' ? 0.05 : 0.08;
-  // Whole-dollar math: 8% = 2/25, 5% = 1/20 (no decimal rounding at the edge).
-  const step = birdType === 'Non-Bird' ? Math.floor(first / 20) : Math.floor((first * 2) / 25);
+  const step = birdAnnualChangeLimit(first, raisePct);
   exact.slice(1).forEach((salary, index) => {
     if (Math.abs(salary - exact[index]) > step) {
       reasons.push(
-        `Season ${index + 2} changes salary by more than ${Math.round(rate * 100)}% of the first year (${dollars(step)}).`
+        `Season ${index + 2} changes salary by more than ${Math.round(raisePct * 100)}% of the first year (${dollars(step)}).`
       );
     }
   });
@@ -307,12 +370,12 @@ export function resolveGovernedBirdResign({
       birdType,
       signedUsing: SIGNED_USING[birdType],
       firstYearCeiling: ceiling,
-      priorRegularSalary,
+      priorRegularSalary: result.limits.priorRegularSalary,
       applicableMinimum,
       applicableMaximum,
-      rightsLedgerId: projection.ledgerReference.ledgerId,
-      rightsLedgerVersion: projection.ledgerReference.ledgerVersion,
-      rightsEventIds: projection.consumedEventIds,
+      rightsLedgerId: result.limits.rightsLedgerId,
+      rightsLedgerVersion: result.limits.rightsLedgerVersion,
+      rightsEventIds: result.limits.rightsEventIds,
       canonLeafIds: Object.freeze([...leaves]),
     }),
   };

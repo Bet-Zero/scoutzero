@@ -4,11 +4,14 @@
  */
 
 import {
+  datedMinimumContract,
+  signingServiceYears,
   minimumSigningSeasonDays,
   prorateSigningMinimum,
 } from '@/features/architect/utils/signings/minimumSigningProration';
 import { minimumUpliftPlayerReference } from '@/features/architect/utils/tradeMachine/utils/tradeMinimumUplift';
 import { hasPendingSeasonTaxBaseline } from './signings/pendingTaxBaseline';
+import { isSigningCapHold } from '@/features/architect/utils/capHolds';
 import { toEndYear } from '@/features/architect/utils/seasonFormat';
 import { normalizeContractForWorld } from '@/features/architect/utils/contractNormalization';
 import {
@@ -316,10 +319,7 @@ export function appendSigningSalaryBookAdjustments({
     }
   }
   const rawYearsOfService =
-    player.bio?.yearsExperience ??
-    player.bio?.experience ??
-    // A Sandbox free agent stores the league's count here (sandboxFreeAgents).
-    player.bio?.yearsOfService ??
+    signingServiceYears(player) ??
     player.contract?.birdRights?.yearsOfService ??
     (typeof player.birdRights === 'object'
       ? player.birdRights?.yearsOfService
@@ -341,7 +341,11 @@ export function appendSigningSalaryBookAdjustments({
     return 'Minimum signing needs exact nonnegative years of service before Apron Team Salary and Tax Salary can be governed.';
   }
   const receivesMinimumUplift =
-    mechanism === 'MINIMUM' &&
+    (mechanism === 'MINIMUM' || !!datedMinimumContract(
+      contract, yearsOfService,
+      minimumSigningSeasonDays(authority.worldDate, authority.salaryCapYear),
+      authority.salaryCapYear
+    )) &&
     yearsOfService !== null &&
     yearsOfService <= 1 &&
     contractYears === 1;
@@ -673,6 +677,7 @@ export function computeSigningResult({
   }
   const governedSigning = governedMode
     ? resolveGovernedSigningAuthority({
+        player,
         team,
         contract,
         mechanism: signingMechanism,
@@ -846,6 +851,25 @@ export function computeSigningResult({
     ];
   }
 
+  // CBA2-A05.6: a salary above the full MLE on a contract terminated
+  // during this regular season also triggers the first apron, even when
+  // the new contract itself uses the Minimum exception.
+  const waiver = (currentState.homeTeam ?? team).deadCap?.find(
+    (entry) => entry.governedLifecycle?.playerId === playerId
+  )?.governedLifecycle;
+  let waiverApron: number | null = null;
+  if (
+    signingAuthority && waiver &&
+    minimumSigningSeasonDays(signingAuthority.worldDate, signingAuthority.salaryCapYear)?.inRegularSeason &&
+    minimumSigningSeasonDays(waiver.terminationAt, signingAuthority.salaryCapYear)?.inRegularSeason
+  ) {
+    const rules = getCapRulesForYear(signingAuthority.salaryCapYear);
+    if (waiver.salaryAtWaiver == null || !rules.exceptions.fullMLE) {
+      return { success: false, error: 'The prior salary and MLE are needed to check the first apron after waivers.' };
+    }
+    if (waiver.salaryAtWaiver > rules.exceptions.fullMLE) waiverApron = rules.cap.firstApron;
+  }
+
   const signingHardCapTrigger =
     consumedExceptionKey && getSigningHardCapTriggerMetadata(signingMechanism);
   if (signingHardCapTrigger) {
@@ -853,6 +877,13 @@ export function computeSigningResult({
     updatedTeam.hardCapLevel = signingHardCapTrigger.hardCapLevel;
     updatedTeam.hardCapReason = signingHardCapTrigger.hardCapReason;
     updatedTeam.hardCapTriggeredBy = signingHardCapTrigger.hardCapTriggeredBy;
+  }
+
+  if (waiverApron !== null && !signingHardCapTrigger) {
+    updatedTeam.hardCapped = 1;
+    updatedTeam.hardCapLevel = 'firstApron';
+    updatedTeam.hardCapReason = 'Signed a waived player whose prior salary exceeded the full MLE';
+    updatedTeam.hardCapTriggeredBy = 'waivedPlayer';
   }
 
   // Remove cap hold if player had one
@@ -909,6 +940,16 @@ export function computeSigningResult({
     asOfDate
   ).totals;
 
+  if (waiverApron !== null) {
+    const projected = updatedTeam.totals?.apronTeamSalary;
+    if (typeof projected !== 'number' || projected > waiverApron) {
+      return {
+        success: false,
+        error: 'A player waived above the full MLE can only sign if the team stays within the first apron.',
+      };
+    }
+  }
+
   const teamUpdates: ArchitectMutationTeamUpdate[] = [
     { teamCode, team: updatedTeam },
   ];
@@ -930,6 +971,15 @@ export function computeSigningResult({
         incomingOfferSheets.length !==
         updatedHomeTeam.incomingOfferSheets.length;
       updatedHomeTeam.incomingOfferSheets = incomingOfferSheets;
+    }
+    // CBA2-C01.2 and C01.8: signing elsewhere ends the previous team's
+    // Free Agent Amount. Keep any unrelated and future-year holds intact.
+    if (updatedHomeTeam.capHolds) {
+      const remaining = updatedHomeTeam.capHolds.filter(
+        (hold) => !isSigningCapHold(hold, playerId, seasonId)
+      );
+      homeTeamChanged ||= remaining.length !== updatedHomeTeam.capHolds.length;
+      updatedHomeTeam.capHolds = remaining;
     }
     if (
       signingAuthority &&

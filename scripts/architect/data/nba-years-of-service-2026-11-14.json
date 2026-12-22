@@ -462,10 +462,11 @@
       "nbaId": 1642893,
       "nbaRegularSeasons": 0,
       "seasons": [],
-      "salarySiteCount": null,
+      "salarySiteCount": 1,
       "possibleSeasons": 1,
-      "yearsOfService": null,
-      "status": "no-salary-site-count"
+      "yearsOfService": 1,
+      "status": "salary-site-above-nba-floor",
+      "salarySiteCheckedAt": "2026-12-22"
     },
     {
       "playerId": "alijah_martin",
@@ -3864,10 +3865,11 @@
       "nbaId": 1642947,
       "nbaRegularSeasons": 0,
       "seasons": [],
-      "salarySiteCount": null,
+      "salarySiteCount": 1,
       "possibleSeasons": 1,
-      "yearsOfService": null,
-      "status": "no-salary-site-count"
+      "yearsOfService": 1,
+      "status": "salary-site-above-nba-floor",
+      "salarySiteCheckedAt": "2026-12-22"
     },
     {
       "playerId": "elijah_harkless",
@@ -11224,10 +11226,11 @@
       "nbaId": 1642926,
       "nbaRegularSeasons": 0,
       "seasons": [],
-      "salarySiteCount": null,
+      "salarySiteCount": 1,
       "possibleSeasons": 1,
-      "yearsOfService": null,
-      "status": "no-salary-site-count"
+      "yearsOfService": 1,
+      "status": "salary-site-above-nba-floor",
+      "salarySiteCheckedAt": "2026-12-22"
     },
     {
       "playerId": "taran_armstrong",

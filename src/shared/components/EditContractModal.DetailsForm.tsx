@@ -10,18 +10,10 @@ import type {
   ExtMaxState,
   PlayerRulesProfileLike,
   SigningExceptionOption,
+  SigningGuardrailsLike,
   OfferSheetTimingLike,
   GovernedSignAndTradeProposalDraft,
 } from './EditContractModal.types';
-
-type SigningGuardrailsLike = {
-  source?: string;
-  minFirstYear?: number;
-  maxFirstYear?: number | null;
-  raisePct?: number | null;
-  maxYears?: number | null;
-  tradeDeadlineDate?: string;
-};
 
 type ContractDetailsFormProps = {
   selectedAction: SelectedContractAction;
@@ -47,7 +39,7 @@ type ContractDetailsFormProps = {
   isExtendEligible: boolean;
   extensionAvailability: GovernedExtensionAvailability | null;
   availableSigningExceptions: SigningExceptionOption[];
-  signingGuardrails: SigningGuardrailsLike | null;
+  signingGuardrails: SigningGuardrailsLike;
   remainingGuaranteedForBuyout: number;
   parsedBuyoutAmount: number | null;
   buyoutAmountIsValid: boolean;
@@ -106,6 +98,7 @@ export const ContractDetailsForm = ({
   signAndTradeProposalDraft,
   setSignAndTradeProposalDraft,
 }: ContractDetailsFormProps) => {
+  const bird = signingGuardrails?.birdLimits;
   const maxYearsOption = isOfferSheet
     ? MAX_OFFER_SHEET_SALARY_CAP_YEARS
     : selectedAction === 'extend' && extensionAvailability
@@ -122,12 +115,12 @@ export const ContractDetailsForm = ({
         selectedAction
       ) && (
         <div className="bg-white/5 rounded-lg border border-white/20 p-4">
-          <div className="flex items-center justify-between mb-4">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h4 className="font-semibold text-sm text-white flex items-center gap-2">
               <span className="w-1 h-4 bg-orange-500 rounded-full"></span>
               New Contract Preview
             </h4>
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               {selectedAction === 'extend' ? (
                 <select
                   data-testid="governed-extension-route"
@@ -160,6 +153,7 @@ export const ContractDetailsForm = ({
                 </select>
               ) : (
                 <select
+                  aria-label="Contract type"
                   value={extension.contractType}
                   onChange={(e) =>
                     setExtension({ ...extension, contractType: e.target.value })
@@ -174,13 +168,16 @@ export const ContractDetailsForm = ({
 
               {['signNew', 'resign'].includes(selectedAction) && (
                 <select
+                  aria-label="Signing mechanism"
                   value={selectedException}
                   onChange={(e) => setSelectedException(e.target.value)}
                   className="px-2 py-1 rounded bg-black border border-white/20 text-xs text-white focus:border-orange-500 outline-none"
                 >
                   {availableSigningExceptions.map((option) => (
                     <option key={option.value} value={option.value}>
-                      {option.label}
+                      {bird && option.value === selectedException
+                        ? signingGuardrails?.source
+                        : option.label}
                     </option>
                   ))}
                 </select>
@@ -203,6 +200,7 @@ export const ContractDetailsForm = ({
               )}
 
               <select
+                aria-label="Contract length"
                 data-testid="contract-years"
                 value={extension.years}
                 onChange={(e) => {
@@ -210,7 +208,7 @@ export const ContractDetailsForm = ({
                   const raisePct =
                     signingGuardrails?.raisePct ?? extension.raisePct ?? 0.05;
                   const firstYear =
-                    isSigningAction && selectedAction !== 'signAndTrade'
+                    isSigningAction && selectedAction !== 'signAndTrade' && !bird
                       ? clampFirstYearToGuardrails(
                           extension.salaries?.[0] ??
                             signingGuardrails?.minFirstYear ??
@@ -234,7 +232,11 @@ export const ContractDetailsForm = ({
                 className="px-2 py-1 rounded bg-black border border-white/20 text-xs text-white focus:border-orange-500 outline-none"
               >
                 {[1, 2, 3, 4, 5].map((yr) => (
-                  <option key={yr} value={yr} disabled={yr > maxYearsOption}>
+                  <option
+                    key={yr}
+                    value={yr}
+                    disabled={yr > maxYearsOption || yr < (bird?.minYears ?? 1)}
+                  >
                     {yr}yr
                   </option>
                 ))}
@@ -332,11 +334,11 @@ export const ContractDetailsForm = ({
             />
           )}
 
-          {isSigningAction && signingGuardrails && (
+          {isSigningAction && signingGuardrails && !signingGuardrails.signingBlockReason && (
             <div className="mb-3 flex flex-wrap gap-2 text-[11px] text-white/70">
               <span className="px-2 py-1 rounded bg-white/5 border border-white/10">
                 Rights/Exception: {signingGuardrails.source}
-                {playerRulesProfile?.birdRights?.type
+                {!bird && playerRulesProfile?.birdRights?.type
                   ? ` (${playerRulesProfile.birdRights.type})`
                   : ''}
               </span>
@@ -352,6 +354,7 @@ export const ContractDetailsForm = ({
                 {Math.round((signingGuardrails.raisePct || 0) * 100)}% • Max{' '}
                 {signingGuardrails.maxYears || '—'} yrs
               </span>
+              {bird?.aboveCeilingNeeds && <span>{bird.aboveCeilingNeeds}</span>}
               {signingGuardrails.tradeDeadlineDate && (
                 <span className="px-2 py-1 rounded bg-white/5 border border-white/10">
                   Trade deadline assumption {signingGuardrails.tradeDeadlineDate}
@@ -491,7 +494,7 @@ export const ContractDetailsForm = ({
             </div>
           )}
 
-          <div className="grid grid-cols-5 gap-2 bg-white/5 rounded-lg p-3">
+          <div className="grid grid-cols-1 min-[430px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2 bg-white/5 rounded-lg p-3">
             {Array.from({ length: 5 }, (_, idx) => {
               const isActive = idx < extension.years;
               const year =
@@ -501,16 +504,14 @@ export const ContractDetailsForm = ({
               return (
                 <div
                   key={idx}
-                  className={`${isActive ? 'opacity-100' : 'opacity-30'}`}
+                  className={isActive ? 'min-w-0' : 'hidden min-w-0 opacity-30 xl:block'}
                 >
                   <div className="text-[10px] text-white/50 text-center mb-1 font-medium">
                     {year - 1}-{String(year % 100).padStart(2, '00')}
                   </div>
                   <div className="relative">
-                    <span className="absolute left-2 top-1/2 -translate-y-1/2 text-white/40 text-xs">
-                      $
-                    </span>
                     <input
+                      aria-label={`Salary for ${year - 1}-${String(year % 100).padStart(2, '00')}`}
                       type="text"
                       inputMode="decimal"
                       placeholder="0"
@@ -526,10 +527,15 @@ export const ContractDetailsForm = ({
                           if (
                             isSigningAction &&
                             selectedAction !== 'signAndTrade' &&
-                            signingGuardrails
+                            signingGuardrails &&
+                            !bird
                           ) {
                             if (idx === 0) {
-                              nextVal = clampFirstYearToGuardrails(parsed);
+                              // A partial dollar entry is not the final offer. Let
+                              // validation flag invalid terms as the user types.
+                              if (isOfferSheet || signingGuardrails.qoAmount > 0) {
+                                nextVal = clampFirstYearToGuardrails(parsed);
+                              }
                             } else if (signingGuardrails.raisePct != null) {
                               // A raise is capped at a share of the first
                               // year's salary (CBA VII §5(a)), not compounded.
@@ -553,7 +559,7 @@ export const ContractDetailsForm = ({
                           toSalaryInputs(nextSalaries, activeYears)
                         );
                       }}
-                      className="w-full pl-5 pr-2 py-2 rounded bg-black/50 border border-white/10 text-xs text-white font-medium text-center focus:border-cyan-500 focus:bg-cyan-500/10 outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="w-full px-2 py-2 rounded bg-black/50 border border-white/10 text-xs text-white font-medium text-center focus:border-cyan-500 focus:bg-cyan-500/10 outline-none disabled:opacity-50 disabled:cursor-not-allowed"
                     />
                   </div>
                 </div>

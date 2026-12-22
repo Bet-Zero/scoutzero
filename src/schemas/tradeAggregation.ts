@@ -14,6 +14,7 @@ export const TradeAcquisitionZ = z.strictObject({
   transactionId: IdentityZ,
   playerId: IdentityZ,
   teamCode: IdentityZ,
+  sourceTeamCode: IdentityZ.optional(),
   acquiredAt: TradeDateZ,
   viaException: z.boolean(),
 });

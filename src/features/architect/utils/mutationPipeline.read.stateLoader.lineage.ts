@@ -11,7 +11,9 @@
  * getFirstExplicitWorldPlayerOverrideFromLineage.
  */
 
-import { readWorldDoc } from '@/features/architect/workspace/workspaceRegistry';
+import { isSigningCapHold } from '@/features/architect/utils/capHolds';
+import { loadWorldStart, worldStartPin } from '@/features/architect/workspace/sandboxStart';
+import { readWorldDoc, sandboxStoreForScope } from '@/features/architect/workspace/workspaceRegistry';
 import { getWorldMetadata } from '@/features/architect/utils/worldManager';
 import { resolveWorldLineageIdsFromMetadata } from '@/features/architect/utils/worldManager.readUtils';
 import {
@@ -264,6 +266,44 @@ export function getSnapshotCapHoldMembership(
 
     return record.active !== false && record.isSigned !== true;
   });
+}
+
+/**
+ * A pool player's last-team label is not rights evidence. Locate the hold on
+ * the books. For saved Worlds the starting data only identifies a candidate;
+ * the signing re-reads that team and checks its live hold inside the move.
+ */
+export async function getSigningHoldTeam(
+  worldId: string,
+  playerId: string
+): Promise<string | null> {
+  const sandbox = sandboxStoreForScope(worldId);
+  // Team snapshots written by a previous move can omit team.season.
+  const metadata = await getWorldMetadata(worldId);
+  const pin = worldStartPin(metadata);
+  if (!sandbox && !pin) return null;
+  const season = metadata.currentSeason;
+  if (!season) throw new Error('The current season is required to check free-agent holds.');
+  const holds = (team: Record<string, unknown>) =>
+    Array.isArray(team.capHolds) &&
+    team.capHolds.some((row) => isSigningCapHold(row, playerId, season));
+  let teams: string[] = [];
+  if (sandbox) {
+    teams = (await sandbox.list('teams'))
+      .filter(({ data }) => holds(data))
+      .map(({ id }) => id);
+  } else if (pin) {
+    const start = await loadWorldStart(pin);
+    teams = Object.entries(start.simulation.teams)
+      .filter(([, team]) => holds(team))
+      .map(([id]) => id);
+  }
+  if (teams.length > 1) {
+    throw new Error(
+      'Multiple teams carry this player’s cap hold. Check the rights before signing.'
+    );
+  }
+  return teams[0] ?? null;
 }
 
 export async function resolveWorldLineage(worldId: string) {

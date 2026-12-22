@@ -21,6 +21,7 @@ type FreeAgencyYear = {
 
 type ContractSummaryPanelProps = {
   summary: ContractSummary;
+  showFreeAgentStatus?: boolean;
   contractYears: ContractYearWithNumberYear[];
   currentYear: number;
   freeAgencyYears?: FreeAgencyYear[];
@@ -28,6 +29,7 @@ type ContractSummaryPanelProps = {
 
 export const ContractSummaryPanel = ({
   summary,
+  showFreeAgentStatus = false,
   contractYears,
   currentYear,
   freeAgencyYears = [],
@@ -35,15 +37,29 @@ export const ContractSummaryPanel = ({
   // The panel sizes to its content so every contract year stays visible;
   // overflow-y is a safety net for short (720p) viewports where the modal
   // itself is height-capped and would otherwise hard-clip the year list.
-  <div className="w-full lg:w-[35%] bg-[#161616] border-r border-white/10 flex min-h-0 flex-col">
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-8 pt-5 pb-6">
+  <div
+    className={`w-full lg:w-[35%] bg-[#161616] border-r border-white/10 flex flex-col ${
+      showFreeAgentStatus ? 'min-h-[72px]' : 'min-h-0'
+    }`}
+  >
+    <div
+      className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-8 ${
+        showFreeAgentStatus ? 'py-2.5 lg:pt-5 lg:pb-6' : 'pt-5 pb-6'
+      }`}
+    >
       <div className="text-center mb-4">
         <div className="text-2xl font-bold text-white tracking-tight">
-          {formatCurrency(summary.totalValue)}{' '}
-          <span className="text-white/40 mx-1">-</span> {summary.totalYears} yrs
+          {showFreeAgentStatus ? (
+            'Free agent'
+          ) : (
+            <>
+              {formatCurrency(summary.totalValue)}{' '}
+              <span className="text-white/40 mx-1">-</span> {summary.totalYears} yrs
+            </>
+          )}
         </div>
         <div className="text-xs uppercase tracking-wider text-white/40 font-semibold mt-1">
-          Total Contract
+          {showFreeAgentStatus ? 'No active contract' : 'Total Contract'}
         </div>
       </div>
 
@@ -157,29 +173,31 @@ export const ContractSummaryPanel = ({
         })}
       </div>
 
-      <div className="text-center mt-auto pt-5 border-t border-white/5">
-        <div className="text-xl font-bold text-white tracking-tight">
-          {formatCurrency(summary.remainingValue)}{' '}
-          <span className="text-white/40 mx-1">-</span> {summary.remainingYears}{' '}
-          yrs
-        </div>
-        <div className="text-xs uppercase tracking-wider text-white/40 font-semibold mt-1">
-          Remaining
-        </div>
-
-        {summary.extensionYears > 0 && (
-          <div className="mt-3 pt-3 border-t border-cyan-500/20">
-            <div className="text-lg font-bold text-cyan-100 tracking-tight">
-              {formatCurrency(summary.extensionValue)}{' '}
-              <span className="text-cyan-400/40 mx-1">-</span>{' '}
-              {summary.extensionYears} yrs
-            </div>
-            <div className="text-xs uppercase tracking-wider text-cyan-400/60 font-semibold mt-1">
-              Extension
-            </div>
+      {!showFreeAgentStatus && (
+        <div className="text-center mt-auto pt-5 border-t border-white/5">
+          <div className="text-xl font-bold text-white tracking-tight">
+            {formatCurrency(summary.remainingValue)}{' '}
+            <span className="text-white/40 mx-1">-</span> {summary.remainingYears}{' '}
+            yrs
           </div>
-        )}
-      </div>
+          <div className="text-xs uppercase tracking-wider text-white/40 font-semibold mt-1">
+            Remaining
+          </div>
+
+          {summary.extensionYears > 0 && (
+            <div className="mt-3 pt-3 border-t border-cyan-500/20">
+              <div className="text-lg font-bold text-cyan-100 tracking-tight">
+                {formatCurrency(summary.extensionValue)}{' '}
+                <span className="text-cyan-400/40 mx-1">-</span>{' '}
+                {summary.extensionYears} yrs
+              </div>
+              <div className="text-xs uppercase tracking-wider text-cyan-400/60 font-semibold mt-1">
+                Extension
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   </div>
 );

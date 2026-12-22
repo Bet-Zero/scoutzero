@@ -7,7 +7,17 @@ import {
   waitFor,
 } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { withGovernedSalaryBooks } from '@/tests/fixtures/governedSalaryBookInputs';
 import { EditContractModal } from '@/shared/components/EditContractModal';
+
+import {
+  RIGHTS_FIXTURE_AS_OF_DATE,
+  RIGHTS_FIXTURE_PLAYER_ID,
+  RIGHTS_FIXTURE_TEAM_ID,
+  RIGHTS_FIXTURE_WORLD_ID,
+  makeRightsEstablishedEvent,
+  makeRightsLedger,
+} from '../fixtures/architect/rightsHistory';
 
 type TeamSelectDropdownProps = {
   selectedTeamId?: string | null;
@@ -227,6 +237,58 @@ describe('EditContractModal — PlayerRulesProfile integration', () => {
     // But the modal should still render and other options should work
     const waiveOption = screen.getByLabelText(/waive player/i);
     expect(waiveOption).toBeEnabled();
+  });
+
+  it('uses the same dated floor for cap room and MLE while only Minimum fixes the exact salary', () => {
+    render(
+      <EditContractModal
+        isOpen
+        onClose={vi.fn()}
+        onSignFreeAgent={vi.fn()}
+        player={{ name: 'Test Guard', player_id: 'guard', yearsOfService: 7 }}
+        teamCapSheet={withGovernedSalaryBooks({
+          teamCode: 'POR',
+          players: [],
+          exceptions: {
+            mle: {
+              enabled: true, available: true, amount: 15_044_000,
+              maxAmount: 15_044_000, totalAmount: 15_044_000, usedAmount: 0,
+              remainingAmount: 15_044_000,
+            },
+          },
+        }, { salaryCapYear: 2027, asOfDate: '2026-07-01T00:00:00Z', teamSalary: 185_000_000 })}
+        currentYear={2027}
+        worldAsOfDate="2026-12-22"
+        initialAction="signNew"
+        actionContext="freeAgent"
+        actionsOverride={['signNew']}
+      />
+    );
+    fireEvent.click(screen.getByLabelText(/sign new contract/i));
+    const range = () => screen.getByText(/first-year range/i);
+    const method = screen.getByLabelText('Signing mechanism');
+    expect(screen.getByRole('option', { name: 'Full MLE' })).toBeEnabled();
+    expect(range()).toHaveTextContent('$2,096,496 - ');
+    fireEvent.change(method, { target: { value: 'Full MLE' } });
+    expect(range()).toHaveTextContent('$2,096,496 - $15,044,000');
+    expect(screen.getByTestId('contract-years')).toHaveValue('1');
+    const salary = screen.getByLabelText('Salary for 2026-27') as HTMLInputElement;
+    fireEvent.change(salary, { target: { value: '' } });
+    fireEvent.change(salary, { target: { value: '5' } });
+    expect(salary.value).toBe('$5');
+    expect(screen.getByTestId('edit-contract-confirm-action-button')).toBeDisabled();
+    for (const digit of '000000') {
+      fireEvent.change(salary, { target: { value: salary.value + digit } });
+    }
+    expect(screen.getByText('No active contract')).toBeVisible();
+    expect(screen.queryByText('Total Contract')).toBeNull();
+    expect(screen.queryByText('Remaining')).toBeNull();
+    expect(salary.value).toBe('$5,000,000');
+    expect(screen.getByTestId('edit-contract-confirm-action-button')).toBeEnabled();
+    fireEvent.change(method, { target: { value: 'Minimum' } });
+    expect(range()).toHaveTextContent('$2,096,496 - $2,096,496');
+    fireEvent.change(screen.getByLabelText('Contract type'), { target: { value: 'Rookie Scale' } });
+    expect(range()).not.toHaveTextContent('$2,096,496');
   });
 
   it('flags re-sign offers below qualifying offer when rules profile is present', async () => {
@@ -570,5 +632,125 @@ describe('EditContractModal — explicit sign/resign callbacks', () => {
     fireEvent.click(screen.getByRole('button', { name: /confirm action/i }));
 
     expect(mockOnResign).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Re-sign terms from the active team’s rights history', () => {
+  afterEach(() => cleanup());
+
+  function open(
+    qualifiedSeasons: number,
+    worldId = RIGHTS_FIXTURE_WORLD_ID,
+    asOfDate: string | null = RIGHTS_FIXTURE_AS_OF_DATE
+  ) {
+    const onResign = vi.fn();
+    render(
+      <EditContractModal
+        isOpen
+        onClose={() => {}}
+        worldId={worldId}
+        player={{
+          name: 'Test Guard',
+          player_id: RIGHTS_FIXTURE_PLAYER_ID,
+          freeAgentYear: 2026,
+        }}
+        teamCapSheet={{
+          teamCode: RIGHTS_FIXTURE_TEAM_ID,
+          players: [],
+          rightsLedger: makeRightsLedger(
+            makeRightsEstablishedEvent({
+              qualifiedSeasons,
+              eventOverrides: { effectiveAt: RIGHTS_FIXTURE_AS_OF_DATE },
+            })
+          ),
+        }}
+        currentYear={2027}
+        worldAsOfDate={asOfDate}
+        actionContext="freeAgent"
+        onResign={onResign}
+      />
+    );
+    fireEvent.click(screen.getByLabelText(/re-sign player/i));
+    return onResign;
+  }
+
+  it.each([
+    [1, 'Non-Bird', 1, 4, 5, '$12,000,000'],
+    [2, 'Early Bird', 2, 4, 8, '$17,500,000'],
+    [3, 'Full Bird', 1, 5, 8, '$30,000,000'],
+  ] as const)(
+    'uses %s qualifying season(s) for %s terms',
+    (count, label, min, max, raise, ceiling) => {
+      open(count);
+      expect(screen.getByText(/Rights\/Exception:/)).toHaveTextContent(label);
+      expect(screen.getByText(/First-year range:/)).toHaveTextContent(
+        '$1,500,000 - ' + ceiling
+      );
+      expect(screen.getByText(/Raises up to/)).toHaveTextContent(raise + '%');
+      const years = screen.getByTestId('contract-years') as HTMLSelectElement;
+      expect(years.value).toBe(String(min));
+      for (const option of Array.from(years.options)) {
+        const n = Number(option.value);
+        expect(option.disabled).toBe(n < min || n > max);
+      }
+      if (count === 2)
+        expect(screen.getByText(/Average Player Salary/)).toBeVisible();
+    }
+  );
+
+  it('keeps the amount being typed, blocks an excessive offer and submits the chosen term', () => {
+    const save = open(1);
+    const input = screen.getAllByPlaceholderText('0')[0];
+    const confirm = screen.getByTestId('edit-contract-confirm-action-button');
+    fireEvent.change(input, { target: { value: '2' } });
+    expect(input).toHaveValue('$2');
+    expect(confirm).toBeDisabled();
+    fireEvent.change(input, { target: { value: '12000001' } });
+    expect(input).toHaveValue('$12,000,001');
+    expect(confirm).toBeDisabled();
+    fireEvent.change(input, { target: { value: '2420000' } });
+    fireEvent.click(confirm);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][1]).toMatchObject({
+      years: 1,
+      salaries: [2420000],
+    });
+  });
+
+  it('checks both raises and cuts against the first salary, even after a decrease', () => {
+    open(1);
+    fireEvent.change(screen.getByTestId('contract-years'), {
+      target: { value: '3' },
+    });
+    const fields = screen.getAllByPlaceholderText('0');
+    const enter = (year: number, salary: string) =>
+      fireEvent.change(fields[year - 1], { target: { value: salary } });
+    const confirm = screen.getByTestId('edit-contract-confirm-action-button');
+    enter(1, '4000000');
+    enter(2, '3800000');
+    enter(3, '4000000');
+    expect(confirm).toBeEnabled();
+    enter(3, '4000001');
+    expect(confirm).toBeDisabled();
+    enter(3, '3599999');
+    expect(confirm).toBeDisabled();
+  });
+
+  it('keeps generic limits hidden until the World date is known', () => {
+    open(1, RIGHTS_FIXTURE_WORLD_ID, null);
+    expect(
+      screen.getByTestId('edit-contract-confirm-action-button')
+    ).toBeDisabled();
+    expect(screen.queryByText(/Raises up to/)).toBeNull();
+    expect(screen.getAllByText(/World date needed/i).length).toBeGreaterThan(0);
+  });
+
+  it('does not offer Full Bird terms from another World’s record', () => {
+    open(3, 'other-world');
+    expect(
+      screen.getByTestId('edit-contract-confirm-action-button')
+    ).toBeDisabled();
+    expect(screen.queryByText(/First-year range/)).toBeNull();
+    expect(screen.getByText(/does not match this world/i)).toBeVisible();
   });
 });

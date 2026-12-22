@@ -129,6 +129,7 @@ export const EditContractModal = ({
   actionContext = null, // 'option' | 'freeAgent' | null - from clicked cell
   teamCapSheet = null,
   currentYear: currentYearProp = null,
+  worldId = null,
   worldAsOfDate = null,
   playerRulesProfile = null,
   rulesLeagueContext = null,
@@ -359,6 +360,8 @@ export const EditContractModal = ({
     playerRulesProfile,
     capSettings,
     teamCapSheet,
+    worldId,
+    worldAsOfDate,
     asOfDate: validationAsOfDate,
     ACTION_YEAR,
     CURRENT_YEAR,
@@ -1305,6 +1308,10 @@ export const EditContractModal = ({
         <div className="flex flex-1 min-h-0 flex-col lg:flex-row">
           <ContractSummaryPanel
             summary={summary}
+            showFreeAgentStatus={
+              !contractYears.length &&
+              (actionSet === 'freeAgent' || actions.includes('signNew'))
+            }
             contractYears={contractYears}
             currentYear={CURRENT_YEAR}
             freeAgencyYears={freeAgencyYears}

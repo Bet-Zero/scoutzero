@@ -113,7 +113,13 @@ describe('starting snapshots', () => {
     }
     const current = await readCurrentStartingSnapshot(db);
     expect(current?.snapshotId).toBe(second.snapshotId);
-    expect((await resolveSimulationPins(db, {})).financialSha256).toBe(hex(second.financialBytes));
+    const pins = await resolveSimulationPins(db, {});
+    expect(pins.financialSha256).toBe(hex(second.financialBytes));
+    expect(pins.publicStart).toEqual({
+      snapshotId: second.snapshotId,
+      startId: b.snapshot.startId,
+      startSha256: b.snapshot.startSha256,
+    });
     // The public start is stored in parts and reassembled exactly.
     expect(b.snapshot.publicStartParts).toBeGreaterThanOrEqual(1);
     expect(await readPublicStart(db, current!)).toBe(second.publicStartText);

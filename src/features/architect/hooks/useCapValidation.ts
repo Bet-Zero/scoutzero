@@ -26,6 +26,7 @@
  * If rulesProfile is not provided, extension validation is skipped with
  * an info warning. This ensures consistent behavior via the Salary Engine.
  */
+import { futureSigningMinimumIssue } from '@/features/architect/utils/signings/minimumSigningProration';
 import { useMemo } from 'react';
 import type {
   PlayerRulesProfile,
@@ -37,6 +38,7 @@ import {
   getCapSettings,
   calculateTeamCapHit,
 } from '@/features/architect/utils/capHelpers';
+import { birdAnnualChangeLimit } from '@/features/architect/utils/signings/governedBirdResign';
 import { formatMillions } from '@/shared/utils/formatting/basicFormatting';
 
 type ValidationMessage = {
@@ -45,7 +47,15 @@ type ValidationMessage = {
 };
 
 type SigningGuardrails = {
+  futureMinimums?: readonly number[];
   source: string;
+  tradeDeadlineDate?: string;
+  signingBlockReason?: string | null;
+  birdLimits?: {
+    minYears: number;
+    aboveCeilingNeeds: string | null;
+    applicableMaximum: number;
+  };
   minFirstYear: number;
   maxFirstYear: number | null;
   raisePct: number;
@@ -230,8 +240,8 @@ export const buildSigningGuardrails = (
       raisePct: 0.05,
       maxYears: 2,
     },
-    // The widest Bird limits (Full Bird); the saved re-sign is checked
-    // against the player's own Bird type (governedBirdResign.ts).
+    // Legacy callers without a World. Sandbox and saved Worlds supply the
+    // player's dated limits from governedBirdResign.ts in the form.
     'Bird Rights': {
       source: 'Bird Rights',
       maxFirstYear: null,
@@ -494,6 +504,8 @@ export function useCapValidation({
       const projectedCap = playerOnlyCurrentYearCapHit + proposedSalary;
 
       if (guardrails) {
+        const futureIssue = futureSigningMinimumIssue(salaries, guardrails.futureMinimums);
+        if (futureIssue) errors.push({ severity: 'error', message: futureIssue });
         if (
           guardrails.minFirstYear &&
           proposedSalary < guardrails.minFirstYear
@@ -512,9 +524,13 @@ export function useCapValidation({
         ) {
           errors.push({
             severity: 'error',
-            message: `Exceeds allowed first year ($${(
-              guardrails.maxFirstYear / 1_000_000
-            ).toFixed(2)}M) for ${guardrails.source}`,
+            message:
+              guardrails.birdLimits?.aboveCeilingNeeds &&
+              proposedSalary <= guardrails.birdLimits.applicableMaximum
+                ? guardrails.birdLimits.aboveCeilingNeeds
+                : `Exceeds allowed first year ($${(
+                    guardrails.maxFirstYear / 1_000_000
+                  ).toFixed(2)}M) for ${guardrails.source}`,
           });
         }
 
@@ -525,7 +541,18 @@ export function useCapValidation({
           });
         }
 
-        if (guardrails.raisePct != null && salaries.length > 1) {
+        if (guardrails.birdLimits) {
+          const step = birdAnnualChangeLimit(proposedSalary, guardrails.raisePct);
+          const index = salaries.findIndex(
+            (amount, i) => i > 0 && Math.abs(amount - salaries[i - 1]) > step
+          );
+          if (index > 0) {
+            errors.push({
+              severity: 'error',
+              message: `Year ${index + 1} can change by at most ${Math.round(guardrails.raisePct * 100)}% of the first salary.`,
+            });
+          }
+        } else if (guardrails.raisePct != null && salaries.length > 1) {
           const maxRaisePct = guardrails.raisePct;
           for (let i = 1; i < salaries.length; i += 1) {
             const prevSalary = salaries[i - 1] || 0;

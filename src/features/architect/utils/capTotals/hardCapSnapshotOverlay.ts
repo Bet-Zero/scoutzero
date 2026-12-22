@@ -82,8 +82,7 @@ function hasHardCapTrigger(rec: UnknownRecord | null): boolean {
 function normalizeHardCapLevel(value: unknown): string | null {
   if (value === 2) return 'secondApron';
   if (value === 1) return 'firstApron';
-  if (value === true) return 'firstApron';
-  if (value === false || value == null) return null;
+  if (typeof value === 'boolean' || value == null) return null;
 
   const normalized = String(value)
     .trim()
@@ -103,8 +102,7 @@ function normalizeHardCapLevel(value: unknown): string | null {
   if (
     normalized === 'firstapron' ||
     normalized === 'first' ||
-    normalized === '1' ||
-    normalized === 'true'
+    normalized === '1'
   ) {
     return 'firstApron';
   }
@@ -136,14 +134,25 @@ export function resolveHardCapSnapshotOverlay(
     normalizeHardCapLevel(teamRecord?.hardCapTriggered) ??
     normalizeHardCapLevel(existingTotals?.hardCapTriggered);
 
-  const bandLevel =
-    normalizeHardCapLevel(teamRecord?.hardCapLevel) ??
-    normalizeHardCapLevel(existingTotals?.hardCapLevel);
-
-  const hardCapLevel = isHardCapped ? (triggeredLevel ?? bandLevel) : null;
+  // CBA2-L07.2: a boolean only records that the ceiling applies. Read its
+  // level from the team before consulting previously computed totals. Keep
+  // the stricter fallback when a bare flag has no authoritative level.
+  const flagOnly = [
+    teamRecord?.hardCapped,
+    existingTotals?.hardCapped,
+    teamRecord?.hardCapTriggered,
+    existingTotals?.hardCapTriggered,
+  ].some((value) => value === true || toOptionalString(value)?.toLowerCase() === 'true');
+  const teamLevel = normalizeHardCapLevel(teamRecord?.hardCapLevel);
+  const cachedLevel = normalizeHardCapLevel(existingTotals?.hardCapLevel);
+  const hardCapLevel = isHardCapped
+    ? triggeredLevel ?? teamLevel ?? (flagOnly ? 'firstApron' : cachedLevel)
+    : null;
 
   const hardCapDetail =
-    toOptionalString(existingTotals?.hardCapDetail) ??
+    (cachedLevel === hardCapLevel
+      ? toOptionalString(existingTotals?.hardCapDetail)
+      : null) ??
     toOptionalString(teamRecord?.hardCapDetail) ??
     toOptionalString(teamRecord?.hardCapReason) ??
     undefined;

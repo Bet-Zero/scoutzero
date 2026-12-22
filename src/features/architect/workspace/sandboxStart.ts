@@ -59,21 +59,7 @@ export function resolveSandboxStartPin(
     try {
       const response = await fetcher(SANDBOX_START_ENDPOINT, { cache: 'no-cache' });
       if (!response.ok) return SANDBOX_START_PIN;
-      const body = (await response.json()) as Record<string, unknown>;
-      if (
-        typeof body.snapshotId !== 'string' ||
-        !SNAPSHOT_ID.test(body.snapshotId) ||
-        typeof body.startId !== 'string' ||
-        !START_ID.test(body.startId) ||
-        typeof body.startSha256 !== 'string' ||
-        !/^sha256:[0-9a-f]{64}$/.test(body.startSha256)
-      )
-        return SANDBOX_START_PIN;
-      return Object.freeze({
-        startId: body.startId,
-        url: `${SANDBOX_START_ENDPOINT}?snapshot=${body.snapshotId}`,
-        sha256: body.startSha256,
-      });
+      return publishedStartPin(await response.json()) ?? SANDBOX_START_PIN;
     } catch {
       return SANDBOX_START_PIN;
     }
@@ -119,6 +105,58 @@ export class SandboxStartError extends Error {}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function publishedStartPin(value: unknown): SandboxStartPin | null {
+  if (
+    !isRecord(value) ||
+    typeof value.snapshotId !== 'string' ||
+    !SNAPSHOT_ID.test(value.snapshotId) ||
+    typeof value.startId !== 'string' ||
+    !START_ID.test(value.startId) ||
+    typeof value.startSha256 !== 'string' ||
+    !/^sha256:[0-9a-f]{64}$/.test(value.startSha256)
+  ) return null;
+  return Object.freeze({
+    startId: value.startId,
+    url: `${SANDBOX_START_ENDPOINT}?snapshot=${value.snapshotId}`,
+    sha256: value.startSha256,
+  });
+}
+
+export type WorldStartPin = SandboxStartPin & { effectiveAt: string };
+
+/** Older Worlds have no public pin. A broken pin must never select a different start. */
+export function worldStartPin(metadata: unknown): WorldStartPin | null {
+  const baseline = isRecord(metadata) && metadata.simulationFinancialBaseline;
+  if (!isRecord(baseline) || !('publicStart' in baseline)) return null;
+  const start = baseline.publicStart;
+  const pin = publishedStartPin(start);
+  if (
+    !pin ||
+    !isRecord(start) ||
+    pin.startId !== `scoutzero-start-${start.snapshotId}` ||
+    typeof baseline.asOf !== 'string'
+  ) throw new SandboxStartError('This World has an invalid starting snapshot.');
+  return { ...pin, effectiveAt: baseline.asOf };
+}
+
+export async function loadWorldStart(
+  pin: WorldStartPin,
+  fetcher?: typeof fetch
+): Promise<SandboxStart> {
+  const start = await loadSandboxStart(pin, fetcher);
+  if (start.effectiveAt !== pin.effectiveAt) {
+    throw new SandboxStartError('The free agents do not match this World’s starting date.');
+  }
+  return start;
+}
+
+export async function loadWorldStartingFreeAgents(
+  pin: WorldStartPin,
+  fetcher?: typeof fetch
+): Promise<readonly SandboxFreeAgent[]> {
+  return (await loadWorldStart(pin, fetcher)).freeAgents;
+}
 
 /** The contract file's shape, as the starting-world builder reads it. */
 function isTrustedContractRelease(
@@ -223,7 +261,8 @@ export function loadSandboxStart(
 ): Promise<SandboxStart> {
   const load = async () => {
     const resolved = pin ?? (await currentSandboxStartPin(fetcher));
-    let request = cached.get(resolved.startId);
+    const key = `${resolved.startId}:${resolved.sha256}`;
+    let request = cached.get(key);
     if (!request) {
       request = (async () => {
         const response = await fetcher(resolved.url, { cache: 'force-cache' });
@@ -234,8 +273,8 @@ export function loadSandboxStart(
         }
         return parseSandboxStart(await response.text(), resolved);
       })();
-      cached.set(resolved.startId, request);
-      request.catch(() => cached.delete(resolved.startId));
+      cached.set(key, request);
+      request.catch(() => cached.delete(key));
     }
     return request;
   };

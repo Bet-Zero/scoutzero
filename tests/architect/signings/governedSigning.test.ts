@@ -371,6 +371,65 @@ function waiverLifecycle() {
 }
 
 describe('governed ordinary signing authority', () => {
+  it('uses verified service, full later years and the correct charge on a December offer', () => {
+    const target = governedTeam();
+    const date = '2026-12-22';
+    const bio = { yearsOfService: 7, experience: 0 };
+    const check = (service: object, salary: number, capHit = salary, next?: number) => {
+      const who = player({ bio: service });
+      const years = next ? 2 : 1;
+      const offer = contract({
+        years, contractYears: years, totalValue: salary + (next ?? 0),
+        salariesByYear: [
+          { season: '2026-27', salary, capHit },
+          ...(next ? [{ season: '2027-28', salary: next, capHit: next }] : []),
+        ],
+      });
+      const common = { team: target, player: who, contract: offer };
+      const validation = validateSigning({
+        ...common, year: 2027, asOfDate: date, signedUsing: 'Full MLE',
+      });
+      const decision = resolveGovernedSigningAuthority({
+        ...common, salaryCapYear: 2027, worldDate: date, mechanism: 'FULL_MLE',
+      });
+      return {
+        issues: validation.violations.filter((v) => v.rule === 'min_salary_violation').map((v) => v.message),
+        authority: decision.status === 'complete' ? [] : decision.reasons,
+      };
+    };
+    for (const messages of Object.values(check({}, 1_000_000))) {
+      expect(messages.join(' ')).toMatch(/years of service/);
+    }
+    for (const messages of Object.values(check(bio, 1_000_000))) {
+      expect(messages.join(' ')).toContain('$2,096,496');
+    }
+    for (const messages of Object.values(check(bio, 2_096_496, 2_096_496, 2_201_320))) {
+      expect(messages.join(' ')).toContain('$3,681,991');
+    }
+    for (const charge of [2_096_496, 6_000_000]) {
+      for (const messages of Object.values(check(bio, 3_000_000, charge))) {
+        expect(messages.join(' ')).toMatch(/cap hit/);
+      }
+    }
+    expect(check({ yearsOfService: 0 }, 1_000_000)).toEqual({ issues: [], authority: [] });
+    expect(check(bio, 3_600_000, 3_600_000, 3_681_991)).toEqual({ issues: [], authority: [] });
+  });
+
+  it('keeps rest-of-season citations out of Two-Way history', () => {
+    const result = resolveGovernedSigningAuthority({
+      team: governedTeam(), player: player({ bio: {} }),
+      contract: contract({
+        contractType: 'two-way', years: 1, contractYears: 1, totalValue: 500_000,
+        signedUsing: 'None', salariesByYear: [{ season: '2026-27', salary: 500_000, capHit: 0 }],
+      }),
+      mechanism: 'CAP_SPACE_OR_RIGHTS', worldDate: '2026-12-22', salaryCapYear: 2027,
+    });
+    expect(result.status).toBe('complete');
+    if (result.status === 'complete') {
+      expect(result.authority.canonLeafIds).not.toContain('CBA2-C19.14');
+    }
+  });
+
   it.each([
     ['2026-07-02', 'FULL_MLE', team(), /closed during the July Moratorium/],
     ['2027-01-15', 'FULL_MLE', team({ exceptions: {} }), /no balance recorded/],

@@ -365,6 +365,7 @@ function validateSigningSideMutation({
   const governedSigningAuthority =
     isGovernedSavedWorldSigning && !dateDefaulted
       ? resolveGovernedSigningAuthority({
+          player,
           team: team as ArchitectMutationTeamRecord,
           contract: payload.contract as ArchitectMutationContract,
           mechanism: resolveSigningMechanismForPipeline(
