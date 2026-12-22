@@ -42,6 +42,17 @@ function resolveTeamColorsSafe(input: PaletteInput): TeamColors {
   return getTeamColors(raw);
 }
 
+// Secondary team colors range from pure black to white. Choose the
+// foreground with the higher WCAG contrast on a solid secondary fill.
+function accentText(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((offset) => {
+    const channel = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return (luminance + 0.05) ** 2 >= 0.0525 ? '#000000' : '#FFFFFF';
+}
+
 interface UseTeamPaletteOptions {
   target?: RefObject<HTMLElement | null>;
 }
@@ -59,11 +70,13 @@ export function useTeamPalette(
     node.style.setProperty('--team-primary', palette.primary);
     node.style.setProperty('--team-on-primary', palette.text);
     node.style.setProperty('--team-secondary', palette.secondary);
+    node.style.setProperty('--team-on-secondary', accentText(palette.secondary));
 
     return () => {
       node.style.removeProperty('--team-primary');
       node.style.removeProperty('--team-on-primary');
       node.style.removeProperty('--team-secondary');
+      node.style.removeProperty('--team-on-secondary');
     };
   }, [palette, target]);
 

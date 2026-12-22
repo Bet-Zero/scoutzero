@@ -474,7 +474,7 @@ const PlayerAvatar = ({
     return (
       <span
         aria-hidden
-        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-extrabold tracking-wide text-[color:var(--team-on-primary,#fff)]"
+        className="hidden h-5 w-5 shrink-0 items-center justify-center rounded-full sm:flex text-[9px] font-extrabold tracking-wide text-[color:var(--team-on-primary,#fff)]"
         style={{
           background:
             'linear-gradient(135deg, var(--team-primary,#4F46E5), #0b0e14)',
@@ -489,7 +489,7 @@ const PlayerAvatar = ({
 
   return (
     <span
-      className="flex h-5 w-5 shrink-0 overflow-hidden rounded-full"
+      className="hidden h-5 w-5 shrink-0 overflow-hidden rounded-full sm:flex"
       style={{
         boxShadow:
           'inset 0 0 0 1.5px color-mix(in srgb, var(--team-secondary,#FDB927) 70%, transparent), 0 1px 4px rgba(0,0,0,0.5)',
@@ -659,7 +659,7 @@ export const CapSheetFull = ({
     );
   }, [currentYear, teamCapSheet]);
   const playerGridTemplate = useMemo(
-    () => `200px repeat(${allYears.length}, minmax(100px, 1fr))`,
+    () => `var(--cap-name-w, 200px) repeat(${allYears.length}, minmax(var(--cap-year-w, 100px), 1fr))`,
     [allYears.length]
   );
   const focusedPlayerIds = useMemo(
@@ -961,7 +961,7 @@ export const CapSheetFull = ({
         className="group grid items-center transition-colors hover:bg-white/[0.02]"
         style={{ gridTemplateColumns: playerGridTemplate }}
       >
-        <div className="sticky left-0 z-10 flex h-[var(--cap-row-h,24px)] items-center gap-2 border-r border-white/10 bg-[#0b0e14] px-3 shadow-[4px_0_24px_rgba(0,0,0,0.5)] transition-colors group-hover:bg-[#11151d]">
+        <div className="sticky left-0 z-10 flex h-[var(--cap-row-h,24px)] items-center gap-1 border-r border-white/10 bg-[#0b0e14] px-1.5 sm:gap-2 sm:px-3 shadow-[4px_0_24px_rgba(0,0,0,0.5)] transition-colors group-hover:bg-[#11151d]">
           <PlayerAvatar
             player={player}
             name={hold.playerName || String(hold.playerId || '?')}
@@ -973,7 +973,15 @@ export const CapSheetFull = ({
           >
             {hold.playerName || hold.playerId}
           </button>
-          <div className="absolute inset-0 z-20 flex items-center justify-end bg-[#0b0e14] px-3 opacity-0 transition-opacity group-hover:opacity-100">
+          <button
+            type="button"
+            aria-label={`Free agent actions for ${hold.playerName || hold.playerId}`}
+            className="peer flex h-5 w-5 shrink-0 items-center justify-center text-cockpit-text-secondary sm:hidden [@media(hover:none)]:flex"
+            onClick={(event) => event.currentTarget.focus()}
+          >
+            ⋯
+          </button>
+          <div className="pointer-events-none absolute inset-0 z-20 flex min-w-[172px] items-center justify-end bg-[#0b0e14] px-1.5 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 peer-focus:pointer-events-auto peer-focus:opacity-100 sm:px-3 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100">
             <span className="mr-auto truncate text-[13px] font-bold tracking-tight text-white">
               {hold.playerName || hold.playerId}
             </span>
@@ -987,7 +995,7 @@ export const CapSheetFull = ({
                   e.stopPropagation();
                   if (!signAndTradeClosedReason) onSignAndTradeFreeAgent(player);
                 }}
-                className="mr-1.5 rounded border border-blue-400/30 bg-blue-500/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-blue-200 hover:bg-blue-500/30 disabled:cursor-not-allowed disabled:opacity-40"
+                className="mr-1.5 shrink-0 whitespace-nowrap rounded border border-blue-400/30 bg-blue-500/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-blue-200 hover:bg-blue-500/30 disabled:cursor-not-allowed disabled:opacity-40"
                 title={
                   signAndTradeClosedReason ??
                   `Sign & Trade ${hold.playerName || ''} — assemble the deal in the Trade Machine`
@@ -1221,6 +1229,12 @@ export const CapSheetFull = ({
     const el = tableScrollRef.current;
     if (!el) return;
     const fit = () => {
+      // Reserve a whole season beside the frozen names, including the
+      // contract action icon. Wider screens keep the original column sizes.
+      const yearWidth = el.clientWidth < 330 ? 112 : 100;
+      const nameWidth = Math.max(94, Math.min(200, el.clientWidth - yearWidth));
+      el.style.setProperty('--cap-name-w', `${nameWidth}px`);
+      el.style.setProperty('--cap-year-w', `${yearWidth}px`);
       // Measure the natural layout at the default row height first.
       el.style.setProperty('--cap-row-h', `${DEFAULT_ROW_H}px`);
       const rows = el.querySelectorAll('[data-cap-fit-row]');
@@ -1420,7 +1434,10 @@ export const CapSheetFull = ({
                     }
                     onClick={() => onLaunchFreeAgentSearch()}
                     className="inline-flex items-center gap-1.5 rounded-md border border-black/40 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-black shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] transition-transform hover:scale-[1.03]"
-                    style={{ background: 'var(--team-secondary,#FDB927)' }}
+                    style={{
+                      background: 'var(--team-secondary,#FDB927)',
+                      color: 'var(--team-on-secondary,#000)',
+                    }}
                   >
                     + Sign Free Agent
                     {standardFreeAgentLauncherIsSupported ? null : (
@@ -1454,7 +1471,12 @@ export const CapSheetFull = ({
               dead money, and incomplete roster charges.
             </p>
             <div ref={tableScrollRef} className="min-h-0 flex-1 overflow-auto">
-              <div className="min-w-full">
+              <div
+                className="min-w-full"
+                style={{
+                  width: `calc(var(--cap-name-w, 200px) + ${allYears.length} * var(--cap-year-w, 100px))`,
+                }}
+              >
                 {/* Header (sticky top) */}
                 <div
                   className="sticky top-0 z-20 grid border-b border-cockpit-edge bg-cockpit-bar"
@@ -1520,7 +1542,7 @@ export const CapSheetFull = ({
                         }
                       >
                         {/* Player Name (Sticky) */}
-                        <div className="sticky left-0 z-10 flex h-[var(--cap-row-h,24px)] items-center gap-2 border-r border-white/10 bg-[#0b0e14] px-3 shadow-[4px_0_24px_rgba(0,0,0,0.5)] transition-colors group-hover:bg-[#11151d]">
+                        <div className="sticky left-0 z-10 flex h-[var(--cap-row-h,24px)] items-center gap-1 border-r border-white/10 bg-[#0b0e14] px-1.5 sm:gap-2 sm:px-3 shadow-[4px_0_24px_rgba(0,0,0,0.5)] transition-colors group-hover:bg-[#11151d]">
                           <PlayerAvatar
                             player={player}
                             name={
@@ -1638,7 +1660,7 @@ export const CapSheetFull = ({
                                 isPinned={playerIsPinned(player)}
                                 menuAlign="left"
                                 testIdPrefix="cap-sheet-full-player-row"
-                                className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
+                                className="shrink-0 transition-opacity sm:opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100"
                                 onAction={(action, ctx) => {
                                   // Open/Pin reuse the surface's existing
                                   // plumbing; everything else routes outward.
