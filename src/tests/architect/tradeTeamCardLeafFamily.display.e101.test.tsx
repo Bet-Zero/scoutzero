@@ -12,15 +12,9 @@ import { TradeExceptionManager } from '@/features/architect/tradeMachine/TradeEx
 const {
   mockComputeTeamCapTotals,
   mockGetSalaryForYear,
-  mockIsHardCappedAtFirstApron,
-  mockIsHardCappedAtSecondApron,
-  mockGetFirstApronHardCapReason,
 } = vi.hoisted(() => ({
   mockComputeTeamCapTotals: vi.fn(),
   mockGetSalaryForYear: vi.fn(),
-  mockIsHardCappedAtFirstApron: vi.fn(),
-  mockIsHardCappedAtSecondApron: vi.fn(),
-  mockGetFirstApronHardCapReason: vi.fn(),
 }));
 
 vi.mock('@/features/architect/utils/capTotals', () => ({
@@ -49,12 +43,6 @@ vi.mock('@/features/architect/utils/tradeHelpers', async () => {
   };
 });
 
-vi.mock('@/features/architect/utils/hardCapUtils', () => ({
-  isHardCappedAtFirstApron: mockIsHardCappedAtFirstApron,
-  isHardCappedAtSecondApron: mockIsHardCappedAtSecondApron,
-  getFirstApronHardCapReason: mockGetFirstApronHardCapReason,
-}));
-
 vi.mock('@/shared/components/TeamLogo', () => ({
   __esModule: true,
   TeamLogo: ({
@@ -79,9 +67,6 @@ describe('E101 Trade Team Card leaf-family display surfaces', () => {
     mockGetSalaryForYear.mockImplementation((assets: Array<{ amount?: number }> = []) =>
       assets.reduce((sum, asset) => sum + (asset.amount || 0), 0)
     );
-    mockIsHardCappedAtFirstApron.mockReturnValue(false);
-    mockIsHardCappedAtSecondApron.mockReturnValue(false);
-    mockGetFirstApronHardCapReason.mockReturnValue('');
   });
 
   afterEach(() => {
@@ -98,8 +83,8 @@ describe('E101 Trade Team Card leaf-family display surfaces', () => {
       />
     );
 
-    const teamSalaryLabel = screen.getByText('TEAM SALARY');
-    const capSpaceLabel = screen.getByText('CAP SPACE');
+    const teamSalaryLabel = screen.getByText('EST. TEAM SALARY');
+    const capSpaceLabel = screen.getByText('EST. CAP SPACE');
     const apronTeamSalaryLabel = screen.getByText('APRON TEAM SALARY');
     const taxSalaryLabel = screen.getByText('TAX SALARY');
 
@@ -122,6 +107,11 @@ describe('E101 Trade Team Card leaf-family display surfaces', () => {
     expect(
       screen.getByText('Free Agent Amounts included in Team Salary: $5.0M')
     ).toBeInTheDocument();
+  });
+
+  it('shows the active hard cap and the correct ceiling without hovering', () => {
+    render(<CapImpactTiles team={{ teamCode: 'SAS', hardCapped: true, hardCapLevel: 'firstApron' }} yearKey={2027} />);
+    expect(screen.getByText('Hard capped at 1st Apron')).toBeVisible();
   });
 
   it('forwards the governed world date to the shared Team Salary boundary', () => {
@@ -261,6 +251,8 @@ describe('E101 Trade Team Card leaf-family display surfaces', () => {
       <CapImpactTiles team={{ id: 'CHI' }} yearKey={2027} />
     );
     expect(screen.getByText('Measured Apr 11, 2027')).toBeInTheDocument();
+    expect(screen.getByText('EST. TAX ROOM')).toBeInTheDocument();
+    expect(screen.getByText('$20.4M')).toBeInTheDocument();
     expect(container.firstElementChild).toHaveAttribute('data-tax-salary', 'needs-input');
     unmount();
 

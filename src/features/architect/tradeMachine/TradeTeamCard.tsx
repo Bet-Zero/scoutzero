@@ -87,6 +87,8 @@ export const TradeTeamCard = ({
   onCreateEntitlement,
   worldId = null,
   worldAsOfDate = null,
+  worldLineage,
+  rightsLedgerWorldVersion = null,
   // Multi-team layout compact mode
   compact = false,
   salaryMatchingElection = null,
@@ -268,6 +270,9 @@ export const TradeTeamCard = ({
         incomingPlayers={incomingPlayers}
         yearKey={yearKey}
         asOfDate={worldAsOfDate}
+        worldId={worldId}
+        worldLineage={worldLineage}
+        rightsLedgerWorldVersion={rightsLedgerWorldVersion}
         snapshot={snapshot ? { ...snapshot } : null}
         compact={compact}
         isValidating={isValidating}

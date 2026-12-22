@@ -400,6 +400,14 @@ describe('ComparisonSection — cap delta', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('keeps smaller differences visible down to the dollar', () => {
+    const vm = makeViewModelWithEvents();
+    vm.capTotalDelta = { ...vm.capTotalDelta!, teamSalaryDelta: -124_248, capSpaceDelta: 124_248 };
+    render(<ComparisonSection status="available" viewModel={vm} />);
+    expect(screen.getByText('−$124,248')).toBeVisible();
+    expect(screen.getByText('+$124,248')).toBeVisible();
+  });
+
   it('renders cap space delta with correct sign', () => {
     render(
       <ComparisonSection

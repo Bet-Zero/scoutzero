@@ -3,25 +3,24 @@ import { formatMillions } from '@/shared/utils/formatting';
 import { getSalaryForYear } from '@/features/architect/utils/tradeHelpers';
 import { createCanonicalTeamTotalsSnapshot } from '@/features/architect/utils/capTotals';
 import {
+  projectTaxPosition,
   taxSalaryMeasuredDateLabel,
   taxSalaryMeasuredOnForDisplay,
 } from '@/features/architect/utils/capTotals/projectTaxPosition';
+import {
+  describeCapHoldsNeedingInput,
+  governedCapHoldsNeedingInput,
+  reportedCapEstimate,
+} from '@/features/architect/utils/governedCapHoldNeedsInput';
 import { normalizeYearInput } from '@/features/architect/utils/tradeMachine/utils/seasonUtils';
 import { Lock } from 'lucide-react';
-import {
-  isHardCappedAtFirstApron,
-  isHardCappedAtSecondApron,
-  getFirstApronHardCapReason,
-} from '@/features/architect/utils/hardCapUtils';
+import { getHardCapStatus } from '@/features/architect/utils/tradeMachine/utils/hardCapStatus';
 
 type YearKeyLike = string | number;
 
 type TradeAssetLike = Record<string, unknown>;
 
 type CapTotalsTeamLike = NonNullable<Parameters<typeof createCanonicalTeamTotalsSnapshot>[0]>;
-type HardCapTeamLike = NonNullable<
-  Parameters<typeof isHardCappedAtFirstApron>[0]
->;
 type TeamLike = Record<string, unknown> & {
   id?: string | number | null;
   teamId?: string | number | null;
@@ -45,6 +44,9 @@ interface CapImpactTilesProps {
   sends?: TradeAssetLike[];
   incomingPlayers?: TradeAssetLike[];
   yearKey: YearKeyLike;
+  worldId?: string | null;
+  worldLineage?: readonly string[];
+  rightsLedgerWorldVersion?: number | null;
   asOfDate?: string | null;
   snapshot?: SnapshotLike | null;
   compact?: boolean;
@@ -56,6 +58,9 @@ export const CapImpactTiles = ({
   sends = [],
   incomingPlayers = [],
   yearKey,
+  worldId = null,
+  worldLineage,
+  rightsLedgerWorldVersion = null,
   asOfDate = null,
   snapshot = null,
   compact = false,
@@ -70,32 +75,6 @@ export const CapImpactTiles = ({
           })
         : null,
     [asOfDate, normalizedYear, team]
-  );
-
-  const hardCapStatus = useMemo(
-    () =>
-      team
-        ? {
-            isFirstApronHardCapped: isHardCappedAtFirstApron(
-              team as HardCapTeamLike,
-              yearKey
-            ),
-            isSecondApronHardCapped: isHardCappedAtSecondApron(
-              team as HardCapTeamLike
-            ),
-            firstApronReason: isHardCappedAtFirstApron(
-              team as HardCapTeamLike,
-              yearKey
-            )
-              ? getFirstApronHardCapReason(team as HardCapTeamLike)
-              : '',
-          }
-        : {
-            isFirstApronHardCapped: false,
-            isSecondApronHardCapped: false,
-            firstApronReason: '',
-          },
-    [team, yearKey]
   );
 
   const { salaryOut, salaryIn } = useMemo(
@@ -122,10 +101,26 @@ export const CapImpactTiles = ({
     taxSalary === null
       ? taxSalaryMeasuredOnForDisplay(baselineTotals.salaryBooks)
       : null;
-  const { isFirstApronHardCapped, isSecondApronHardCapped, firstApronReason } =
-    hardCapStatus;
-
-  const projectedSalary = baselineTeamSalary === null
+  const teamId = String(team.teamCode ?? team.abbreviation ?? team.id ?? '');
+  const hardCapStatus = getHardCapStatus(team, {
+    capSettings: {
+      firstApron: baselineTotals.firstApron,
+      secondApron: baselineTotals.secondApron,
+    },
+    containingTeamCode: teamId,
+    salaryCapYear: normalizedYear,
+    worldLineage,
+  });
+  const holds = worldId && teamId && normalizedYear
+    ? governedCapHoldsNeedingInput(team as CapTotalsTeamLike,
+        { worldId, teamId, asOfDate, worldVersion: rightsLedgerWorldVersion }, normalizedYear)
+    : [];
+  const estimate = reportedCapEstimate(holds, baselineTotals);
+  const unverified = holds.length > 0 && !estimate;
+  const taxPosition = taxMeasuredOn && !unverified
+    ? projectTaxPosition(baselineTotals.salaryBooks)
+    : null;
+  const projectedSalary = unverified || baselineTeamSalary === null
     ? null
     : baselineTeamSalary - salaryOut + salaryIn;
 
@@ -142,6 +137,10 @@ export const CapImpactTiles = ({
   const shownApronTeamSalary = postTradeApronTeamSalary ?? apronTeamSalary;
   const apronHasTrade = sends.length > 0 || incomingPlayers.length > 0;
   const capHoldsTotal = baselineCapHolds;
+  const estimated = Boolean(estimate) || apronHasTrade;
+  const taxRoom = taxPosition && projectedSalary !== null
+    ? -taxPosition.distanceFromTaxLevel
+    : null;
 
   return (
     <div
@@ -153,7 +152,7 @@ export const CapImpactTiles = ({
         className={`grid ${compact ? 'grid-cols-2' : 'grid-cols-4'} gap-2 text-[11px] transition-opacity ${isValidating ? 'opacity-60' : 'opacity-100'}`}
       >
         <div className="bg-cockpit-inlay rounded-md p-2 text-center border border-cockpit-edge">
-          <div className="text-cockpit-text-muted">TEAM SALARY</div>
+          <div className="text-cockpit-text-muted">{estimated && projectedSalary !== null ? 'EST. TEAM SALARY' : 'TEAM SALARY'}</div>
           <div className="text-cockpit-text-primary font-bold text-sm tabular-nums">
             {projectedSalary !== null
               ? formatMillions(projectedSalary, 1)
@@ -161,7 +160,7 @@ export const CapImpactTiles = ({
           </div>
         </div>
         <div className="bg-cockpit-inlay rounded-md p-2 text-center border border-cockpit-edge">
-          <div className="text-cockpit-text-muted">CAP SPACE</div>
+          <div className="text-cockpit-text-muted">{estimated && projectedSalary !== null ? 'EST. CAP SPACE' : 'CAP SPACE'}</div>
           <div
             className={`font-bold text-sm tabular-nums ${
               capSpace !== null
@@ -196,46 +195,49 @@ export const CapImpactTiles = ({
                 : 'Before trade · validate to update'}
             </div>
           )}
-          {(isFirstApronHardCapped || isSecondApronHardCapped) && (
-            <div className="absolute bottom-1 left-1 group">
-              <div className="bg-cockpit-raised border border-cockpit-edge rounded-md p-0.5 shadow-md backdrop-blur-md">
-                <Lock size={10} className="text-cockpit-text-primary" />
-              </div>
-              <div className="hidden group-hover:block absolute bottom-full left-0 mb-2 w-48 p-2 bg-cockpit-raised border border-cockpit-edge shadow-xl rounded-md z-50 pointer-events-none text-center">
-                <div className="text-[10px] font-bold text-cockpit-text-primary mb-0.5">
-                  Hard Capped at {isSecondApronHardCapped ? '2nd' : '1st'} Apron
-                </div>
-                <div className="text-[10px] text-cockpit-text-muted leading-tight">
-                  {isSecondApronHardCapped
-                    ? 'Apron Team Salary is measured against the second-apron ceiling.'
-                    : firstApronReason}
-                </div>
-              </div>
+          {hardCapStatus.isHardCapped && (
+            <div className="mt-1 flex items-center justify-center gap-1 text-[10px] text-cockpit-watch"
+              title={hardCapStatus.reason ?? undefined}>
+              <Lock size={10} className="shrink-0" />
+              {hardCapStatus.hardCapCeilingLabel
+                ? `Hard capped at ${hardCapStatus.hardCapCeilingLabel}`
+                : 'Hard cap in effect'}
             </div>
           )}
         </div>
         <div className="bg-cockpit-inlay rounded-md p-2 text-center border border-cockpit-edge relative">
-          <div className="text-cockpit-text-muted">TAX SALARY</div>
+          <div className="text-cockpit-text-muted">{taxRoom !== null ? 'EST. TAX ROOM' : 'TAX SALARY'}</div>
           <div
             className={`font-bold text-sm tabular-nums ${
-              taxSalary !== null ? 'text-cockpit-text-primary' : 'text-cockpit-text-muted'
+              taxSalary !== null || taxRoom !== null ? 'text-cockpit-text-primary' : 'text-cockpit-text-muted'
             }`}
           >
             {taxSalary !== null
               ? formatMillions(taxSalary, 1)
-              : taxMeasuredOn
-                ? `Measured ${taxSalaryMeasuredDateLabel(taxMeasuredOn)}`
-                : 'Needs input'}
+              : taxRoom !== null
+                ? formatMillions(taxRoom, 1)
+                : taxMeasuredOn ? 'Pending' : 'Needs input'}
           </div>
         </div>
       </div>
+      {taxMeasuredOn && (
+        <div className="text-[10px] text-cockpit-text-secondary text-center mt-1">
+          {taxRoom !== null && (apronHasTrade ? 'Tax room before trade, before adjustments. ' : 'Tax room before adjustments. ')}
+          Tax Salary · <span>Measured {taxSalaryMeasuredDateLabel(taxMeasuredOn)}</span>
+        </div>
+      )}
+      {holds.length > 0 && (
+        <p className="text-[11px] text-cockpit-watch mt-1">
+          {estimate?.detail ?? describeCapHoldsNeedingInput(holds)}
+        </p>
+      )}
       {isValidating && (
         <div className="text-[10px] text-cockpit-info italic text-center mt-1 flex items-center justify-center gap-1">
           <span className="inline-block w-1.5 h-1.5 rounded-full bg-cockpit-info animate-pulse" />
           Validating...
         </div>
       )}
-      {capHoldsTotal > 0 && (
+      {!unverified && capHoldsTotal > 0 && (
         <div className="text-[10px] text-cockpit-text-muted text-center mt-1">
           Free Agent Amounts included in Team Salary: {formatMillions(capHoldsTotal, 1)}
         </div>

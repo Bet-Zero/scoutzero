@@ -168,6 +168,8 @@ export interface TradeTeamCardProps {
   onViewEntitlementDetails?: ((entitlement: EntitlementLike) => void) | null;
   onCreateEntitlement?: ((teamId?: string | null) => void) | null;
   worldId?: string | null;
+  worldLineage?: readonly string[];
+  rightsLedgerWorldVersion?: number | null;
   worldAsOfDate?: string | null;
   compact?: boolean;
   salaryMatchingElection?: TradeSalaryMatchingElection | null;

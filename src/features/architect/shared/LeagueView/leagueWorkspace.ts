@@ -12,11 +12,13 @@ import {
 import { loadWorldTeamData } from '@/features/architect/utils/worldTeamData';
 import { getWorldMetadata } from '@/features/architect/utils/worldManager';
 import { openBrowserSandbox } from '@/features/architect/workspace/browserSandbox';
+import { bundledStartDate } from '@/features/architect/workspace/sandboxStart';
 import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
 
 export type LeagueWorkspace = {
   kind: 'sandbox' | 'world';
   scopeId: string;
+  backupDate?: string | null;
   worldName: string | null;
   asOfDate: string | null;
   /** The workspace's own current season (end year), as the desk opens it. */
@@ -32,7 +34,7 @@ export type LeagueWorkspaceDeps = {
     worldId: string,
     userId: string
   ) => Promise<string | null>;
-  openSandbox?: () => Promise<{ scopeId: string }>;
+  openSandbox?: () => Promise<{ scopeId: string; version?: { sourceVersion: string } }>;
   readMetadata?: (
     scopeId: string
   ) => Promise<{
@@ -77,12 +79,14 @@ export const openLeagueWorkspace = async (
       : null;
 
   const kind = worldId ? 'world' : 'sandbox';
-  const scopeId = worldId ?? (await openSandbox()).scopeId;
+  const sandbox = worldId ? null : await openSandbox();
+  const scopeId = worldId ?? sandbox!.scopeId;
   const metadata = await readMetadata(scopeId);
 
   return {
     kind,
     scopeId,
+    backupDate: bundledStartDate(sandbox?.version?.sourceVersion),
     worldName: metadata?.worldName || null,
     asOfDate: metadata?.asOfDate || null,
     seasonEndYear: seasonEndYearOf(metadata?.currentSeason),

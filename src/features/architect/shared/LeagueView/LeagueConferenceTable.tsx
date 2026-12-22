@@ -11,7 +11,7 @@ type LeagueConferenceTableProps = {
 };
 
 const formatBook = (value: number | null) =>
-  value == null ? 'Needs input' : `$${value.toLocaleString()}`;
+  value == null ? 'Needs input' : `${value < 0 ? '-' : ''}$${Math.abs(value).toLocaleString('en-US')}`;
 
 export const LeagueConferenceTable = ({
   title,
@@ -59,12 +59,18 @@ export const LeagueConferenceTable = ({
                     : `Team: ${formatBook(team.teamSalary)}`}
                 </span>
                 <span>Apron: {formatBook(team.apronTeamSalary)}</span>
-                <span>
-                  Tax:{' '}
-                  {team.taxSalary === null && team.taxSalaryMeasuredOn
-                    ? `measured ${taxSalaryMeasuredDateLabel(team.taxSalaryMeasuredOn)}`
-                    : formatBook(team.taxSalary)}
-                </span>
+                {team.taxSalary === null && team.taxSalaryMeasuredOn ? (
+                  <>
+                    {team.estimatedTaxRoom != null && (
+                      <span>Est. tax room: {formatBook(team.estimatedTaxRoom)}</span>
+                    )}
+                    <span className="text-neutral-400">
+                      Tax Salary measured {taxSalaryMeasuredDateLabel(team.taxSalaryMeasuredOn)}
+                    </span>
+                  </>
+                ) : (
+                  <span>Tax: {formatBook(team.taxSalary)}</span>
+                )}
               </div>
             </td>
             <td className="p-2">

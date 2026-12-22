@@ -8,6 +8,7 @@
  * reads, no new event source. Every displayed value preserves its authority label.
  */
 
+import { formatUnavailableFieldLabel, presentUnavailableReason } from '../../comparison/comparisonLabels';
 import type {
   Stage3ComparisonViewModel,
   Stage3RosterEntry,
@@ -95,6 +96,10 @@ const SectionHeading = ({ children }: { children: React.ReactNode }) => (
 
 const fmtDelta = (v: number | null): string => {
   if (v === null) return '—';
+  if (v === 0) return '$0';
+  if (v % 100_000 !== 0) {
+    return `${v > 0 ? '+' : '−'}$${Math.abs(v).toLocaleString('en-US')}`;
+  }
   const abs = Math.abs(v) / 1_000_000;
   return `${v >= 0 ? '+' : '−'}$${abs.toFixed(1)}M`;
 };
@@ -252,29 +257,6 @@ function TradeExceptionChanges({
     </ul>
   );
 }
-
-// Owner-facing names for internal comparison field keys (BZE-209): the raw
-// keys stay in the view-model contract, but never print on screen.
-const UNAVAILABLE_FIELD_LABELS: Record<string, string> = {
-  capTotalDelta: 'Cap totals',
-  draftAssetDelta: 'Draft picks',
-  seasonComparison: 'Season-to-season comparison',
-  exceptionDelta: 'Exceptions',
-};
-
-const formatUnavailableFieldLabel = (field: string) =>
-  UNAVAILABLE_FIELD_LABELS[field] ??
-  // Fallback: split camelCase into words instead of printing a variable name.
-  field
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .toLowerCase()
-    .replace(/^./, (char) => char.toUpperCase());
-
-const presentUnavailableReason = (reason: string) =>
-  reason
-    .replace(/committed events?/gi, 'saved moves')
-    .replace(/current event stream/gi, 'saved moves')
-    .replace(/event stream/gi, 'saved moves');
 
 const UnavailableList = ({
   entries,
@@ -568,6 +550,12 @@ export const ComparisonSection = ({
         <SectionCard testId="comparison-cap-delta">
           <SectionHeading>Salary Changes</SectionHeading>
           <CapDeltaDisplay delta={viewModel.capTotalDelta} />
+          {(viewModel.capTotalDelta.taxSalaryDelta === null || viewModel.capTotalDelta.taxSpaceDelta === null) && (
+            <p className="mt-2 text-xs text-cockpit-text-secondary">
+              A dash means the saved moves have no confirmed change for that figure.
+              See Cap Sheet for the current tax estimate.
+            </p>
+          )}
         </SectionCard>
       )}
 
@@ -589,9 +577,9 @@ export const ComparisonSection = ({
       {/* Deferred / unavailable summary */}
       {viewModel.unavailableSummary.length > 0 && (
         <SectionCard testId="comparison-unavailable-summary">
-          <SectionHeading>Deferred / Unavailable</SectionHeading>
+          <SectionHeading>Comparison limits</SectionHeading>
           <p className="text-[11px] text-cockpit-text-ghost mb-1">
-            These changes are not part of this comparison yet.
+            {hasEvents ? 'See Team History for individual moves.' : 'What to expect after your first move'}
           </p>
           <UnavailableList entries={viewModel.unavailableSummary} />
         </SectionCard>

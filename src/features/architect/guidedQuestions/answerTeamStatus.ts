@@ -105,8 +105,26 @@ export function buildCapPostureAnswer(
       : taxMeasuredOn
         ? `measured ${taxSalaryMeasuredDateLabel(taxMeasuredOn)}`
         : 'Needs input';
+  const estimate = cap.capEstimate;
+  const estimatedRoom: Stage4EvidenceChip[] = [];
+  if (estimate) {
+    estimatedRoom.push({
+      label: estimate.capSpace < 0
+        ? `Estimated over cap by ${formatDollars(estimate.capSpace)}`
+        : `Estimated cap space: ${formatDollars(estimate.capSpace)}`,
+      authority: 'derived',
+    });
+  }
+  if (taxMeasuredOn && cap.estimatedTaxRoom != null) {
+    estimatedRoom.push({
+      label: cap.estimatedTaxRoom < 0
+        ? `Estimated over tax by ${formatDollars(cap.estimatedTaxRoom)}`
+        : `Estimated tax room: ${formatDollars(cap.estimatedTaxRoom)}`,
+      authority: 'derived',
+    });
+  }
   const missingBooks = [
-    cap.teamSalary === null ? cap.books.teamSalary : null,
+    cap.teamSalary === null && !estimate ? cap.books.teamSalary : null,
     cap.apronTeamSalary === null ? cap.books.apronTeamSalary : null,
     taxMissing ? cap.books.taxSalary : null,
   ].filter((book): book is NonNullable<typeof book> => book !== null);
@@ -119,7 +137,7 @@ export function buildCapPostureAnswer(
   ) {
     return {
       ...entry,
-      status: 'unavailable',
+      status: estimate ? 'partial' : 'unavailable',
       shortAnswer: cap.capEstimate?.detail ??
         'Some salary figures are still unverified.',
       evidence: [
@@ -129,6 +147,7 @@ export function buildCapPostureAnswer(
             : `Team Salary: ${cap.teamSalary === null ? 'Needs input' : formatDollars(cap.teamSalary)}`,
           authority: 'committed-world / current-season',
         },
+        ...estimatedRoom,
         {
           label: `Apron Team Salary: ${cap.apronTeamSalary === null ? 'Needs input' : formatDollars(cap.apronTeamSalary)}`,
           authority: 'committed-world / current-season',
@@ -138,11 +157,11 @@ export function buildCapPostureAnswer(
           authority: 'committed-world / current-season',
         },
       ],
-      authorityLabels: ['committed-world / current-season'],
+      authorityLabels: estimatedRoom.length ? ['committed-world / current-season', 'derived'] : ['committed-world / current-season'],
       navigationTargets: [NAV_CAP_SHEET],
       blockingConstraints: [],
       deferredReasons: missingBooks.map((book) => ({
-        reason: book.reason ?? 'This salary book needs governed saved-world input.',
+        reason: book.reason ?? 'This amount has not been verified.',
         authority: 'unavailable' as const,
       })),
       severity: 'info',
@@ -160,6 +179,7 @@ export function buildCapPostureAnswer(
     authority: 'committed-world / current-season',
     severity: cap.isOverCap ? 'warning' : 'success',
   });
+  chips.push(...estimatedRoom);
   chips.push({
     label:
       cap.taxSpace === null
@@ -184,7 +204,7 @@ export function buildCapPostureAnswer(
   if (cap.isAboveSecondApron) {
     severity = 'danger';
     blockers.push({
-      label: 'Above second apron — hard-cap rules apply.',
+      label: 'Above second apron — additional trade restrictions apply.',
       authority: 'committed-world / current-season',
       severity: 'danger',
     });
@@ -230,13 +250,7 @@ export function buildCapPostureAnswer(
     authorityLabels: dedupeAuthorityLabels(chips),
     navigationTargets: [NAV_CAP_SHEET],
     blockingConstraints: blockers,
-    deferredReasons: [
-      {
-        reason:
-          'Hard-cap activation status is not exposed by the workspace cap summary. See Cap Sheet for full hard-cap detail.',
-        authority: 'deferred',
-      },
-    ],
+    deferredReasons: [],
     severity,
   };
 }

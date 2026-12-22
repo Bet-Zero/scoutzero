@@ -7,6 +7,7 @@
  * Sandbox / loading / error states surface explicit unavailable answers.
  */
 
+import { formatUnavailableFieldLabel, presentUnavailableReason } from '../comparison/comparisonLabels';
 import type { Stage3ComparisonViewModel } from '@/features/architect/comparison/types';
 import { getCatalogEntry } from './questionCatalog';
 import type {
@@ -85,7 +86,7 @@ function loadingAnswer(
     blockingConstraints: [],
     deferredReasons: [
       {
-        reason: 'Comparison view model is still loading committed events.',
+        reason: 'Loading saved moves.',
         authority: 'committed-world / event-derived',
       },
     ],
@@ -108,7 +109,7 @@ function errorAnswer(
     blockingConstraints: [],
     deferredReasons: [
       {
-        reason: error ?? 'Comparison view model returned an error.',
+        reason: error ?? 'Could not load the comparison.',
         authority: 'unavailable',
       },
     ],
@@ -128,12 +129,12 @@ export function buildWorldChangesSummaryAnswer(
   const vm = inputs.comparisonViewModel;
   const entry = getCatalogEntry(id)!;
   if (!vm) {
-    return errorAnswer(id, 'No comparison view model available.');
+    return errorAnswer(id, 'The comparison could not be loaded.');
   }
 
   const chips: Stage4EvidenceChip[] = [
     {
-      label: `${vm.committedEventCount} committed event${vm.committedEventCount === 1 ? '' : 's'}`,
+      label: `${vm.committedEventCount} saved move${vm.committedEventCount === 1 ? '' : 's'}`,
       authority: 'committed-world',
     },
     {
@@ -156,8 +157,8 @@ export function buildWorldChangesSummaryAnswer(
 
   const shortAnswer =
     vm.committedEventCount === 0
-      ? 'No committed events in this world yet.'
-      : `${vm.committedEventCount} committed event${vm.committedEventCount === 1 ? '' : 's'} affecting ${vm.changedTeams.teamCodes.length} team${vm.changedTeams.teamCodes.length === 1 ? '' : 's'} and ${vm.changedPlayers.playerIds.length} player${vm.changedPlayers.playerIds.length === 1 ? '' : 's'}.`;
+      ? 'No saved moves yet.'
+      : `${vm.committedEventCount} saved move${vm.committedEventCount === 1 ? '' : 's'} affecting ${vm.changedTeams.teamCodes.length} team${vm.changedTeams.teamCodes.length === 1 ? '' : 's'} and ${vm.changedPlayers.playerIds.length} player${vm.changedPlayers.playerIds.length === 1 ? '' : 's'}.`;
 
   return {
     ...entry,
@@ -172,7 +173,7 @@ export function buildWorldChangesSummaryAnswer(
         ? [
             {
               reason:
-                'No committed events to summarize yet. Comparison will appear after mutations are committed.',
+                'Apply a move to see how the roster and payroll change.',
               authority: 'committed-world',
             },
           ]
@@ -192,18 +193,18 @@ export function buildComparisonAvailableAnswer(
 
   const vm = inputs.comparisonViewModel;
   const entry = getCatalogEntry(id)!;
-  if (!vm) return errorAnswer(id, 'No comparison view model available.');
+  if (!vm) return errorAnswer(id, 'The comparison could not be loaded.');
 
   const chips: Stage4EvidenceChip[] = [];
   if (vm.capTotalDelta) {
     chips.push({
-      label: 'Cap delta available',
+      label: 'Salary changes',
       authority: 'committed-world / event-derived',
     });
   }
   if (vm.taxApronPostureDelta) {
     chips.push({
-      label: 'Apron posture delta available',
+      label: 'Apron changes',
       authority: 'committed-world / event-derived',
     });
   }
@@ -240,15 +241,15 @@ export function buildComparisonAvailableAnswer(
 
   if (chips.length === 0) {
     chips.push({
-      label: 'No comparison fields populated yet',
+      label: 'No changes to compare yet',
       authority: 'committed-world',
     });
   }
 
   const shortAnswer =
-    chips.length === 1 && chips[0].label.startsWith('No comparison')
-      ? 'No comparison fields are populated yet for this world.'
-      : `${chips.length} comparison field${chips.length === 1 ? '' : 's'} currently populated.`;
+    chips.length === 1 && chips[0].label.startsWith('No changes')
+      ? 'Apply a move to compare it with your starting roster.'
+      : `${chips.length} type${chips.length === 1 ? '' : 's'} of change recorded.`;
 
   return {
     ...entry,
@@ -274,29 +275,30 @@ export function buildComparisonDeferredAnswer(
 
   const vm = inputs.comparisonViewModel;
   const entry = getCatalogEntry(id)!;
-  if (!vm) return errorAnswer(id, 'No comparison view model available.');
+  if (!vm) return errorAnswer(id, 'The comparison could not be loaded.');
 
   const deferredReasons: Stage4GuidedAnswer['deferredReasons'] = vm.unavailableSummary.map(
     (entry) => ({
-      reason: `${entry.field}: ${entry.reason}`,
+      reason: `${formatUnavailableFieldLabel(entry.field)} — ${presentUnavailableReason(entry.reason)}`,
       authority: 'deferred',
     })
   );
 
   const chips: Stage4EvidenceChip[] = vm.unavailableSummary.map((entry) => ({
-    label: entry.field,
+    label: formatUnavailableFieldLabel(entry.field),
     authority: 'deferred',
   }));
   if (vm.exceptionDelta.status === 'deferred') {
     deferredReasons.push({
-      reason: `exceptionDelta: ${vm.exceptionDelta.reason}`,
+      reason: `Exceptions — ${presentUnavailableReason(vm.exceptionDelta.reason)}`,
       authority: 'deferred',
     });
-    chips.push({ label: 'exceptionDelta', authority: 'deferred' });
+    chips.push({ label: 'Exceptions', authority: 'deferred' });
   }
 
-  const shortAnswer = `${deferredReasons.length} comparison field${deferredReasons.length === 1 ? '' : 's'} are deferred or unavailable.`;
-
+  const shortAnswer = vm.committedEventCount
+    ? 'See Team History for individual moves and the Cap Sheet for current balances.'
+    : 'Compare shows changes after your first saved move.';
   return {
     ...entry,
     status: 'deferred',

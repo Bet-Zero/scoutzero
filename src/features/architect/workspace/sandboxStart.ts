@@ -34,6 +34,13 @@ export const SANDBOX_START_PIN: SandboxStartPin = Object.freeze({
   bundled: true,
 });
 
+// Use the checkpoint's own starting version, not the date the GM has
+// advanced to. An outage must never make a saved Sandbox look like new data.
+export function bundledStartDate(sourceVersion?: string): string | null {
+  if (!sourceVersion || sourceVersion !== SANDBOX_START_PIN.startId) return null;
+  return sourceVersion.slice('scoutzero-start-'.length, 'scoutzero-start-'.length + 10);
+}
+
 export const SANDBOX_START_ENDPOINT = '/api/architect/sandbox-start';
 const START_ID = /^scoutzero-start-[0-9a-z-]{8,80}$/;
 const SNAPSHOT_ID = /^\d{4}-\d{2}-\d{2}-[0-9a-f]{8,64}$/;

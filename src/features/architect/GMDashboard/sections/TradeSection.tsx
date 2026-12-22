@@ -25,6 +25,7 @@ type ForwardedTradeEditorProps = Pick<
   | 'worldId'
   | 'worldLineage'
   | 'worldAsOfDate'
+  | 'rightsLedgerWorldVersion'
   | 'userId'
   | 'onDraftActivityChange'
   | 'requestedStagePlayerIds'
@@ -48,6 +49,7 @@ const TradeSection = ({
   worldId = null, // World ID for world-aware team loading
   worldLineage = [],
   worldAsOfDate = null,
+  rightsLedgerWorldVersion = null,
   userId = null,
   onDraftActivityChange = null,
   requestedStagePlayerIds = [],
@@ -68,6 +70,7 @@ const TradeSection = ({
     worldId,
     worldLineage,
     worldAsOfDate,
+    rightsLedgerWorldVersion,
     userId,
     onDraftActivityChange,
     requestedStagePlayerIds,

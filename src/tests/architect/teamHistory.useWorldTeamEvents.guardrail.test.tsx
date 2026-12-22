@@ -26,7 +26,9 @@ vi.mock('firebase/firestore', () => ({
   getDocs: firestoreMocks.getDocs,
 }));
 
-import { useWorldTeamEvents } from '@/features/architect/history/hooks/useWorldTeamEvents';
+import { createMemorySandboxStorage, openSandbox, resetSandbox } from '@/features/architect/workspace/sandboxStore';
+import { registerActiveSandbox } from '@/features/architect/workspace/workspaceRegistry';
+import { fetchWorldTeamEvents, useWorldTeamEvents } from '@/features/architect/history/hooks/useWorldTeamEvents';
 
 function makeDoc(id: string, data: Record<string, unknown> = {}) {
   return {
@@ -36,6 +38,69 @@ function makeDoc(id: string, data: Record<string, unknown> = {}) {
 }
 
 describe('useWorldTeamEvents guardrails', () => {
+  it('reads local moves for either team, pages once and never queries Firestore for Sandbox', async () => {
+    const store = await openSandbox({
+      storage: createMemorySandboxStorage(),
+      currentSourceVersion: 'example',
+      newInstanceId: () => 'localtest',
+      buildBaseline: async () => ({ '': {} }),
+    });
+    registerActiveSandbox(store);
+    try {
+      await store.runTransaction(async (tx) => {
+        tx.set('events/trade', { worldId: store.scopeId, teamCodes: ['CHI', 'WAS'], teamsAffected: ['CHI', 'WAS', 'SAC'], occurredAt: '2026-12-22' });
+        tx.set('events/sign', { teamCodes: ['CHI'], occurredAt: '2026-12-21' });
+        tx.set('events/unrelated', { teamCodes: ['TOR'], occurredAt: '2026-12-23' });
+        tx.set('events/other-scope', { worldId: 'different', teamCodes: ['CHI'], occurredAt: '2026-12-24' });
+      });
+      const { result, rerender, unmount } = renderHook(
+        (teamCode: string) => useWorldTeamEvents({ worldId: store.scopeId, teamCode, limit: 1 }),
+        { initialProps: 'CHI' }
+      );
+      await waitFor(() => expect(result.current.hasMore).toBe(true));
+      expect(result.current.events.map(e => e.id)).toEqual(['trade']);
+      await act(async () => { await result.current.loadMore!(); });
+      expect(result.current.events.map(e => e.id)).toEqual(['trade', 'sign']);
+      expect(result.current.hasMore).toBe(false);
+      rerender('WAS');
+      await waitFor(() => expect(result.current.events.map(e => e.id)).toEqual(['trade']));
+      expect(result.current.hasMore).toBe(false);
+      rerender('SAC');
+      await waitFor(() => expect(result.current.events.map(e => e.id)).toEqual(['trade']));
+      expect(result.current.resolution).toBe('legacy-compatible');
+      expect(firestoreMocks.getDocs).not.toHaveBeenCalled();
+      expect(firestoreMocks.collection).not.toHaveBeenCalled();
+      unmount();
+    } finally {
+      registerActiveSandbox(null);
+    }
+  });
+
+  it('reads another tab’s committed moves and refuses a cursor after a reset', async () => {
+    const storage = createMemorySandboxStorage();
+    const buildBaseline = async () => ({ '': {} });
+    const args = { storage, currentSourceVersion: 'example', buildBaseline, newInstanceId: () => 'twotabs' };
+    const first = await openSandbox(args);
+    const second = await openSandbox(args);
+    registerActiveSandbox(first);
+    try {
+      await second.runTransaction(async (tx) => {
+        tx.set('events/one', { teamCodes: ['WAS'], occurredAt: '2026-12-21' });
+        tx.set('events/two', { teamCodes: ['WAS'], occurredAt: '2026-12-22' });
+      });
+      const query = { worldId: first.scopeId, teamCode: 'WAS', limit: 1 };
+      const page = await fetchWorldTeamEvents(query);
+      expect(page.events.map(e => e.id)).toEqual(['two']);
+      expect(page.hasMore).toBe(true);
+      await resetSandbox({ storage, sourceVersion: 'example', buildBaseline });
+      await expect(fetchWorldTeamEvents({ ...query, paginationState: page.paginationState }))
+        .rejects.toMatchObject({ code: 'stale-generation' });
+      expect(firestoreMocks.collection).not.toHaveBeenCalled();
+    } finally {
+      registerActiveSandbox(null);
+    }
+  });
+
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();

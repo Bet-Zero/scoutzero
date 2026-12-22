@@ -533,7 +533,7 @@ describe('scenario answers', () => {
     );
     const ans = vm.answers.find((a) => a.id === 'world-changes-summary')!;
     expect(ans.status).toBe('available');
-    expect(ans.shortAnswer).toMatch(/3 committed events/);
+    expect(ans.shortAnswer).toMatch(/3 saved moves/);
     expect(ans.shortAnswer).toMatch(/2 teams/);
     expect(ans.shortAnswer).toMatch(/3 players/);
   });
@@ -560,10 +560,10 @@ describe('scenario answers', () => {
       baseInput({ comparisonViewModel: compVm })
     );
     const ans = vm.answers.find((a) => a.id === 'comparison-available')!;
-    expect(ans.evidence.some((c) => c.label.includes('Cap delta'))).toBe(true);
+    expect(ans.evidence.some((c) => c.label.includes('Salary changes'))).toBe(true);
   });
 
-  it('comparison-deferred reads unavailableSummary verbatim', () => {
+  it('comparison-deferred shows each reason with the corresponding basketball label', () => {
     const compVm = makeComparisonViewModel({
       unavailableSummary: [
         { field: 'capTotalDelta', reason: 'No committed events.' },
@@ -576,14 +576,14 @@ describe('scenario answers', () => {
     const ans = vm.answers.find((a) => a.id === 'comparison-deferred')!;
     expect(ans.status).toBe('deferred');
     expect(
-      ans.deferredReasons.some((r) => r.reason.includes('capTotalDelta'))
+      ans.deferredReasons.some((r) => r.reason.includes('Cap totals — No saved moves.'))
     ).toBe(true);
     expect(
-      ans.deferredReasons.some((r) => r.reason.includes('draftAssetDelta'))
+      ans.deferredReasons.some((r) => r.reason.includes('Draft picks — Deferred.'))
     ).toBe(true);
     // Exception deferral is always included.
     expect(
-      ans.deferredReasons.some((r) => r.reason.includes('exceptionDelta'))
+      ans.deferredReasons.some((r) => r.reason.includes('Exceptions — '))
     ).toBe(true);
   });
 
@@ -640,6 +640,34 @@ describe('post-action answers', () => {
     expect(ans.authorityLabels).toContain('sandbox');
   });
 
+  it('matches the selected season, hard cap and estimated space in a browser Sandbox', () => {
+    const ctx = makeSandboxWorkspaceContext();
+    if (ctx.cap.status !== 'available') throw new Error('Missing fixture');
+    const workspaceContext: ArchitectWorkspaceContext = {
+      ...ctx,
+      world: { ...ctx.world, id: 'sandbox-abc123def456-g1' },
+      cap: {
+        ...ctx.cap,
+        teamSalary: null, capSpace: null, taxSalary: null, taxSpace: null,
+        taxSalaryMeasuredOn: '2027-04-11', estimatedTaxRoom: -4_000_000,
+        capEstimate: { teamSalary: 200_000_000, capSpace: -30_000_000, detail: 'One reported hold.' },
+      },
+    };
+    const hardCapStatus = {
+      isHardCapped: true, hardCapCeilingType: 'FIRST_APRON',
+      hardCapCeilingLabel: '1st Apron', reason: null,
+    };
+    const vm = deriveGuidedAnswers({ ...baseInput({ workspaceContext }), hardCapStatus });
+    expect(vm.scope.sandbox).toBe(true);
+    render(<GuideSection viewModel={vm} onNavigate={() => undefined} />);
+    expect(screen.getByTestId('guide-scope')).toHaveTextContent('Sandbox');
+    expect(screen.getByTestId('guide-answer-cap-posture')).toHaveTextContent('Estimated over cap by $30.0M');
+    expect(screen.getByTestId('guide-answer-cap-posture')).toHaveTextContent('Estimated over tax by $4.0M');
+    expect(screen.getByTestId('guide-answer-current-constraints')).toHaveTextContent('Hard capped at 1st Apron');
+    expect(screen.getByTestId('guide-answer-inspect-first')).toHaveTextContent('Hard capped');
+    expect(document.body).not.toHaveTextContent(/Saved world|Committed world|capTotalDelta|view model|eventId/i);
+  });
+
   it('last-action-summary uses the receipt in the browser Sandbox', () => {
     const sandbox = makeSandboxWorkspaceContext();
     const vm = deriveGuidedAnswers(
@@ -683,7 +711,7 @@ describe('post-action answers', () => {
     );
     const ans = vm.answers.find((a) => a.id === 'recent-committed-event')!;
     expect(ans.status).toBe('available');
-    expect(ans.shortAnswer).toMatch(/executeTrade/);
+    expect(ans.shortAnswer).toMatch(/Trade Executed/);
   });
 
   it('recent-committed-event falls back to receipt event id when no refs', () => {

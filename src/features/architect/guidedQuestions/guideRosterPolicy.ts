@@ -23,7 +23,7 @@ export function evaluateGuideRoster(context: ArchitectWorkspaceContext): {
   ) {
     return {
       warnings: [],
-      unavailableReason: 'Roster limits are checked for the current regular season at the saved world date.',
+      unavailableReason: 'Roster limits are checked for the current regular season on the date of this plan.',
     };
   }
 

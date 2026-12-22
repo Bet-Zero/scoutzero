@@ -128,17 +128,17 @@ export const FreeAgentRow = ({
       role="button"
       tabIndex={0}
       onClick={() => onSelect?.(entry)}
-      className={`mb-[3px] flex h-[45px] w-full cursor-pointer items-center overflow-visible rounded-sm border border-cockpit-edge pr-2 hover:bg-cockpit-raised focus:outline-none ${
+      className={`mb-[3px] flex h-[45px] max-xl:h-auto max-xl:flex-wrap max-xl:gap-y-1 max-xl:p-2 w-full cursor-pointer items-center overflow-visible rounded-sm border border-cockpit-edge pr-2 hover:bg-cockpit-raised focus:outline-none ${
         isSelected ? 'bg-cockpit-raised ring-1 ring-cockpit-info' : 'bg-cockpit-slab'
       }`}
     >
       {/* Position */}
-      <div className="w-[45px] shrink-0 flex items-center justify-center text-cockpit-text-secondary text-sm font-semibold">
+      <div className="w-[45px] max-xl:w-6 shrink-0 flex items-center justify-center text-cockpit-text-secondary text-sm font-semibold">
         {position}
       </div>
 
       {/* Team Logo */}
-      <div className="w-[50px] shrink-0 flex items-center justify-center ml-1">
+      <div className="w-[50px] max-xl:hidden shrink-0 flex items-center justify-center ml-1">
         {player.teamCode && (
           <img
             src={`/assets/logos/${
@@ -156,7 +156,7 @@ export const FreeAgentRow = ({
       {/* Headshot — a uniform silhouette sits behind every cell; a real photo
           loads on top and covers it, and a missing photo (review fixtures) just
           falls through to the same silhouette, so every no-photo row matches. */}
-      <div className="relative flex h-[43px] w-[50px] shrink-0 items-center justify-center overflow-hidden bg-cockpit-inlay">
+      <div className="relative flex h-[43px] w-[50px] max-xl:hidden shrink-0 items-center justify-center overflow-hidden bg-cockpit-inlay">
         <svg
           viewBox="0 0 50 43"
           className="absolute inset-0 h-full w-full text-cockpit-text-ghost"
@@ -188,12 +188,12 @@ export const FreeAgentRow = ({
       </div>
 
       {/* Name + Rights */}
-      <div className="flex min-w-0 items-center ml-3 flex-1 justify-between mr-2">
+      <div className="flex min-w-0 items-center ml-3 flex-1 justify-between mr-2 max-xl:ml-1 max-xl:flex-col max-xl:items-start">
         <div
-          className="flex min-w-0 flex-1 items-center text-white font-anton font-bold uppercase tracking-normal leading-none whitespace-nowrap"
+          className="flex min-w-0 flex-1 items-center text-white font-anton max-xl:!text-sm max-xl:max-w-full font-bold uppercase tracking-normal leading-none whitespace-nowrap"
           style={{ fontSize: '17px' }}
         >
-          <span className="truncate">
+          <span className="truncate max-xl:whitespace-normal max-xl:break-words">
             {firstName}{' '}
             <span className="text-cockpit-text-secondary font-light">{lastName}</span>
           </span>
@@ -208,10 +208,10 @@ export const FreeAgentRow = ({
         </div>
         <div
           data-testid="free-agent-row-signing-context"
-          className="ml-3 flex max-w-[290px] shrink-0 items-center justify-end gap-1.5 overflow-hidden whitespace-nowrap text-[10px]"
+          className="ml-3 max-xl:ml-0 max-xl:max-w-full flex max-w-[290px] shrink-0 items-center justify-end gap-1.5 overflow-hidden whitespace-nowrap text-[10px]"
         >
           <span className="min-w-0 truncate rounded-sm border border-cockpit-edge bg-cockpit-raised px-1.5 py-0.5 text-cockpit-text-secondary">
-            {signingContext.rightsLabel}
+            <span className="xl:hidden">Rights · </span>{signingContext.rightsLabel}
           </span>
           {/* The signing-lane chip ("Bird rights path", "Option decision") is
               internal routing speak — the rights chip and the PO/TO column
@@ -226,7 +226,7 @@ export const FreeAgentRow = ({
       </div>
 
       {/* Aligned Stats Block */}
-      <div className="flex shrink-0 items-center justify-end text-cockpit-text-muted text-[13px] w-[290px] mr-3 whitespace-nowrap tabular-nums">
+      <div className="flex shrink-0 items-center justify-end text-cockpit-text-muted text-[13px] w-[290px] mr-3 max-xl:order-last max-xl:w-full max-xl:mr-0 max-xl:justify-between max-xl:flex-wrap max-xl:text-[11px] whitespace-nowrap tabular-nums">
         {/* FA Type */}
         <span
           className={`w-[44px] text-center px-1.5 py-[2px] rounded text-[12px] font-semibold ${getTagColor(faType)}`}
@@ -235,7 +235,7 @@ export const FreeAgentRow = ({
         </span>
 
         {/* Spacer between FA Type and Height/Weight */}
-        <div className="ml-6 flex items-center gap-[8px]">
+        <div className="ml-6 max-xl:ml-0 flex items-center gap-[8px] max-sm:hidden">
           <span className="w-[32px] text-right">{height}</span>
           <span className="text-cockpit-text-ghost">|</span>
           <span className="w-[56px] text-left">
@@ -244,7 +244,7 @@ export const FreeAgentRow = ({
         </div>
 
         {/* Spacer between Height/Weight and Salary */}
-        <span className="ml-10 w-[78px] text-right">{asking}</span>
+        <span className="ml-10 max-xl:ml-0 max-xl:w-auto w-[78px] text-right"><span className="xl:hidden">Prev. salary </span>{asking}</span>
       </div>
 
       {/* Options */}
@@ -264,7 +264,7 @@ export const FreeAgentRow = ({
                 : entry.selectionKey
             );
           }}
-          className="text-xs text-cockpit-text-muted hover:text-cockpit-text-primary"
+          className="max-xl:p-2 text-xs text-cockpit-text-muted hover:text-cockpit-text-primary"
         >
           •••
         </button>

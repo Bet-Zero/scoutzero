@@ -489,7 +489,7 @@ export const FreeAgentPool = ({
   ]);
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col text-cockpit-text-primary">
+    <div className="flex h-full min-h-0 max-xl:h-auto max-xl:flex-none flex-1 flex-col text-cockpit-text-primary">
       <section
         data-testid="free-agent-pool-management"
         aria-label="Free-agent pool management"
@@ -604,7 +604,7 @@ export const FreeAgentPool = ({
 
       <FreeAgentPoolHeader />
 
-      <ul className="min-h-0 flex-1 space-y-[3px] overflow-y-auto pb-2">
+      <ul className="min-h-0 flex-1 space-y-[3px] overflow-y-auto max-xl:flex-none max-xl:max-h-[70dvh] pb-2">
         {filteredEntries.length === 0 ? (
           <li className="text-center text-sm text-cockpit-text-muted py-4">No matches</li>
         ) : (

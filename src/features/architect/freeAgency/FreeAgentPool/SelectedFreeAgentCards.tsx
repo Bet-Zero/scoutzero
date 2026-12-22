@@ -78,7 +78,7 @@ export const SelectedFreeAgentCards = ({
       </div>
       {collapsed ? null : (
         <div className="max-h-[236px] overflow-y-auto px-2 pb-2">
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(400px,1fr))] gap-2">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(400px,100%),1fr))] gap-2">
             {selectedEntries.map((entry) => (
               <FreeAgentCard
                 key={entry.selectionKey}

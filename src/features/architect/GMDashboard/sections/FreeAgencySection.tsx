@@ -159,7 +159,7 @@ const FreeAgencySection = ({
   ].filter((notice): notice is string => Boolean(notice));
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2 px-4 py-3">
+    <div className="flex h-full min-h-0 max-xl:overflow-y-auto flex-col gap-2 px-4 py-3 max-sm:px-2">
       {/*
         OFFER-SHEET SECTION CONTRACT: lifecycle actions are persist-only world
         mutations. This wrapper renders the published gating state and routes

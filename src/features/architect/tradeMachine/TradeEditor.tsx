@@ -97,6 +97,7 @@ export const TradeEditor = ({
   worldId = null, // World ID for world-aware team loading
   worldLineage = [],
   worldAsOfDate = null,
+  rightsLedgerWorldVersion = null,
   userId = null,
   onDraftActivityChange = null,
   requestedStagePlayerIds = [],
@@ -1299,6 +1300,8 @@ export const TradeEditor = ({
                   }
                   worldId={worldId}
                   worldAsOfDate={governedWorldAsOfDate}
+                  worldLineage={worldLineage}
+                  rightsLedgerWorldVersion={rightsLedgerWorldVersion}
                   // P0-3: Pass validation in-flight state
                   isValidating={isValidating}
                   salaryMatchingElection={t.salaryMatchingElection ?? null}

@@ -75,7 +75,7 @@ export const DraftPickTracker = ({
       {years.length === 0 ? (
         <p>
           {inventoryUnavailable
-            ? 'Pick inventory is not available in this view.'
+            ? 'Open Trade Machine and select Picks on the team card to see current picks and protections.'
             : 'No picks currently owned.'}
         </p>
       ) : (

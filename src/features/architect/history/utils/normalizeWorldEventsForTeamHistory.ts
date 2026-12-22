@@ -37,6 +37,7 @@ import {
 import { GovernedSignAndTradeReceiptZ } from '@/schemas/governedSignAndTrade';
 import { GovernedCashReceiptZ } from '@/schemas/governedCashConsideration';
 import { DraftReviewSeasonReceiptZ } from '@/schemas/draftReviewSeason';
+import { GOVERNED_DRAFT_WORLD_FIXTURE_PIN } from '../../utils/governedDraftWorldPin';
 import { DraftReviewMutationReceiptZ } from '@/schemas/draftPickReviewMutation';
 import {
   isSyntheticDraftReviewEnvironment,
@@ -498,17 +499,24 @@ export function toTeamHistoryEventDisplay(
           parsed.data.operationId === operationId &&
           raw.valid === true
         ) {
+          // Current plans and the emulator fixture share a receipt schema.
+          // Only the pinned software fixture is a pick-only test.
+          const fixture = parsed.data.releaseId === GOVERNED_DRAFT_WORLD_FIXTURE_PIN.releaseId;
           detailSections.push({
             title: 'Trade Receipt',
             presentation: 'trade-summary',
             lines: [
-              'Software fixture — not authenticated NBA data.',
+              fixture
+                ? 'Software fixture — not authenticated NBA data.'
+                : 'Simulated trade in this plan.',
               `Trade date: ${parsed.data.asOfDate}`,
               ...parsed.data.movements.map(
                 (m) =>
-                  `${m.originalTeam} ${m.year} first-round pick · ${m.fromTeam} → ${m.toTeam}`
+                  `${m.originalTeam} ${m.year} ${m.assetKind === 'swap_right' ? 'swap right' : m.round === 2 ? 'second-round pick' : 'first-round pick'} · ${m.fromTeam} → ${m.toTeam}`
               ),
-              'Existing financial state preserved. Required financial and draft checks passed for these fixture inputs.',
+              ...(fixture
+                ? ['Existing financial state preserved. Required financial and draft checks passed for these fixture inputs.']
+                : []),
             ],
           });
         }

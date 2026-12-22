@@ -1,7 +1,7 @@
 import { TeamListFull } from '@/constants/teamList';
 import type { LeagueWorkspace } from './leagueWorkspace';
 import { governedCapHoldsNeedingInput, reportedCapEstimate } from '@/features/architect/utils/governedCapHoldNeedsInput';
-import { taxSalaryMeasuredOnForDisplay } from '@/features/architect/utils/capTotals/projectTaxPosition';
+import { projectTaxPosition, taxSalaryMeasuredOnForDisplay } from '@/features/architect/utils/capTotals/projectTaxPosition';
 import {
   createCanonicalTeamTotalsSnapshot,
 } from '@/features/architect/utils/capTotals/computeTeamCapTotals';
@@ -30,7 +30,7 @@ const LEAGUE_VIEW_OPENING_SOURCE_LABEL = 'Opening your Sandbox or saved World';
 
 type LeagueWorkspaceLabelSource = Pick<
   LeagueWorkspace,
-  'kind' | 'worldName' | 'asOfDate' | 'seasonEndYear'
+  'kind' | 'worldName' | 'asOfDate' | 'seasonEndYear' | 'backupDate'
 >;
 
 const describeLeagueWorkspace = (workspace: LeagueWorkspaceLabelSource) => {
@@ -38,6 +38,9 @@ const describeLeagueWorkspace = (workspace: LeagueWorkspaceLabelSource) => {
     workspace.kind === 'world'
       ? `Saved World${workspace.worldName ? `: ${workspace.worldName}` : ''}`
       : 'Sandbox (saved on this browser)';
+  if (workspace.kind === 'sandbox' && workspace.backupDate) {
+    return `${place}, backup from ${workspace.backupDate}. Later NBA changes may be missing.`;
+  }
   return workspace.asOfDate
     ? `${place}, data through ${workspace.asOfDate}`
     : place;
@@ -65,6 +68,7 @@ export type LeagueViewTeamSummary = {
   taxSalary: number | null;
   /** Set while Tax Salary has no value yet by rule (before the last game). */
   taxSalaryMeasuredOn?: string | null;
+  estimatedTaxRoom?: number | null;
   conference?: string;
   sourceState: 'loaded' | 'unavailable';
   sourceLabel: string;
@@ -160,20 +164,23 @@ export const loadLeagueTeamSummary = async (
         )
       : [];
 
+    const capEstimate = reportedCapEstimate(holdsNeedingInput, capTotals);
+    const measuredOn = taxSalaryMeasuredOnForDisplay(capTotals.salaryBooks);
+    const position = measuredOn && (!holdsNeedingInput.length || capEstimate)
+      ? projectTaxPosition(capTotals.salaryBooks)
+      : null;
     return {
       id: team.id,
       code: team.code,
       teamName: team.teamName,
       teamSalary: holdsNeedingInput.length > 0 ? null : capTotals.teamSalary,
-      capEstimate: reportedCapEstimate(holdsNeedingInput, capTotals),
+      capEstimate,
       apronTeamSalary: capTotals.apronTeamSalary,
       taxSalary: capTotals.taxSalary,
       // Same rule as the team header: before the last Regular Season game,
       // Tax Salary is shown with the day it is measured, not as missing.
-      taxSalaryMeasuredOn:
-        capTotals.taxSalary === null
-          ? taxSalaryMeasuredOnForDisplay(capTotals.salaryBooks)
-          : null,
+      taxSalaryMeasuredOn: capTotals.taxSalary === null ? measuredOn : null,
+      estimatedTaxRoom: position ? -position.distanceFromTaxLevel : null,
       conference: team.conference,
       sourceState: 'loaded',
       sourceLabel: 'Loaded',

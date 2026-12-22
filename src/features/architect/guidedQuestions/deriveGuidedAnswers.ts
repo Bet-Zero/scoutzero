@@ -9,6 +9,7 @@
  * receipt).
  */
 
+import type { HardCapCockpitStatus } from '@/features/architect/cockpit/TeamStatusStrip';
 import type { ArchitectWorkspaceContext } from '@/features/architect/GMDashboard/hooks/useArchitectWorkspaceContext';
 import type { Stage3ComparisonViewModel } from '@/features/architect/comparison/types';
 import type { ArchitectPostActionReceipt } from '@/features/architect/GMDashboard/postActionHandoff/types';
@@ -48,6 +49,7 @@ import {
 
 export interface DeriveGuidedAnswersInput {
   workspaceContext: ArchitectWorkspaceContext;
+  hardCapStatus?: HardCapCockpitStatus;
   comparisonStatus: ComparisonSourceStatus;
   comparisonViewModel: Stage3ComparisonViewModel | null;
   comparisonError: string | null;
@@ -65,7 +67,7 @@ function buildScope(
   // last-action answers read like a World's. Only the old local Sandbox,
   // with no scope, has no committed actions to report.
   const worldId = input.workspaceContext.world.id;
-  const sandbox = worldId === null;
+  const sandbox = input.workspaceContext.world.status === 'sandbox';
   const season = input.workspaceContext.seasons.selectedViewingSeason;
   return {
     teamCode,
@@ -101,15 +103,15 @@ export function deriveGuidedAnswers(
   const postActionInputs = {
     receipt: input.postActionReceipt,
     comparisonViewModel: input.comparisonViewModel,
-    sandbox: scope.sandbox,
+    sandbox: scope.worldId === null,
   };
 
   const byId: Record<string, Stage4GuidedAnswer> = {
     'cap-posture': buildCapPostureAnswer(input.workspaceContext),
     'roster-count': buildRosterCountAnswer(input.workspaceContext),
     'exceptions-available': buildExceptionsAvailableAnswer(input.workspaceContext),
-    'current-constraints': buildCurrentConstraintsAnswer(input.workspaceContext),
-    'inspect-first': buildInspectFirstAnswer(input.workspaceContext),
+    'current-constraints': buildCurrentConstraintsAnswer(input.workspaceContext, input.hardCapStatus),
+    'inspect-first': buildInspectFirstAnswer(input.workspaceContext, input.hardCapStatus),
     'world-changes-summary': buildWorldChangesSummaryAnswer(scenarioInputs),
     'comparison-available': buildComparisonAvailableAnswer(scenarioInputs),
     'comparison-deferred': buildComparisonDeferredAnswer(scenarioInputs),

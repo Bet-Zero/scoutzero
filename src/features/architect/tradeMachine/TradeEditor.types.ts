@@ -115,6 +115,7 @@ export interface TradeEditorProps {
   onEditContract?: ((player: PlayerLike) => void) | null;
   worldId?: string | null;
   worldLineage?: readonly string[];
+  rightsLedgerWorldVersion?: number | null;
   worldAsOfDate?: string | Date | null;
   userId?: string | null;
   /** Notifies parent when local trade draft has outgoing assets (non-committed). */

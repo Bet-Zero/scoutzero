@@ -13,6 +13,7 @@
  */
 
 import { useMemo } from 'react';
+import type { HardCapCockpitStatus } from '@/features/architect/cockpit/TeamStatusStrip';
 import type { ArchitectWorkspaceContext } from './useArchitectWorkspaceContext';
 import type { UseArchitectComparisonViewModelResult } from './useArchitectComparisonViewModel';
 import type { ArchitectPostActionReceipt } from '../postActionHandoff/types';
@@ -23,12 +24,14 @@ import {
 
 export interface UseArchitectGuidedAnswersArgs {
   workspaceContext: ArchitectWorkspaceContext;
+  hardCapStatus?: HardCapCockpitStatus;
   comparison: UseArchitectComparisonViewModelResult;
   postActionReceipt: ArchitectPostActionReceipt | null;
 }
 
 export function useArchitectGuidedAnswers({
   workspaceContext,
+  hardCapStatus,
   comparison,
   postActionReceipt,
 }: UseArchitectGuidedAnswersArgs): Stage4GuidedAnswersViewModel {
@@ -36,6 +39,7 @@ export function useArchitectGuidedAnswers({
     () =>
       deriveGuidedAnswers({
         workspaceContext,
+        hardCapStatus,
         comparisonStatus: comparison.status,
         comparisonViewModel: comparison.viewModel,
         comparisonError: comparison.error,
@@ -43,6 +47,7 @@ export function useArchitectGuidedAnswers({
       }),
     [
       workspaceContext,
+      hardCapStatus,
       comparison.status,
       comparison.viewModel,
       comparison.error,
