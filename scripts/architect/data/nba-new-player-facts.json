@@ -1,8 +1,31 @@
 {
   "throughSeason": "2025-26",
-  "checkedAt": "2026-12-08",
+  "checkedAt": "2026-12-22",
   "method": "For players new since the November 14 files: NBA ID, regular seasons played (stats.nba.com playercareerstats), MVP/DPOY/All-NBA awards (playerawards) and teams by season, through throughSeason. Collected by the data refresh (startingDataRefresh.ts) where stats.nba.com answers; its stats API does not answer GitHub's servers.",
   "players": {
+    "blake_wesley": {
+      "nbaId": 1631104,
+      "regularSeasons": ["2022-23", "2023-24", "2024-25", "2025-26"],
+      "awards": [],
+      "teamSeasons": {
+        "2022-23": ["SAS"],
+        "2023-24": ["SAS"],
+        "2024-25": ["SAS"],
+        "2025-26": ["POR"]
+      },
+      "rosterCheck": {
+        "date": "2026-12-20",
+        "team": "IND",
+        "reportedTeam": "LAC",
+        "evidence": "NBA rosters December 22 (player ID 1631104): present IND, absent LAC. RealGM transactions also confirm Indiana."
+      }
+    },
+    "tyreke_key": {
+      "nbaId": 1642615,
+      "regularSeasons": [],
+      "awards": [],
+      "teamSeasons": {}
+    },
     "cam_thomas": {
       "nbaId": 1630560,
       "awards": [],

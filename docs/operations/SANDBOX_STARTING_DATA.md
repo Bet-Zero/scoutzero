@@ -126,15 +126,20 @@ default; a manual run can turn it off). Before the checks it:
 
 1. Reads the NBA's moves from a week before the current data's date (so a
    move the NBA posts late is still seen) and keeps the ones the current
-   rosters do not show yet. With none, nothing is rebuilt or published.
+   rosters do not show yet. It also checks for pending pick changes and new facts.
 2. For every team a move touched (both sides of a trade), collects the salary
    site's team page and every rostered player's page, one page every three
    seconds. A refused or failed page stops the run; nothing is published.
 3. Rebuilds each touched team with the same builder as the November 14 package
    (`buildSimulationTeam`), matching players by their salary-site page address.
    Hand-reconciled facts carry forward: unsigned first-round picks, RFA
-   tenders and a corrected hard cap. A team whose rebuilt Team Salary differs
-   from the page's own Team Salary total stops the run. The page can still list
+   tenders and a corrected hard cap. Signing exceptions stay with the signing
+   team. A team's hard cap cannot relax within the season. Roster charges
+   must reconcile with the page before corrections and with rebuilt Team Salary
+   afterwards. Two-Way pay is excluded under CBA2-C20.3. A conflicting club
+   on a rest-of-season minimum requires a reviewed NBA roster check in
+   `nba-new-player-facts.json`, a matching NBA signing, both team pages
+   and matching prorated contract amounts. Prior dead money stays in place. The page can still list
    a current-Season cap hold for a player the project has no record of (no
    contract last Season). It gets a placeholder ID, and the publisher's
    existing stale-hold rule removes it and lowers Team Salary, as it did for
@@ -185,11 +190,17 @@ it re-applies the merged data files and code (corrections, league facts,
 contract history at the run date) to the current snapshot, so a merged fix
 does not wait for an NBA move.
 
-Draft picks are not in the move feed: a move with picks is flagged on the
-issue, pick ownership stays as it was, and the draft data carries a visible
-SIMULATION assumption (`picks-not-rechecked`) naming the date picks were last
-checked and the moves with picks not applied. Waived players join the
-Sandbox's free-agent pool (see below). Code: `scripts/architect/startingDataRefresh.ts`.
+The NBA feed names the clubs moving draft consideration. The publisher
+matches reviewed transactions in `startingDraftRights.ts` to their detailed
+trade rows before changing the initial holders. It retains all prior connected
+rights and appends only disjoint programs. Each new snapshot dates every
+team's seven-draft window within its existing boundaries. Unconfirmed swap
+terms stay unavailable. New pick-only moves without reviewed details get
+visible pending notes, even when rosters do not change. To add reviewed terms,
+update the source checks and mapping together and include the integration
+change in `startingDataRefresh.ts` or run the normal refresh job.
+
+Waived players join the Sandbox's free-agent pool (see below).
 
 ## The free-agent pool
 

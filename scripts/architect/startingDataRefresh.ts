@@ -11,9 +11,12 @@
  * equals the page's own Team Salary total. The newly collected player pages
  * become a new version of the contract release (newest observation wins), and
  * the package and draft data move to the refresh date. Untouched teams keep
- * their records. Draft-pick details are not in the move feed: picks stay as
- * they are and the moves check flags them for input.
+ * their records. Reviewed pick details are matched to the move feed;
+ * any other pick moves remain visible for input.
  */
+import { activeSigningChecks, reconcilePlayerCharge, reconcileRosterCharges, type RosterCheck } from './refreshRosterCharges';
+import { validateGovernedDraftBaseline } from '@/features/architect/utils/governedDraftWorld.validation';
+import { atSnapshotDate, pendingPickNote, refreshDraftRights } from './startingDraftRights';
 import { createHash } from 'node:crypto';
 import { parseTeamHtml } from '../../team-scrape/team-data/scripts/parse_team';
 import { buildMaintenanceTeam } from '../../team-scrape/shared/firestore_staging/scripts/stage_team';
@@ -227,7 +230,11 @@ export async function refreshTeams({
   asOf,
   fetchPage,
   unchangedEvidence,
+  signingMoves = [],
+  nbaFacts = {},
 }: {
+  signingMoves?: NewMove[];
+  nbaFacts?: Record<string, Partial<NbaPlayerFacts>>;
   /**
    * Why every other team is still current, e.g. "NBA player-movement feed
    * sha256:… lists no move for this team from 2026-11-14 through 2026-12-08".
@@ -259,6 +266,16 @@ export async function refreshTeams({
 
   // `record`: a rostered player's page becomes a contract record; a page read
   // only for dead money does not (he may now be under contract elsewhere).
+  const touched = new Set(teams);
+  const checks = activeSigningChecks(nbaFacts, signingMoves, touched);
+  const pagesByTeam = new Map<string, Awaited<ReturnType<typeof parseTeamHtml>>>();
+  for (const teamCode of [...touched].sort()) {
+    const slug = SALARY_TEAM_SLUGS[teamCode];
+    if (!slug || !currentTeams[teamCode]) throw new Error(`Unknown team: ${teamCode}`);
+    const url = `${SALARY_SITE}/teams/${slug}`;
+    pagesByTeam.set(teamCode, await parseTeamHtml(await fetchPage(url), { team: teamCode, season, asOf, url, collectCharges: true }));
+  }
+  const rerouted = reconcileRosterCharges(pagesByTeam, checks);
   const collectPlayer = async (playerId: string, teamCode: string, url: string, record = true) => {
     const html = await fetchPage(url);
     const capturedAt = new Date();
@@ -270,6 +287,9 @@ export async function refreshTeams({
       capturedAt,
     })) as Doc;
     if (!record) return doc;
+    const row = pagesByTeam.get(teamCode)?.roster.find(entry => entry.sourceUrl === url);
+    if (!row) throw new Error(`${teamCode}: no roster row for ${playerId}`);
+    reconcilePlayerCharge(row, doc, season, rerouted.get(url));
     const artifactContent = JSON.stringify(doc);
     const artifactSha256 = sha(artifactContent);
     added.push({
@@ -286,12 +306,9 @@ export async function refreshTeams({
     return doc;
   };
 
-  for (const teamCode of [...new Set(teams)].sort()) {
-    const slug = SALARY_TEAM_SLUGS[teamCode];
+  for (const [teamCode, page] of pagesByTeam) {
     const current = currentTeams[teamCode];
-    if (!slug || !current) throw new Error(`Unknown team: ${teamCode}`);
-    const url = `${SALARY_SITE}/teams/${slug}`;
-    const raw = (await parseTeamHtml(await fetchPage(url), { team: teamCode, season, asOf, url })) as Doc;
+    const raw = page as Doc;
     // A player new to the project gets his ID from his page address, as the
     // existing IDs were made; an ID already held by another page stops the run.
     for (const entry of [...(raw.roster ?? []), ...(raw.deadCap ?? [])] as Doc[]) {
@@ -472,12 +489,6 @@ export async function refreshTeams({
   return { financial: prepared, reports, contractsDropped: leftTheLeague, droppedProfiles };
 }
 
-/**
- * The draft package at the refresh date. Picks are unchanged: the move feed
- * does not name them. A visible SIMULATION assumption says so and lists the
- * moves with picks that are not applied, so the new date never implies the
- * picks were re-checked.
- */
 /** The date pick ownership was last checked (the draft package's own label, else its date). */
 export function picksCheckedThrough(draftBytes: Buffer): string {
   const draft = JSON.parse(draftBytes.toString('utf8')) as Json;
@@ -491,27 +502,27 @@ export function picksCheckedThrough(draftBytes: Buffer): string {
 export function redateDraftPackage(
   draftBytes: Buffer,
   asOf: string,
-  pickMovesNotApplied: readonly string[] = []
+  pickMovesNotApplied: readonly string[] = [],
+  reviewedDraft?: Json
 ): Buffer {
-  const draft = JSON.parse(draftBytes.toString('utf8')) as Json;
+  const draft = atSnapshotDate(reviewedDraft ?? JSON.parse(draftBytes.toString('utf8')), asOf);
   const checkedThrough = picksCheckedThrough(draftBytes);
   const assumptions = (draft.assumptions as { id: string; statement: string }[]).filter(
-    (entry) => entry.id !== 'picks-not-rechecked'
+    (entry) => entry.id !== 'picks-not-rechecked' && !entry.id.startsWith('pending-pick-')
   );
   assumptions.push({
     id: 'picks-not-rechecked',
-    statement: `Pick ownership and protections are as of ${checkedThrough}; the data refresh does not re-check picks. ${
-      pickMovesNotApplied.length
-        ? `Moves with picks not applied: ${pickMovesNotApplied.join('; ')}.`
-        : 'No move with picks is known since then.'
-    }`,
-  });
-  return Buffer.from(canonicalStringify({ ...draft, asOf, assumptions } as never));
+    statement: `Starting pick rights as of ${checkedThrough}, updated for reviewed trades only. ${pickMovesNotApplied.length
+      ? 'Unapplied moves are listed separately.' : 'No other reported pick moves are pending.'}`,
+  }, ...[...new Set(pickMovesNotApplied)].map(pendingPickNote));
+  const checked = validateGovernedDraftBaseline({ ...draft, assumptions });
+  return Buffer.from(canonicalStringify(checked as never));
 }
 
 /** NBA facts for players new since the November 14 files (scripts/architect/data/nba-new-player-facts.json). */
 export type NbaPlayerFacts = {
   nbaId: number;
+  rosterCheck?: RosterCheck;
   /** Regular seasons played through the file's throughSeason (playercareerstats). */
   regularSeasons: string[];
   awards: { season: string; award: 'MVP' | 'DPOY' | 'ALL_NBA' }[];
@@ -817,14 +828,21 @@ export async function refreshFromMoves(args: {
       args.yearsOfServiceFile.players.filter((record) => record.nbaId).map((record) => [record.playerId, Number(record.nbaId)] as const)
     ),
   });
-  if (!pending.length && !factsDue.length && !args.rebuild) return null;
-  const pickMoves = newMovesSince(rows, picksCheckedThrough(draftBytes))
-    .filter((move: NewMove) => move.includesPicks)
-    .map((move: NewMove) => `${move.date} ${move.description}`);
+  const picks = await refreshDraftRights({
+    draftBytes,
+    asOf,
+    moves: newMovesSince(rows, picksCheckedThrough(draftBytes)).filter((move) => move.includesPicks),
+    fetchTrades: () => args.fetchPage(`${SALARY_SITE}/trades`),
+    slugs: SALARY_TEAM_SLUGS,
+  });
+  const pickMoves = picks.pending;
+  if (!pending.length && !factsDue.length && !picks.changed && !args.rebuild) return null;
   const feedSha = createHash('sha256').update(args.feedText).digest('hex');
   const result = await refreshTeams({
     financial,
     priorObservations: args.june5Observations,
+    nbaFacts: args.nbaFacts,
+    signingMoves: newMovesSince(rows, '2026-07-01'),
     teams: teamsTouchedBy(pending.map((problem) => problem.move)),
     asOf,
     fetchPage: args.fetchPage,
@@ -910,7 +928,7 @@ export async function refreshFromMoves(args: {
   };
   return {
     financial: result.financial,
-    draftBytes: redateDraftPackage(draftBytes, asOf, pickMoves),
+    draftBytes: redateDraftPackage(draftBytes, asOf, pickMoves, picks.draft),
     yearsOfService,
     contractHistory,
     freeAgentsAdded: pool.added.map((player) => ({
