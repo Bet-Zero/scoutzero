@@ -11,6 +11,7 @@ type ExceptionHistoryEntry = {
   amountConsumed?: number | null;
   remainingAmountAfter?: number | null;
   createdFrom?: string | null;
+  createdSeason?: number | null;
   absorbedPlayers?: Array<{ name?: string | null }> | null;
   expiresOn?: string | null;
   expires?: string | null;
@@ -103,12 +104,12 @@ const mapExceptionRow = (
     entry.tpeId &&
     typeof amount === 'number' &&
     entry.amountCreated === amount
-      ? tradeExceptionAtCreation(entry.tpeId, amount, balances)
+      ? tradeExceptionAtCreation(entry.tpeId, amount, entry, balances)
       : undefined;
 
   return {
     ...entry,
-    date: calendarDay(date),
+    date: opening?.createdOn ?? calendarDay(date),
     action,
     amount,
     source,

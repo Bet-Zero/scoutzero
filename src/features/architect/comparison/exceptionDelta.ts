@@ -26,7 +26,10 @@ export function deriveExceptionDelta({
   const savedMoves = new Map(moves.map(({ operationId, occurredAt }) => [operationId, occurredAt]));
   const entries: Extract<Stage3ExceptionDelta, { status: 'available' }>['entries'] = [];
   const seen = new Set<string>();
-  const latestRemaining = new Map<string, number>();
+  // Undefined leaves legacy usage to the recorded draw. A conflict stays
+  // unavailable even if a later row happens to agree with the current total.
+  const verified = new Set<string>();
+  const latestRemaining = new Map<string, number | null>();
   for (const value of history ?? []) {
     if (!value || typeof value !== 'object') continue;
     const entry = value as Record<string, unknown>;
@@ -43,19 +46,25 @@ export function deriveExceptionDelta({
     ) continue;
     seen.add(entry.historyKey);
     const opening = kind === 'created'
-      ? tradeExceptionAtCreation(entry.tpeId, amount, balances)
+      ? tradeExceptionAtCreation(entry.tpeId, amount, entry, balances)
       : undefined;
     const remaining = kind === 'used' ? entry.remainingAmountAfter
       : opening === undefined ? amount : opening?.remaining;
-    if (money(remaining)) latestRemaining.set(entry.tpeId, remaining);
-    else latestRemaining.delete(entry.tpeId);
+    const previous = latestRemaining.get(entry.tpeId);
+    if (opening !== undefined) verified.add(entry.tpeId);
+    const conflict = verified.has(entry.tpeId) && (
+      previous === null || opening === null ||
+      (kind === 'created' && previous !== undefined) ||
+      (kind === 'used' && (!money(previous) || previous - amount !== remaining))
+    );
+    latestRemaining.set(entry.tpeId, !conflict && money(remaining) ? remaining : null);
     entries.push({
       key: entry.historyKey,
       exceptionId: entry.tpeId,
       kind,
       amount,
       ...(opening?.used ? { usedAtCreation: opening.used } : {}),
-      occurredAt: savedMoves.get(entry.mutationId) ?? null,
+      occurredAt: opening?.createdOn ?? savedMoves.get(entry.mutationId) ?? null,
     });
   }
   if (!entries.length) {

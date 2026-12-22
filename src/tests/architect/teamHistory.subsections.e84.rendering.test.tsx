@@ -76,13 +76,14 @@ describe('Team History E84 subsection rendering', () => {
             type: 'TPE_CREATED',
             tpeId: 'standard',
             amountCreated: 8_250_000,
-            timestamp: '2026-12-22T13:30:00.000Z',
+            timestamp: '2026-12-24T13:30:00.000Z',
             createdFrom: 'Outgoing',
           },
         ]}
         balances={[
           {
             id: 'standard',
+            createdOn: '2026-12-22T00:00:00.000Z',
             totalAmount: 8_250_000,
             usedAmount: 8_200_000,
             remainingAmount: 50_000,
@@ -100,6 +101,7 @@ describe('Team History E84 subsection rendering', () => {
     );
     const created = screen.getByTestId('team-history-tpe-row-0');
     expect(created).toHaveTextContent('2026-12-22');
+    expect(created).not.toHaveTextContent('2026-12-24');
     expect(created).not.toHaveTextContent('TPE_CREATED');
     expect(created).toHaveTextContent('$8,250,000');
     expect(created).toHaveTextContent('$8,000,000 used in this trade');
