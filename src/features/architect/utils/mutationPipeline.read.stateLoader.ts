@@ -1120,7 +1120,7 @@ export async function loadStateForMutation(
         });
       const [team, player] = (await Promise.all([
         getTeam(worldId, teamCode),
-        getPlayer(worldId, teamCode, playerId),
+        getPlayer(worldId, teamCode, playerId, 'signFreeAgent'),
       ])) as [LoadedMutationTeam, LoadedMutationPlayer];
 
       // Include the team carrying the unsigned player's hold even when the

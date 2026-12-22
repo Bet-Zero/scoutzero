@@ -194,6 +194,10 @@ export function computeWaiveResult({
           : 'Persisted governed waiver history could not be read.',
     };
   }
+  const years = player.bio?.yearsOfService ?? player.bio?.experience ?? player.bio?.yearsExperience;
+  const acquisition = team.tradeAcquisitionHistory?.entries
+    .filter((entry) => entry.playerId === playerId)
+    .at(-1);
   const result = decideGovernedWaiver({
     authority: currentState.waiverAuthority,
     existingLifecycles,
@@ -202,6 +206,11 @@ export function computeWaiveResult({
     teamId: String(teamCode),
     playerId: String(playerId),
     playerName,
+    serviceAtWaiver: typeof years === 'number' && Number.isSafeInteger(years) && years >= 0
+      ? years : null,
+    positionAtWaiver: player.bio?.position?.trim() || null,
+    birthdateAtWaiver: player.bio?.birthdate?.trim() || null,
+    tradedFromTeam: acquisition?.sourceTeamCode ?? null,
     contractId: String(payload.contractId),
     worldAsOfDate: asOfDate,
     salaryCapYear,
