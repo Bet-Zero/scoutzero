@@ -530,6 +530,29 @@ function findAllSalaryTables($: cheerio.CheerioAPI) {
 
   return salaryTables;
 }
+/** A paid Ten-Day can be in history even if the player has no current deal.
+ * Keep each signing, expiry and salary table in its own contract section. */
+export function parseTenDayHistory(html: string) {
+  const $ = cheerio.load(html);
+  return findAllSalaryTables($)
+    .filter(({ heading }) => /^10[- ]day contract$/i.test(heading))
+    .map(({ table, headers }) => {
+      const section = table.closest('.sw_playerContract');
+      const local = cheerio.load($.html(section));
+      const meta = parseCurrentContractMeta(local);
+      const expires = safeText(local, local.root()).match(
+        /contract expires:\s*([A-Za-z]{3,9}\s+\d{1,2},\s*\d{4})/i
+      )?.[1];
+      return {
+        signingTeam: meta.signingTeam,
+        signingDate: meta.signingDate,
+        signedUsing: meta.signedUsing,
+        expires,
+        salariesByYear: parseSalaryTable($, table, headers),
+      };
+    });
+}
+
 const headerIndex = (headers: string[], ...cands: RegExp[]) => {
   const L = headers.map((h) => h.toLowerCase());
   for (const re of cands) {

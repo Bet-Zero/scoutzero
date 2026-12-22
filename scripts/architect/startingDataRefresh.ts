@@ -14,13 +14,13 @@
  * their records. Reviewed pick details are matched to the move feed;
  * any other pick moves remain visible for input.
  */
-import { activeSigningChecks, changedTeamCharges, reconcilePlayerCharge, reconcileRosterCharges, type RosterCheck } from './refreshRosterCharges';
+import { activeSigningChecks, changedTeamCharges, paidTenDayContract, paidTenDaySigning, reconcilePlayerCharge, reconcileRosterCharges, type RosterCheck } from './refreshRosterCharges';
 import { validateGovernedDraftBaseline } from '@/features/architect/utils/governedDraftWorld.validation';
 import { atSnapshotDate, pendingPickNote, refreshDraftRights } from './startingDraftRights';
 import { createHash } from 'node:crypto';
 import { parseTeamHtml } from '../../team-scrape/team-data/scripts/parse_team';
 import { buildMaintenanceTeam } from '../../team-scrape/shared/firestore_staging/scripts/stage_team';
-import { parsePlayer } from '../../player-scrape/contracts/scripts/parse_player';
+import { parsePlayer, parseTenDayHistory } from '../../player-scrape/contracts/scripts/parse_player';
 import {
   assertSameSeasonHardCap,
   contractSigningTeam,
@@ -214,7 +214,7 @@ export type TeamRefreshReport = {
   left: string[];
   deadMoneyAdded: string[];
   teamSalaryBefore: number | null;
-  teamSalary: number;
+  sourceTeamSalaryBeforeCorrections: number;
   pagesCollected: number;
   /** Current-Season holds for players with no contract last Season; the publisher removes them. */
   staleCapHolds: string[];
@@ -374,10 +374,26 @@ export async function refreshTeams({
     }
     // Dead money: the retained record when there is one, else today's page.
     const deadMoneyDocs: Record<string, Doc> = {};
+    const departures = new Set<string>(required.has(teamCode) ? [] :
+      (current.players as Doc[]).map(p => p.id).filter(id => !releaseDocs[id])
+    );
     for (const entry of (baseDoc.deadCap ?? []) as Doc[]) {
       const playerId = String(entry.playerId);
       const retained = newest.get(playerId);
-      if (retained) deadMoneyDocs[playerId] = retained;
+      const amount = entry.amountByYear?.find((row: Doc) => row.season === season)?.amount;
+      const signings = paidTenDaySigning(signingMoves, teamCode, entry.playerName);
+      if (signings.length && amount) {
+        const slug = index[playerId]?.salarySwishSlug;
+        if (!slug) throw new Error(teamCode + ': missing paid contract page for ' + playerId);
+        const history = parseTenDayHistory(await fetchPage(`${SALARY_SITE}/players/${slug}`));
+        const contract = paidTenDayContract(history, signings, season, amount, asOf);
+        if (departures.has(playerId) &&
+            Date.parse(tenDays?.get(playerId)?.date ?? '') !== Date.parse(contract.signingDate + ' UTC'))
+          throw new Error(teamCode + ': departure is not the confirmed expired signing for ' + playerId);
+        departures.delete(playerId);
+        deadMoneyDocs[playerId] = { ...retained, contract };
+        pages += 1;
+      } else if (retained) deadMoneyDocs[playerId] = retained;
       else if (index[playerId]?.salarySwishSlug) {
         deadMoneyDocs[playerId] = await collectPlayer(
           playerId,
@@ -389,6 +405,8 @@ export async function refreshTeams({
       }
     }
 
+    if (departures.size)
+      throw new Error(teamCode + ': missing expiry evidence for ' + [...departures].join(', '));
     const inputs = current.salaryBookInputs as Doc;
     const tender = (inputs.apronAdjustments?.lineItems ?? []).find((item: Doc) =>
       /restricted-free-agent-tenders/.test(String(item.id))
@@ -420,7 +438,7 @@ export async function refreshTeams({
     const id = (value: unknown) => String(typeof value === 'string' ? value : (value as Doc)?.id ?? (value as Doc)?.playerId);
     const before = new Set(((current.roster as unknown[]) ?? []).map(id));
     const after = new Set((baseDoc.roster as string[]) ?? []);
-    const deadBefore = new Set(((current.deadCap as Doc[]) ?? []).map((entry) => String(entry.playerId)));
+    const deadBefore = (current.deadCap as Doc[]) ?? [];
     rebuilt[teamCode] = built.team as unknown as Json;
     assertSameSeasonHardCap(teamCode, current.hardCapLevel, rebuilt[teamCode].hardCapLevel);
     reports.push({
@@ -428,10 +446,13 @@ export async function refreshTeams({
       joined: [...after].filter((playerId) => !before.has(playerId)).sort(),
       left: [...before].filter((playerId) => !after.has(playerId)).sort(),
       deadMoneyAdded: ((baseDoc.deadCap ?? []) as Doc[])
-        .map((entry) => String(entry.playerId))
-        .filter((playerId) => !deadBefore.has(playerId)),
+        .filter((entry) => !deadBefore.some((prior) =>
+          prior.playerId === entry.playerId ||
+          (String(prior.playerId).startsWith('tmp_') && prior.playerName === entry.playerName)
+        ))
+        .map((entry) => String(entry.playerId)),
       teamSalaryBefore: Number((current.totals as Doc)?.totalSalary ?? NaN) || null,
-      teamSalary: built.report.teamSalary,
+      sourceTeamSalaryBeforeCorrections: built.report.teamSalary,
       pagesCollected: pages,
       staleCapHolds: staleHolds.map((hold) => hold.playerName),
     });

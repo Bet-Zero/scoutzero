@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { parsePlayer } from '../../player-scrape/contracts/scripts/parse_player';
+import {
+  parsePlayer,
+  parseTenDayHistory,
+} from '../../player-scrape/contracts/scripts/parse_player';
 import {
   activeSigningChecks,
   changedTeamCharges,
+  paidTenDaySigning,
+  paidTenDayContract,
   reconcilePlayerCharge,
   reconcileRosterCharges,
 } from '../../scripts/architect/refreshRosterCharges';
+import { minimumUpliftFor } from '@/features/architect/utils/simulationMinimumUplift';
 import { newMovesSince } from '../../scripts/architect/nbaNewMoves';
 
 const check = {
@@ -51,6 +57,12 @@ function page(teamCode: string, rows: (typeof charge)[]) {
     season,
     roster: rows.map((charge) => ({ sourceUrl: url, charge })),
     capHolds: [],
+    deadCap: [
+      {
+        displayName: 'Forward, Older',
+        amountByYear: [{ season, amount: 140771 }],
+      },
+    ],
     totals: {
       activeSalary,
       capHit,
@@ -213,6 +225,7 @@ describe('later changes on a team page', () => {
     totals: { guaranteedSalary: charge.guaranteed },
     deadCap: [
       {
+        playerName: 'Older Forward',
         amountByYear: [
           { season, amount: 140771 },
           { season: '2027-28', amount: 12 },
@@ -278,7 +291,11 @@ describe('later changes on a team page', () => {
   it('requires the NBA Ten-Day signing, recorded date and former team charge before removing a player', () => {
     const p = page('IND', []);
     p.deadCap = [
-      { sourceUrl: url, amountByYear: [{ season, amount: 140771 }] },
+      {
+        sourceUrl: url,
+        displayName: 'Guard, Sample',
+        amountByYear: [{ season, amount: 140771 }],
+      },
     ] as typeof p.deadCap;
     const signed = { ...moves[0], contract: '10-day' as const };
     const check = (move: typeof signed) =>
@@ -293,5 +310,137 @@ describe('later changes on a team page', () => {
     expect(check(signed)).toBe(true);
     p.deadCap = [];
     expect(() => check(signed)).toThrow(/unexplained/);
+  });
+
+  it('detects offsetting corrections to the same total charge', () => {
+    const p = page('IND', [charge]);
+    const deadCap = [
+      {
+        playerName: 'Left Forward',
+        amountByYear: [{ season, amount: 100000 }],
+      },
+      {
+        playerName: 'Right Forward',
+        amountByYear: [{ season, amount: 40771 }],
+      },
+    ];
+    p.deadCap = [
+      {
+        displayName: 'Forward, Left',
+        amountByYear: [{ season, amount: 40771 }],
+      },
+      {
+        displayName: 'Forward, Right',
+        amountByYear: [{ season, amount: 100000 }],
+      },
+    ] as typeof p.deadCap;
+    expect(changedTeamCharges(p, { ...team, deadCap }, retained)).toBe(true);
+    const docs = new Map(
+      ['first', 'second'].map((id, i) => [
+        id,
+        {
+          source: { playerPageUrl: url + i },
+          contract: {
+            contractType: 'TWO-WAY',
+            salariesByYear: [
+              { season, salary: 600000, capHit: 0, guaranteedAmount: 300000 },
+            ],
+          },
+        },
+      ])
+    );
+    const twoWay = page(
+      'IND',
+      [299000, 301000].map((guaranteed) => ({
+        salary: 600000,
+        capHit: 0,
+        guaranteed,
+        twoWay: true,
+      }))
+    );
+    twoWay.roster.forEach((r, i) => (r.sourceUrl = url + i));
+    expect(
+      changedTeamCharges(
+        twoWay,
+        {
+          ...team,
+          players: [{ id: 'first' }, { id: 'second' }],
+          totals: { guaranteedSalary: 600000 },
+        },
+        docs
+      )
+    ).toBe(true);
+  });
+});
+
+describe('paid Ten-Day evidence', () => {
+  const signing = {
+    ...moves[0],
+    date: '2026-11-27',
+    contract: '10-day' as const,
+    description:
+      'Indiana Pacers signed guard Sample Guard to a 10-Day Contract.',
+  };
+  const html = (
+    year: number,
+    expiry: string
+  ) => `<div class="sw_playerContract">
+    <h6 class="sw_playerContract__title">10-DAY CONTRACT</h6>
+    <div>Signing Team: IND Signing Method: Hardship Exception Signing Date: November 27, ${year}</div>
+    <table><thead><tr><th>Season</th><th>Cap Hit</th><th>Base Salary</th><th>Guaranteed</th></tr></thead>
+    <tbody><tr><td>${season}</td><td>$125,581</td><td>$125,581</td><td>$125,581</td></tr></tbody></table>
+    <div>CONTRACT EXPIRES: ${expiry}</div></div>`;
+  const report = html(2026, 'Dec 6, 2026');
+  const history = parseTenDayHistory(html(2025, 'Dec 6, 2025') + report);
+  it('uses the dated deal even with an older contract first on the page', () => {
+    const signings = paidTenDaySigning([signing], 'IND', 'Sample Guard');
+    const contract = paidTenDayContract(
+      history,
+      signings,
+      season,
+      125581,
+      '2026-12-22'
+    );
+    expect(contract.signingDate).toBe('November 27, 2026');
+    // C07.3: ten days of the two-YOS minimum less the one-YOS charge.
+    expect(
+      minimumUpliftFor({
+        season,
+        amount: contract.salariesByYear[0].capHit,
+        contractSalary: contract.salariesByYear[0].salary,
+        signedUsing: contract.signedUsing,
+        startSeason: contract.salariesByYear[0].season,
+      })
+    ).toEqual({
+      status: 'qualifying',
+      yearsOfService: 1,
+      days: 10,
+      uplift: Math.round((2449421 * 10) / 174) - 125581,
+      bounded: false,
+    });
+  });
+  it('rejects another player, wrong payment, duplicate, missing or premature expiry', () => {
+    expect(paidTenDaySigning([signing], 'IND', 'Other Guard')).toHaveLength(0);
+    expect(() =>
+      paidTenDaySigning(
+        [signing, { ...signing, nbaPlayerId: 99 }],
+        'IND',
+        'Sample Guard'
+      )
+    ).toThrow(/Ambiguous/);
+    const read = (text: string, amount = 125581, asOf = '2026-12-22') =>
+      paidTenDayContract(
+        parseTenDayHistory(text),
+        [signing],
+        season,
+        amount,
+        asOf
+      );
+    expect(() => read(report, 125582)).toThrow(/Ten-Day/);
+    expect(() => read(report + report)).toThrow(/Ten-Day/);
+    expect(() => read(html(2026, ''))).toThrow(/Ten-Day/);
+    expect(() => read(html(2026, 'Dec 5, 2026'))).toThrow(/Ten-Day/);
+    expect(() => read(report, 125581, '2026-12-06')).toThrow(/Ten-Day/);
+    expect(() => read(report.replace('IND', 'WAS'))).toThrow(/Ten-Day/);
   });
 });

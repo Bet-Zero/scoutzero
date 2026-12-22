@@ -132,7 +132,9 @@ default; a manual run can turn it off). Before the checks it:
    when the roster already matches. A missing move (both sides of a trade)
    or changed payroll triggers collection of the team's player pages. The
    collector waits three seconds between pages. A refused or failed page
-   stops publication.
+   stops publication. A paid Ten-Day charge needs a matching NBA signing,
+   contract section, expiry date and cap hit. The refresh log labels the
+   source salary before the subsequent reviewed corrections.
 3. Rebuilds each touched team with the same builder as the November 14 package
    (`buildSimulationTeam`), matching players by their salary-site page address.
    Hand-reconciled facts carry forward: unsigned first-round picks, RFA
