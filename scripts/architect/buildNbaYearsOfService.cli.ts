@@ -25,7 +25,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import {
   NBA_PLAYER_MOVEMENT_URL,
   fetchSeasonWindows,
-  possibleRosterSeasons,
+  possibleSeasonCount,
   transactionsByPlayer,
   type MovementRow,
 } from './nbaContractHistory';
@@ -104,13 +104,6 @@ const transactions = transactionsByPlayer(
 );
 // The feed starts July 1, 2015, so contracts are known from 2015-16 on.
 const windows = await fetchSeasonWindows('2015-16', throughSeason);
-/** Seasons with games or a possible contract; null when the feed cannot cover his career. */
-function possibleSeasonCount(nbaId: number, seasons: string[]): number | null {
-  if (seasons.some((season) => season < '2015-16')) return null;
-  const possible = possibleRosterSeasons(transactions.get(nbaId) ?? [], windows);
-  if (possible === null) return null;
-  return new Set([...possible, ...seasons]).size;
-}
 
 const intOrNull = (value: unknown) =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
@@ -178,7 +171,9 @@ for (const [i, subject] of subjects.entries()) {
     await new Promise((resolve) => setTimeout(resolve, 700));
   }
   const salarySiteCount = seasons ? subject.salarySiteCount(seasons) : null;
-  const possibleSeasons = nbaId && seasons ? possibleSeasonCount(nbaId, seasons) : null;
+  const possibleSeasons = nbaId && seasons
+    ? possibleSeasonCount(transactions.get(nbaId) ?? [], seasons, windows)
+    : null;
   const decision = decideYearsOfService({
     nbaSeasons: seasons ? seasons.length : null,
     salarySiteCount,

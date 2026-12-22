@@ -138,3 +138,49 @@ test('with no new moves a run stops, unless a push asks it to rebuild', async ()
   await assert.rejects(refreshFromMoves({ ...args, rebuild: true }), /The refresh must be later than the current data/);
   assert.deepEqual(fetched, []);
 });
+
+test('new-player service counts use games and complete transaction windows, including camp waivers', async () => {
+  const { yearsOfServiceForNewPlayers } = await import('../../scripts/architect/startingDataRefresh.ts');
+  const throughSeason = '2016-17';
+  const gameDays = {
+    firstGameDays: { '2015-16': '2015-10-27', '2016-17': '2016-10-25' },
+    lastGameDays: { '2015-16': '2016-04-13', '2016-17': '2017-04-12' },
+  };
+  const move = (id: number, date: string, kind = 'Signing') => ({
+    Transaction_Type: kind,
+    TRANSACTION_DATE: date + 'T00:00:00',
+    TRANSACTION_DESCRIPTION: 'NBA transaction',
+    TEAM_ID: 1610612764,
+    PLAYER_ID: id,
+  });
+  const rows = [
+    move(99, '2015-07-01'),
+    move(1, '2016-10-24', 'Waive'),
+    move(1, '2017-12-19'),
+    move(2, '2016-10-25', 'Waive'),
+    move(3, '2017-04-12'),
+    move(4, '2017-04-12'),
+  ];
+  const stats = nbaStatsSource(Object.fromEntries(
+    [1, 2, 3, 4, 5, 6].map((nbaId) => [String(nbaId), {
+      nbaId, regularSeasons: nbaId === 4 ? ['2016-17'] : nbaId === 6 ? ['2014-15'] : [],
+    }])
+  ));
+  const args = {
+    financial: { teams: { WAS: { players: [1, 2, 3, 4, 5, 6].map(id => ({ id: String(id) })) } } },
+    known: new Set<string>(), knownNbaIds: {}, throughSeason, throughDate: '2017-12-19',
+    gameDays, rows, stats,
+  };
+  const records = await yearsOfServiceForNewPlayers(args);
+  assert.deepEqual(records.map(r => r.yearsOfService), [0, null, null, 1, null, null]);
+  assert.equal(records[0].status, 'nba-every-possible-season');
+  for (const incomplete of [
+    { rows: rows.slice(1) },
+    { throughDate: '2017-04-11' },
+    { gameDays: { ...gameDays, lastGameDays: { '2016-17': '2017-04-12' } } },
+    { gameDays: { ...gameDays, firstGameDays: { ...gameDays.firstGameDays, '2016-17': '2016-02-31' } } },
+  ]) {
+    const [record] = await yearsOfServiceForNewPlayers({ ...args, ...incomplete });
+    assert.equal(record.yearsOfService, null);
+  }
+});
