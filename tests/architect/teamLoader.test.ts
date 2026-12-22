@@ -500,11 +500,16 @@ describe('Team Loader', () => {
     it('uses the carried contract, including a newcomer and a copied World’s own override', async () => {
       seedPublishedWorld('original');
       seedPublishedWorld('copy', 'original');
-      seedMockData('architect_worlds/original/teams/LAL', {
+      const team = {
         players: [
           { player_id: 'newcomer', displayName: 'Fresh Player', contract: { contractType: 'rookie' } },
           { id: 'lebron_james', contract: { contractType: 'published' } },
         ],
+      };
+      seedMockData('architect_worlds/original/teams/LAL', team);
+      seedMockData('architect_worlds/copy/teams/LAL', structuredClone(team));
+      seedMockData('architect_worlds/original/teams/LAL/players/lebron_james', {
+        contract: { contractType: 'later-parent-change' },
       });
       seedMockData('architect_worlds/copy/teams/LAL/players/newcomer', {
         contract: { contractType: 'modified' },
@@ -516,6 +521,8 @@ describe('Team Loader', () => {
         displayName: 'Fresh Player', contract: { contractType: 'rookie' },
       });
       expect((await getPlayer('original', 'LAL', 'lebron_james')).contract)
+        .toEqual({ contractType: 'later-parent-change' });
+      expect((await getPlayer('copy', 'LAL', 'lebron_james')).contract)
         .toEqual({ contractType: 'published' });
     });
 

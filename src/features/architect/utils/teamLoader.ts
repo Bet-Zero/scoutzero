@@ -352,12 +352,7 @@ export async function getPlayer(
   const metadata = worldId && !sandbox ? await getWorldMetadata(worldId) : null;
   const pin = worldStartPin(metadata);
   if (worldId && (sandbox || pin)) {
-    const lineage = metadata
-      ? await resolveWorldLineageIdsFromMetadata(worldId, (id) =>
-          id === worldId ? Promise.resolve(metadata) : getWorldMetadata(id)
-        )
-      : [worldId];
-    return getSnapshotPlayer(lineage, teamCode, playerId, sandbox, pin);
+    return getSnapshotPlayer(worldId, teamCode, playerId, sandbox, pin);
   }
 
   // Get base player
@@ -412,37 +407,27 @@ export async function getPlayer(
   return basePlayer;
 }
 
-/** Read a saved player and the team's copy independently, nearest World first. */
-async function nearestWorldData(
-  lineage: readonly string[],
-  ref: (worldId: string) => ReturnType<typeof worldTeamRef>
-): Promise<unknown> {
-  for (const worldId of lineage) {
-    const snapshot = await getDoc(ref(worldId));
-    if (snapshot.exists()) return snapshot.data();
-  }
-  return undefined;
-}
-
-/** Use this workspace's carried player and moves, or its own starting pool. */
+/**
+ * Published Worlds and their copies contain every team and player override.
+ * Reading a parent here would leak post-copy contract changes into the child.
+ */
 async function getSnapshotPlayer(
-  lineage: readonly string[],
+  worldId: string,
   teamCode: string,
   playerId: string,
   sandbox: ReturnType<typeof sandboxStoreForScope>,
   pin: WorldStartPin | null
 ): Promise<PlayerLike> {
-  const worldId = lineage[0];
   const teamPath = `teams/${teamCode}`;
-  const [teamData, overrideData] = await Promise.all([
+  const [teamSnap, overrideSnap] = await Promise.all([
     sandbox
-      ? sandbox.get(teamPath)
-      : nearestWorldData(lineage, (id) => worldTeamRef(id, teamCode)),
+      ? sandboxDocument(sandbox, teamPath)
+      : getDoc(worldTeamRef(worldId, teamCode)),
     sandbox
-      ? sandbox.get(`${teamPath}/players/${playerId}`)
-      : nearestWorldData(lineage, (id) => worldPlayerRef(id, teamCode, playerId)),
+      ? sandboxDocument(sandbox, `${teamPath}/players/${playerId}`)
+      : getDoc(worldPlayerRef(worldId, teamCode, playerId)),
   ]);
-  const team = readArchitectRecord(teamData);
+  const team = readArchitectRecord(teamSnap.data());
   if (!team) throw new Error(`Team ${teamCode} is missing from this workspace.`);
   const carried = [team.players, team.roster]
     .flatMap((list) => (Array.isArray(list) ? list : []))
@@ -452,9 +437,9 @@ async function getSnapshotPlayer(
         readArchitectRecord(record?.bio)?.playerId;
       return id === playerId;
     });
-  const override = overrideData != null
+  const override = overrideSnap.exists()
     ? readPlayerDoc(
-        overrideData,
+        overrideSnap.data(),
         playerId,
         `architect_worlds/${worldId}/${teamPath}/players/${playerId}`
       )
