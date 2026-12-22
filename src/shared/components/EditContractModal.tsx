@@ -1308,6 +1308,10 @@ export const EditContractModal = ({
         <div className="flex flex-1 min-h-0 flex-col lg:flex-row">
           <ContractSummaryPanel
             summary={summary}
+            showFreeAgentStatus={
+              !contractYears.length &&
+              (actionSet === 'freeAgent' || actions.includes('signNew'))
+            }
             contractYears={contractYears}
             currentYear={CURRENT_YEAR}
             freeAgencyYears={freeAgencyYears}

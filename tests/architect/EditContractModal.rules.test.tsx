@@ -280,6 +280,9 @@ describe('EditContractModal — PlayerRulesProfile integration', () => {
     for (const digit of '000000') {
       fireEvent.change(salary, { target: { value: salary.value + digit } });
     }
+    expect(screen.getByText('No active contract')).toBeVisible();
+    expect(screen.queryByText('Total Contract')).toBeNull();
+    expect(screen.queryByText('Remaining')).toBeNull();
     expect(salary.value).toBe('$5,000,000');
     expect(screen.getByTestId('edit-contract-confirm-action-button')).toBeEnabled();
     fireEvent.change(method, { target: { value: 'Minimum' } });
