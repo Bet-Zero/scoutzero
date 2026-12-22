@@ -5,6 +5,7 @@ import {
   minimumSigningSeasonDays,
   prorateSigningMinimum,
 } from '@/features/architect/utils/signings/minimumSigningProration';
+import type { parseTenDayHistory } from '../../player-scrape/contracts/scripts/parse_player';
 import type { parseTeamHtml } from '../../team-scrape/team-data/scripts/parse_team';
 import type { NewMove } from './nbaNewMoves';
 
@@ -254,4 +255,183 @@ export function reconcilePlayerCharge(
     c.signedByCurrentTeam = true;
     delete c.signingExecutive;
   }
+}
+
+type RetainedPlayer = {
+  source?: { playerPageUrl?: string };
+  contract?: {
+    signingDate?: string;
+    contractType?: string;
+    salariesByYear?: {
+      season: string;
+      salary: number;
+      capHit: number;
+      guaranteedAmount?: number;
+    }[];
+  };
+};
+
+/**
+ * Check late corrections against the last actual source observation.
+ * Book amounts can include reviewed corrections absent from the source.
+ * Roster changes must still be backed by the NBA movement feed.
+ */
+export function changedTeamCharges(
+  page: Page,
+  team: Record<string, unknown>,
+  latest: ReadonlyMap<string, RetainedPlayer>,
+  tenDays: ReadonlyMap<string, NewMove> = new Map()
+): boolean {
+  const byUrl = new Map<string, { id: string; doc: RetainedPlayer }>();
+  for (const { id } of team.players as { id: string }[]) {
+    const doc = latest.get(id);
+    const url = doc?.source?.playerPageUrl;
+    if (!doc || !url || byUrl.has(url))
+      throw new Error(page.teamCode + ': ambiguous retained player page');
+    byUrl.set(url, { id, doc });
+  }
+  let changed = false;
+  for (const { sourceUrl, charge } of page.roster) {
+    const contract = sourceUrl && byUrl.get(sourceUrl)?.doc.contract;
+    const prior =
+      contract &&
+      contract.salariesByYear?.find((s) => s.season === page.season);
+    if (!sourceUrl || !contract || !prior || !charge)
+      throw new Error(
+        page.teamCode + ': unmatched roster charge on ' + sourceUrl
+      );
+    byUrl.delete(sourceUrl);
+    if (
+      prior.salary !== charge.salary ||
+      prior.capHit !== (charge.twoWay ? 0 : charge.capHit) ||
+      (contract.contractType === 'TWO-WAY') !== charge.twoWay ||
+      prior.guaranteedAmount !== charge.guaranteed
+    )
+      changed = true;
+  }
+
+  // A Ten-Day can end without a second NBA move. Never infer its end by
+  // counting days alone. Require the actual signing and the dated charge.
+  for (const [url, { id, doc }] of byUrl) {
+    const signing = tenDays.get(id);
+    if (
+      signing?.team !== page.teamCode ||
+      signing?.contract !== '10-day' ||
+      Date.parse(signing.date) !==
+        Date.parse(doc.contract?.signingDate ?? '') ||
+      !page.deadCap.some(
+        (row) =>
+          row.sourceUrl === url &&
+          row.amountByYear.some((r) => r.season === page.season && r.amount > 0)
+      )
+    )
+      throw new Error(page.teamCode + ': unexplained roster departure ' + url);
+    changed = true;
+  }
+  // Compare individual current charges. Offsetting corrections can leave
+  // Team Salary unchanged but change the two-YOS adjustment for the apron.
+  const dead = (team.deadCap ?? []) as {
+    playerName: string;
+    amountByYear: { season: string; amount: number }[];
+  }[];
+  const lines = (name: string, amounts: { season: string; amount: number }[]) =>
+    amounts
+      .filter((r) => r.season === page.season)
+      .map((r) => nameKey(name) + ':' + r.amount);
+  const before = dead
+    .flatMap((r) => lines(r.playerName, r.amountByYear))
+    .sort();
+  const after = (page.deadCap ?? [])
+    .flatMap((r) =>
+      lines(r.displayName.split(', ').reverse().join(' '), r.amountByYear)
+    )
+    .sort();
+  return (
+    changed ||
+    before.length !== after.length ||
+    before.some((value, i) => value !== after[i])
+  );
+}
+
+const nameKey = (name: string) =>
+  name
+    .normalize('NFKD')
+    .replace(/[^a-z]/gi, '')
+    .toLowerCase();
+
+/** Match a reported former-team charge to the NBA signing, including
+ * players who had already left before the first roster capture. */
+export function paidTenDaySigning(
+  moves: readonly NewMove[],
+  team: string,
+  name: string,
+  reportedTenDay: boolean
+) {
+  // A later waiver by the same club is not a charge for a prior Ten-Day.
+  if (!reportedTenDay) return [];
+  const matches = moves.filter(
+    (m) =>
+      m.kind === 'signed' &&
+      m.contract === '10-day' &&
+      m.team === team &&
+      nameKey(name) &&
+      m.description
+        .split(/ to an? 10-day contract/i)[0]
+        .split(/\s+/)
+        .slice(-name.trim().split(/\s+/).length)
+        .map(nameKey)
+        .join('') === nameKey(name)
+  );
+  const ids = new Set(matches.map((m) => m.nbaPlayerId));
+  if (!matches.length)
+    throw new Error(team + ': missing NBA Ten-Day signing for ' + name);
+  if (ids.size > 1 || ids.has(0))
+    throw new Error('Ambiguous Ten-Day signing for ' + name);
+  return matches;
+}
+
+/** Never use a free agent's first (often oldest) contract for an expired
+ * Ten-Day. Require the exact dated deal, expiry and matching team charge. */
+export function paidTenDayContract(
+  history: ReturnType<typeof parseTenDayHistory>,
+  signings: readonly NewMove[],
+  season: string,
+  amount: number,
+  asOf: string
+) {
+  const utc = (date: string | undefined) =>
+    date ? Date.parse(date + ' UTC') : NaN;
+  const candidates = history.filter(
+    (c) =>
+      signings.some(
+        (m) =>
+          m.kind === 'signed' &&
+          m.contract === '10-day' &&
+          c.signingTeam === m.team &&
+          utc(c.signingDate) === Date.parse(m.date)
+      ) &&
+      c.salariesByYear.length === 1 &&
+      c.salariesByYear[0].season === season &&
+      c.salariesByYear[0].capHit === amount
+  );
+  if (candidates.length !== 1)
+    throw new Error('Missing or ambiguous dated Ten-Day charge');
+  const [contract] = candidates;
+  const expires = utc(contract.expires);
+  const days = (expires - utc(contract.signingDate)) / 86_400_000 + 1;
+  const { salary } = contract.salariesByYear[0];
+  if (
+    !Number.isSafeInteger(days) ||
+    days < 10 ||
+    (utc(contract.signingDate) <
+      Date.UTC(Number(season.slice(0, 4)) + 1, 0, 5) &&
+      contract.signedUsing !== 'Hardship Exception') ||
+    expires >= Date.parse(asOf.slice(0, 10)) ||
+    !Number.isSafeInteger(amount) ||
+    amount <= 0 ||
+    !Number.isSafeInteger(salary) ||
+    salary < amount
+  )
+    throw new Error('Cannot confirm completed Ten-Day contract and charge');
+  return contract;
 }
