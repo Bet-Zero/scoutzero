@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { describe, expect, it } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { ExceptionHistoryTracker } from '@/features/architect/capSheet/ExceptionHistoryTracker';
 import { DraftPickTracker } from '@/features/architect/offseason/DraftPickTracker';
 import { WaiveStretchTracker } from '@/features/architect/offseason/WaiveStretchTracker';
 
 describe('Team History E84 subsection rendering', () => {
+  afterEach(cleanup);
+
   it('preserves exception history row order and empty states', () => {
     const { rerender } = render(
       <ExceptionHistoryTracker
@@ -64,6 +66,45 @@ describe('Team History E84 subsection rendering', () => {
 
     expect(screen.getByText('No TPE activity logged.')).toBeInTheDocument();
     expect(screen.getByText('No MLE activity logged.')).toBeInTheDocument();
+  });
+
+  it('shows the full limit and the balance at creation even after a later draw', () => {
+    render(
+      <ExceptionHistoryTracker
+        exceptionHistory={[
+          {
+            type: 'TPE_CREATED',
+            tpeId: 'standard',
+            amountCreated: 8_250_000,
+            timestamp: '2026-12-22T13:30:00.000Z',
+            createdFrom: 'Outgoing',
+          },
+        ]}
+        balances={[
+          {
+            id: 'standard',
+            totalAmount: 8_250_000,
+            usedAmount: 8_200_000,
+            remainingAmount: 50_000,
+            salaryMatchingPath: {
+              path: 'STANDARD_TPE',
+              componentId: 'standard:out',
+              allowance: 250_000,
+              preTradeSalary: 8_000_000,
+              acquiredSalary: 8_000_000,
+              canonLeafIds: ['CBA2-A02.2'],
+            },
+          },
+        ]}
+      />
+    );
+    const created = screen.getByTestId('team-history-tpe-row-0');
+    expect(created).toHaveTextContent('2026-12-22');
+    expect(created).not.toHaveTextContent('TPE_CREATED');
+    expect(created).toHaveTextContent('$8,250,000');
+    expect(created).toHaveTextContent('$8,000,000 used in this trade');
+    expect(created).toHaveTextContent('$250,000 remaining');
+    expect(created).not.toHaveTextContent('$50,000 remaining');
   });
 
   it('displays canonical TPE creation, consumption and remaining balance without inventing zero', () => {
@@ -212,8 +253,12 @@ describe('Team History E84 subsection rendering', () => {
       'Player Second'
     );
     for (const [index, label] of ['Yes', 'No', 'Unknown'].entries()) {
-      const row = within(screen.getByTestId(`team-history-waived-row-${index}`));
-      expect(row.getByRole('cell', { name: new RegExp(`^${label}$`) })).toBeInTheDocument();
+      const row = within(
+        screen.getByTestId(`team-history-waived-row-${index}`)
+      );
+      expect(
+        row.getByRole('cell', { name: new RegExp(`^${label}$`) })
+      ).toBeInTheDocument();
     }
     expect(
       screen.getByTestId('team-history-dead-cap-row-2026')

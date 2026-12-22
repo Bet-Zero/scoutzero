@@ -1,3 +1,4 @@
+import { tradeExceptionAtCreation } from '@/features/architect/utils/exceptionHistory/creationBalance';
 import type { TradeException } from '@/schemas/architect';
 import type { Stage3ExceptionDelta } from './types';
 
@@ -33,7 +34,6 @@ export function deriveExceptionDelta({
       entry.type === 'TPE_CREATED' ? 'created' :
         entry.type === 'TPE_CONSUMED' ? 'used' : null;
     const amount = kind === 'created' ? entry.amountCreated : entry.amountConsumed;
-    const remaining = kind === 'created' ? amount : entry.remainingAmountAfter;
     if (
       !kind || entry.worldId !== worldId || entry.teamCode !== teamCode ||
       !season || entry.seasonId !== season || !money(amount) || amount === 0 ||
@@ -42,6 +42,11 @@ export function deriveExceptionDelta({
       typeof entry.tpeId !== 'string' || !entry.tpeId
     ) continue;
     seen.add(entry.historyKey);
+    const opening = kind === 'created'
+      ? tradeExceptionAtCreation(entry.tpeId, amount, balances)
+      : undefined;
+    const remaining = kind === 'used' ? entry.remainingAmountAfter
+      : opening === undefined ? amount : opening?.remaining;
     if (money(remaining)) latestRemaining.set(entry.tpeId, remaining);
     else latestRemaining.delete(entry.tpeId);
     entries.push({
@@ -49,6 +54,7 @@ export function deriveExceptionDelta({
       exceptionId: entry.tpeId,
       kind,
       amount,
+      ...(opening?.used ? { usedAtCreation: opening.used } : {}),
       occurredAt: savedMoves.get(entry.mutationId) ?? null,
     });
   }
@@ -60,7 +66,8 @@ export function deriveExceptionDelta({
     status: 'available',
     entries,
     balances: [...new Set(entries.map(({ exceptionId }) => exceptionId))].map((id) => {
-      const current = balances?.find((balance) => balance.id === id);
+      const matches = balances?.filter((balance) => balance.id === id);
+      const current = matches?.length === 1 ? matches[0] : undefined;
       return {
         exceptionId: id,
         label: current?.createdFrom ?? null,

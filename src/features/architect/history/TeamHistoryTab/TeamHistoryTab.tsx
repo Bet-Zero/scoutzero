@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { WaiveStretchTracker } from '@/features/architect/offseason/WaiveStretchTracker';
+import { getTeamTpeList } from '@/features/architect/utils/persistenceContracts/normalizeTeamTpe';
 import { ExceptionHistoryTracker } from '@/features/architect/capSheet/ExceptionHistoryTracker';
 import { DraftPickTracker } from '@/features/architect/offseason/DraftPickTracker';
 import {
@@ -544,6 +545,7 @@ export const TeamHistoryTab = ({
           >
             <ExceptionHistoryTracker
               exceptionHistory={teamCapSheet.exceptionHistory || []}
+              balances={getTeamTpeList(teamCapSheet, { includeUiAliases: false })}
               mleHistory={teamCapSheet.mleHistory || []}
             />
           </section>
