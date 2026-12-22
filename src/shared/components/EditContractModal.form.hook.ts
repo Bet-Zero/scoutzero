@@ -137,8 +137,9 @@ export const useEditContractModalForm = ({
     return currentSeasonSalary ? Math.round(currentSeasonSalary * 1.05) : null;
   }, [CURRENT_YEAR, player]);
 
+  const standard = extension.contractType === 'Standard';
   const ordinarySigningDate =
-    isSigningAction && !isOfferSheet
+    standard && isSigningAction && !isOfferSheet
       ? asOfDate
       : null;
   const ordinaryExceptionTeam =
@@ -155,6 +156,7 @@ export const useEditContractModalForm = ({
       capSettings ?? undefined,
       selectedException
     );
+    if (!standard) return guardrails;
     if (selectedAction === 'resign' && worldId && isBirdRightsLabel(selectedException)) {
       if (!ordinarySigningDate || !worldAsOfDate) {
         return {
@@ -241,6 +243,7 @@ export const useEditContractModalForm = ({
     }
     return datedGuardrails;
   }, [
+    standard,
     isSigningAction,
     selectedAction,
     playerId,

@@ -273,6 +273,8 @@ describe('EditContractModal — PlayerRulesProfile integration', () => {
     expect(range()).toHaveTextContent('$2,096,496 - $15,044,000');
     fireEvent.change(method, { target: { value: 'Minimum' } });
     expect(range()).toHaveTextContent('$2,096,496 - $2,096,496');
+    fireEvent.change(screen.getByLabelText('Contract type'), { target: { value: 'Rookie Scale' } });
+    expect(range()).not.toHaveTextContent('$2,096,496');
   });
 
   it('flags re-sign offers below qualifying offer when rules profile is present', async () => {

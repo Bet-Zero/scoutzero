@@ -406,8 +406,10 @@ describe('governed ordinary signing authority', () => {
     for (const messages of Object.values(check(bio, 2_096_496, 2_096_496, 2_201_320))) {
       expect(messages.join(' ')).toContain('$3,681,991');
     }
-    for (const messages of Object.values(check(bio, 3_000_000, 2_096_496))) {
-      expect(messages.join(' ')).toMatch(/cap hit/);
+    for (const charge of [2_096_496, 6_000_000]) {
+      for (const messages of Object.values(check(bio, 3_000_000, charge))) {
+        expect(messages.join(' ')).toMatch(/cap hit/);
+      }
     }
     expect(check({ yearsOfService: 0 }, 1_000_000)).toEqual({ issues: [], authority: [] });
     expect(check(bio, 3_600_000, 3_600_000, 3_681_991)).toEqual({ issues: [], authority: [] });

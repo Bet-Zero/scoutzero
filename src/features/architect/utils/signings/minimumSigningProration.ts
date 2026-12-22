@@ -196,7 +196,12 @@ export function datedSigningIssue(
     if (typeof row?.salary !== 'number' || typeof row.capHit !== 'number')
       continue;
     const charge = reimbursed?.charge ?? row.salary;
-    if (row.capHit < charge || (reimbursed && row.capHit !== charge)) {
+    // A plain salary row has no unexplained premium or discount (C01.1).
+    // Preserve the separate treatment of documented likely performance bonuses.
+    const likely = readArchitectRecord(row.incentives)?.likely;
+    const withBonus = !reimbursed && typeof likely === 'number' && likely > 0 &&
+      Number.isSafeInteger(likely) && row.capHit === charge + likely;
+    if (row.capHit !== charge && !withBonus) {
       return (
         'Year ' +
         (index + 1) +
