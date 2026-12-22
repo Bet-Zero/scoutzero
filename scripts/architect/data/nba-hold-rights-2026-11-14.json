@@ -74,7 +74,15 @@
           "kind": "converted-to-standard",
           "team": "TOR"
         }
-      ]
+      ],
+      "reviewedExpiry": {
+        "source": "https://www.salaryswish.com/players/aj-lawson",
+        "checkedAt": "2026-12-22",
+        "signingDate": "2026-04-11",
+        "finalSeason": "2025-26",
+        "finalSalary": 27343,
+        "status": "UFA"
+      }
     },
     {
       "playerId": "amir_coffey",
@@ -339,7 +347,15 @@
           "kind": "converted-to-standard",
           "team": "ATL"
         }
-      ]
+      ],
+      "reviewedExpiry": {
+        "source": "https://www.salaryswish.com/players/keaton-wallace",
+        "checkedAt": "2026-12-22",
+        "signingDate": "2025-10-18",
+        "finalSeason": "2025-26",
+        "finalSalary": 2296274,
+        "status": "UFA (No QO)"
+      }
     },
     {
       "playerId": "kelly_olynyk",
@@ -488,7 +504,16 @@
           "team": "SAC",
           "contract": "rest-of-season"
         }
-      ]
+      ],
+      "reviewedExpiry": {
+        "source": "https://www.salaryswish.com/players/killian-hayes",
+        "checkedAt": "2026-12-22",
+        "signingDate": "2026-03-15",
+        "finalSeason": "2025-26",
+        "finalSalary": 444658,
+        "status": "UFA (Decl. Opt.)",
+        "teamOptionDeclineReportedOn": "2026-06-29"
+      }
     },
     {
       "playerId": "kyle_lowry",
@@ -566,7 +591,16 @@
           "team": "BOS",
           "contract": "rest-of-season"
         }
-      ]
+      ],
+      "reviewedExpiry": {
+        "source": "https://www.salaryswish.com/players/max-shulga",
+        "checkedAt": "2026-12-22",
+        "signingDate": "2026-03-15",
+        "finalSeason": "2025-26",
+        "finalSalary": 212145,
+        "status": "UFA (Decl. Opt.)",
+        "teamOptionDeclineReportedOn": "2026-06-29"
+      }
     },
     {
       "playerId": "seth_curry",
