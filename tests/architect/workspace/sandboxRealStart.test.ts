@@ -55,9 +55,9 @@ beforeAll(async () => {
 });
 afterEach(() => registerActiveSandbox(null));
 
-const openReal = () =>
+const openReal = (storage = createMemorySandboxStorage()) =>
   openBrowserSandbox({
-    storage: createMemorySandboxStorage(),
+    storage,
     loadStart: async () => start,
     now: NOW,
   });
@@ -221,7 +221,8 @@ describe('Sandbox on the real starting data', { timeout: 120_000 }, () => {
   });
 
   it('applies a player trade and a pick trade, saved on this browser', async () => {
-    const store = await openReal();
+    const storage = createMemorySandboxStorage();
+    const store = await openReal(storage);
     const date = '2026-11-14';
     const tradeCtx = {
       worldId: store.scopeId,
@@ -303,6 +304,14 @@ describe('Sandbox on the real starting data', { timeout: 120_000 }, () => {
     const tor = await getTeam(store.scopeId, 'TOR');
     expect(tor.entitlementIds).toContain(chiFirst[0].entitlementId);
     expect(store.version.revision).toBe(2);
+    // A reset in a second tab leaves this tab registered with the old scope.
+    const current = (await storage.readCheckpoint())!;
+    expect(await storage.writeCheckpoint(
+      { ...current, generation: current.generation + 1, revision: 0, changes: {} },
+      store.version
+    )).toBe(true);
+    await expect(prepareGovernedDraftWorldPreview(proposal, '2026-27'))
+      .rejects.toThrow(/reset in another tab/);
     registerActiveSandbox(null);
     await expect(prepareGovernedDraftWorldPreview(proposal, '2026-27'))
       .rejects.toThrow(/no longer active/);
