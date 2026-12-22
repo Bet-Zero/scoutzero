@@ -127,6 +127,30 @@ export async function fetchRegularSeasons(nbaId: number): Promise<string[]> {
   return [...new Set(rows(set).map((row) => String(row.SEASON_ID)))].sort();
 }
 
+/** A reviewed salary-page count can fill a missing June bio only for the
+ * same free agent and completed season. It still goes through the NBA check. */
+export function retainedSalaryCount(
+  previous: {
+    nbaId: number | null;
+    group?: string;
+    salarySiteCount?: number | null;
+    salarySiteCheckedAt?: string;
+  } | undefined,
+  nbaId: number | null,
+  previousSeason: string | undefined,
+  throughSeason: string
+) {
+  if (
+    !nbaId || previous?.nbaId !== nbaId || previous.group !== 'free-agent' ||
+    previousSeason !== throughSeason ||
+    !previous.salarySiteCheckedAt || !/^\d{4}-\d{2}-\d{2}$/.test(previous.salarySiteCheckedAt)
+  ) return null;
+  const count = previous.salarySiteCount;
+  return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0
+    ? { salarySiteCount: count, salarySiteCheckedAt: previous.salarySiteCheckedAt }
+    : null;
+}
+
 export type YearsOfServiceStatus =
   | 'nba-and-salary-site-agree'
   | 'salary-site-above-nba-floor'
