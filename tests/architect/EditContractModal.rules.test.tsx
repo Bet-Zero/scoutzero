@@ -7,6 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { withGovernedSalaryBooks } from '@/tests/fixtures/governedSalaryBookInputs';
 import { EditContractModal } from '@/shared/components/EditContractModal';
 
 import {
@@ -236,6 +237,42 @@ describe('EditContractModal — PlayerRulesProfile integration', () => {
     // But the modal should still render and other options should work
     const waiveOption = screen.getByLabelText(/waive player/i);
     expect(waiveOption).toBeEnabled();
+  });
+
+  it('uses the same dated floor for cap room and MLE while only Minimum fixes the exact salary', () => {
+    render(
+      <EditContractModal
+        isOpen
+        onClose={vi.fn()}
+        onSignFreeAgent={vi.fn()}
+        player={{ name: 'Test Guard', player_id: 'guard', yearsOfService: 7 }}
+        teamCapSheet={withGovernedSalaryBooks({
+          teamCode: 'POR',
+          players: [],
+          exceptions: {
+            mle: {
+              enabled: true, available: true, amount: 15_044_000,
+              maxAmount: 15_044_000, totalAmount: 15_044_000, usedAmount: 0,
+              remainingAmount: 15_044_000,
+            },
+          },
+        }, { salaryCapYear: 2027, asOfDate: '2026-07-01T00:00:00Z', teamSalary: 185_000_000 })}
+        currentYear={2027}
+        worldAsOfDate="2026-12-22"
+        initialAction="signNew"
+        actionContext="freeAgent"
+        actionsOverride={['signNew']}
+      />
+    );
+    fireEvent.click(screen.getByLabelText(/sign new contract/i));
+    const range = () => screen.getByText(/first-year range/i);
+    const method = screen.getByLabelText('Signing mechanism');
+    expect(screen.getByRole('option', { name: 'Full MLE' })).toBeEnabled();
+    expect(range()).toHaveTextContent('$2,096,496 - ');
+    fireEvent.change(method, { target: { value: 'Full MLE' } });
+    expect(range()).toHaveTextContent('$2,096,496 - $15,044,000');
+    fireEvent.change(method, { target: { value: 'Minimum' } });
+    expect(range()).toHaveTextContent('$2,096,496 - $2,096,496');
   });
 
   it('flags re-sign offers below qualifying offer when rules profile is present', async () => {

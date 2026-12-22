@@ -4,6 +4,7 @@
  * salary come from the team's rights history, never from the request, so a
  * caller cannot pick a richer route than the player qualifies for (C14.22).
  */
+import { minimumSigningSeasonDays, prorateSigningMinimum } from './minimumSigningProration';
 import { toSeasonCode } from '@/features/architect/utils/seasonFormat';
 import {
   createRightsEventLedger,
@@ -172,9 +173,9 @@ export function resolveBirdResignLimits({
 
   const birdType = projection.signingBirdType;
   const priorRegularSalary = currentAmount(root, 'prior-regular-salary', salaryCapYear);
-  const applicableMinimum = currentAmount(root, 'applicable-minimum-salary', salaryCapYear);
+  const annualMinimum = currentAmount(root, 'applicable-minimum-salary', salaryCapYear);
   const applicableMaximum = currentAmount(root, 'applicable-maximum-salary', salaryCapYear);
-  if (priorRegularSalary === null || applicableMinimum === null || applicableMaximum === null) {
+  if (priorRegularSalary === null || annualMinimum === null || applicableMaximum === null) {
     return {
       status: 'needs-input',
       reasons: ['The rights history lacks his prior salary, minimum or maximum for this season.'],
@@ -200,7 +201,7 @@ export function resolveBirdResignLimits({
       applicableMaximum,
       Math.max(
         Math.floor((priorRegularSalary * 6) / 5),
-        Math.floor((applicableMinimum * 6) / 5)
+        Math.floor((annualMinimum * 6) / 5)
       )
     );
     if (projection.freeAgentStatus === 'RFA' && ceiling < applicableMaximum) {
@@ -212,7 +213,12 @@ export function resolveBirdResignLimits({
     limits: {
       birdType,
       priorRegularSalary,
-      applicableMinimum,
+      // C19.14/.16 reduce the current salary floor only. C14.16 above
+      // explicitly uses Minimum Annual Salary for the Non-Bird ceiling.
+      applicableMinimum: prorateSigningMinimum(
+        annualMinimum,
+        minimumSigningSeasonDays(asOfDate, salaryCapYear)
+      ),
       applicableMaximum,
       firstYearCeiling: ceiling,
       aboveCeilingNeeds,

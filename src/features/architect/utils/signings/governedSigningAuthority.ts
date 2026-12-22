@@ -313,10 +313,10 @@ export function resolveGovernedSigningAuthority({
   if (exceptionProration && 'reason' in exceptionProration) {
     reasons.push(exceptionProration.reason);
   }
+  const signingDays = minimumSigningSeasonDays(exactDate, salaryCapYear);
   if (
     years > 1 &&
-    ((mechanism === 'MINIMUM' &&
-      minimumSigningSeasonDays(exactDate, salaryCapYear)?.inRegularSeason) ||
+    ((mechanism === 'MINIMUM' && signingDays?.inRegularSeason) ||
       (exceptionProration && 'remaining' in exceptionProration))
   ) {
     reasons.push(
@@ -376,6 +376,9 @@ export function resolveGovernedSigningAuthority({
       canonLeafIds: Object.freeze([
         ...GOVERNED_SIGNING_BASE_CANON_LEAVES,
         ...(METHOD_CANON_LEAVES[mechanism] || []),
+        ...(signingDays && signingDays.remaining < signingDays.total
+          ? ['CBA2-C19.13', 'CBA2-C19.14', 'CBA2-C19.16', 'CBA2-C19.17']
+          : []),
         ...(exceptionProration ? ['CBA2-C13.3', 'CBA2-C13.5'] : []),
       ]),
       seasonInputManifest: envelope!.inputManifest!,

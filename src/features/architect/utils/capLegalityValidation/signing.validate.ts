@@ -570,7 +570,8 @@ export function validateSigning({
 
   // 1. Roster size check
   const currentStandardRoster = countStandardRoster(players);
-  const isTwoWay = getNormalizedContractType(contract) === 'two-way';
+  const contractType = getNormalizedContractType(contract);
+  const isTwoWay = contractType === 'two-way';
   const signingMechanism = resolveSigningMechanism(contract, signedUsing);
   const signingContractYears = getContractYears(contract);
   const signingYearsOfService = getMutationYearsOfService(player);
@@ -589,8 +590,27 @@ export function validateSigning({
     signingContractYears === 1 &&
     !isSigningYosUnreliable &&
     signingYearsOfService >= 3;
+  // C19.13–.16: a standard rest-of-season salary has the same daily
+  // floor under cap room, Bird rights and exceptions. The reimbursement
+  // and the exact-salary ceiling remain specific to the Minimum exception.
+  const ordinarySigning =
+    (!contractType || contractType === 'standard') &&
+    !contract?.rfaOfferSheet &&
+    asRecordLike(contract)?.signAndTrade !== true;
   const minimumSigningDays =
-    signingMechanism === 'MINIMUM' ? minimumSigningSeasonDays(asOfDate, year) : null;
+    ordinarySigning || signingMechanism === 'MINIMUM'
+      ? minimumSigningSeasonDays(asOfDate, year)
+      : null;
+  if (
+    ordinarySigning && !governedBirdRoute && minimumSigningDays &&
+    signingPlayerBio?.yearsOfService === null
+  ) {
+    violations.push({
+      rule: 'min_salary_violation',
+      message: 'Verified years of service are needed to determine the minimum salary.',
+      severity: 'error',
+    });
+  }
   const firstYearMinimum = (yearsOfService: number) =>
     prorateSigningMinimum(rules.salaries.getMinimumForYOS(yearsOfService), minimumSigningDays);
   const minimumTeamCharge = !isSigningYosUnreliable

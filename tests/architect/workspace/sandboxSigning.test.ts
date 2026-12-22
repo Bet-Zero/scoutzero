@@ -226,10 +226,31 @@ describe('free-agent signings in the Sandbox', { timeout: 120_000 }, () => {
     expect(await ids('POR')).toEqual(expect.arrayContaining(['aaron_holiday', 'ryan_kalkbrenner']));
   });
 
-  it('stops a minimum signing that needs years of service, with nothing saved', async () => {
+  it('charges the full MLE the agreed salary, down to the veteran’s prorated floor', async () => {
+    const store = await openReal();
+    // 149 of 174 days on Nov 14, including the signing day, at $3,876,529.
+    const offer = (salary: number) =>
+      sign(store.scopeId, 'POR', 'alec_burks', 'Full MLE', salary, 14);
+    const failed = await offer(3_319_555);
+    expect(failed.success).toBe(false);
+    expect(failed.error).toMatch(/below.*minimum/i);
+    expect(store.version.revision).toBe(0);
+    const signed = await offer(3_319_556);
+    expect(signed.error ?? null).toBeNull();
+    const team = await getTeam(store.scopeId, 'POR');
+    expect(team.players).toContainEqual(expect.objectContaining({
+      id: 'alec_burks',
+      contract: expect.objectContaining({
+        salariesByYear: [expect.objectContaining({ salary: 3_319_556, capHit: 3_319_556 })],
+      }),
+    }));
+    expect(team.exceptions).toMatchObject({ mle: { usedAmount: 3_319_556 } });
+  });
+
+  it.each(['Minimum', 'Full MLE'])('stops a %s signing that needs years of service, with nothing saved', async (method) => {
     const store = await openReal();
     // Alex Antetokounmpo's only seasons were two-way: unresolved, so it stops.
-    const result = await sign(store.scopeId, 'POR', 'alex_antetokounmpo', 'Minimum', 2_500_000);
+    const result = await sign(store.scopeId, 'POR', 'alex_antetokounmpo', method, 2_500_000);
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/years of service/i);
     expect(await store.get('freeAgents/alex_antetokounmpo')).not.toBeNull();

@@ -136,15 +136,15 @@ export const useEditContractModalForm = ({
   }, [CURRENT_YEAR, player]);
 
   const ordinarySigningDate =
-    selectedException !== 'None' && !isOfferSheet && selectedAction !== 'signAndTrade'
+    isSigningAction && !isOfferSheet
       ? asOfDate
       : null;
   const ordinaryExceptionTeam =
     ordinarySigningDate && selectedException !== 'Minimum' ? teamCapSheet : null;
   const minimumYearsOfService =
-    ordinarySigningDate && selectedException === 'Minimum'
-      ? getYearsOfService(player)
-      : null;
+    !ordinarySigningDate || !player || player.yearsOfService === null
+      ? null
+      : player.yearsOfService ?? getYearsOfService(player);
 
   const playerId = String(
     player?.player_id || player?.id || player?.playerId || ''
@@ -196,6 +196,30 @@ export const useEditContractModalForm = ({
       };
     }
     if (!ordinarySigningDate) return guardrails;
+    const days = minimumSigningSeasonDays(ordinarySigningDate, ACTION_YEAR);
+    if (days && minimumYearsOfService === null) {
+      return {
+        ...guardrails,
+        signingBlockReason: 'Verified years of service are needed to determine the minimum salary.',
+      };
+    }
+    const minimum = days && minimumYearsOfService !== null
+      ? prorateSigningMinimum(
+          getCapRulesForYear(ACTION_YEAR).salaries.getMinimumForYOS(minimumYearsOfService),
+          days
+        )
+      : null;
+    const datedGuardrails = minimum === null ? guardrails : {
+      ...guardrails,
+      minFirstYear: Math.max(minimum, guardrails.qoAmount),
+    };
+    if (selectedException === 'Minimum' && days && minimum !== null) {
+      return {
+        ...datedGuardrails,
+        maxFirstYear: minimum,
+        maxYears: days.inRegularSeason ? 1 : guardrails.maxYears,
+      };
+    }
     const exception = resolveOrdinaryExceptionSigningProration(
       ordinaryExceptionTeam,
       selectedException,
@@ -203,11 +227,11 @@ export const useEditContractModalForm = ({
       ACTION_YEAR
     );
     if (exception && 'reason' in exception) {
-      return { ...guardrails, signingBlockReason: exception.reason };
+      return { ...datedGuardrails, signingBlockReason: exception.reason };
     }
     if (exception && 'remaining' in exception) {
       return {
-        ...guardrails,
+        ...datedGuardrails,
         maxFirstYear: Math.min(
           guardrails.maxFirstYear ?? Infinity,
           exception.remaining
@@ -216,21 +240,7 @@ export const useEditContractModalForm = ({
         tradeDeadlineDate: exception.tradeDeadlineDate,
       };
     }
-    if (minimumYearsOfService === null) return guardrails;
-    const days = minimumSigningSeasonDays(ordinarySigningDate, ACTION_YEAR);
-    if (!days) return guardrails;
-    const minimum = prorateSigningMinimum(
-      getCapRulesForYear(ACTION_YEAR).salaries.getMinimumForYOS(
-        minimumYearsOfService
-      ),
-      days
-    );
-    return {
-      ...guardrails,
-      minFirstYear: Math.max(minimum, guardrails.qoAmount),
-      maxFirstYear: minimum || null,
-      maxYears: days.inRegularSeason ? 1 : guardrails.maxYears,
-    };
+    return datedGuardrails;
   }, [
     isSigningAction,
     selectedAction,
