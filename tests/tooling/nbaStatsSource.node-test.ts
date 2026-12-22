@@ -155,6 +155,7 @@ test('new-player service counts use games and complete transaction windows, incl
   });
   const rows = [
     move(99, '2015-07-01'),
+    move(99, '2016-03-10'),
     move(1, '2016-10-24', 'Waive'),
     move(1, '2017-12-19'),
     move(2, '2016-10-25', 'Waive'),
@@ -177,6 +178,9 @@ test('new-player service counts use games and complete transaction windows, incl
   for (const incomplete of [
     { rows: rows.slice(1) },
     { throughDate: '2017-04-11' },
+    { rows: rows.filter(row => row.TRANSACTION_DATE < '2017-04-01') },
+    { rows: rows.filter(row => row.TRANSACTION_DATE < '2016-10-25' || row.TRANSACTION_DATE > '2017-04-13') },
+    { rows: rows.filter(row => !row.TRANSACTION_DATE.startsWith('2016-03-10')) },
     { gameDays: { ...gameDays, lastGameDays: { '2016-17': '2017-04-12' } } },
     { gameDays: { ...gameDays, firstGameDays: { ...gameDays.firstGameDays, '2016-17': '2016-02-31' } } },
   ]) {

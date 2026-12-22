@@ -616,9 +616,14 @@ export async function yearsOfServiceForNewPlayers({
   const windows = completedSeasonWindows(gameDays, throughSeason);
   // The transaction feed starts July 2015. A truncated feed cannot prove
   // the absence of a prior contract, even for a player with no NBA games.
+  const moveDays = rows
+    .map((row) => row.TRANSACTION_DATE.slice(0, 10))
+    .filter((day) => throughDate && day <= throughDate);
   const transactions =
-    windows && throughDate && throughDate >= windows[throughSeason].last &&
-    rows.some((row) => row.TRANSACTION_DATE.slice(0, 10) === NBA_MOVEMENT_COVERAGE_START)
+    windows && throughDate &&
+    moveDays.includes(NBA_MOVEMENT_COVERAGE_START) &&
+    moveDays.some((day) => day >= windows[throughSeason].last) &&
+    Object.values(windows).every(({ first, last }) => moveDays.some((day) => day >= first && day <= last))
       ? transactionsByPlayer(rows, throughDate)
       : null;
   for (const team of Object.values(financial.teams as Record<string, Json>)) {
