@@ -343,7 +343,8 @@ export async function getLeague(worldId: string | null): Promise<TeamLike[]> {
 export async function getPlayer(
   worldId: string | null,
   teamCode: string,
-  playerId: string
+  playerId: string,
+  purpose?: 'signFreeAgent'
 ): Promise<PlayerLike> {
   if (!teamCode || !playerId) {
     throw new Error('teamCode and playerId are required');
@@ -353,7 +354,7 @@ export async function getPlayer(
   const metadata = worldId && !sandbox ? await getWorldMetadata(worldId) : null;
   const pin = worldStartPin(metadata);
   if (worldId && (sandbox || pin)) {
-    return getSnapshotPlayer(worldId, teamCode, playerId, sandbox, pin, metadata?.asOfDate);
+    return getSnapshotPlayer(worldId, teamCode, playerId, sandbox, pin, metadata?.asOfDate, purpose);
   }
 
   // Get base player
@@ -418,7 +419,8 @@ async function getSnapshotPlayer(
   playerId: string,
   sandbox: ReturnType<typeof sandboxStoreForScope>,
   pin: WorldStartPin | null,
-  asOfDate?: string | null
+  asOfDate?: string | null,
+  purpose?: 'signFreeAgent'
 ): Promise<PlayerLike> {
   const teamPath = `teams/${teamCode}`;
   const [teamSnap, overrideSnap] = await Promise.all([
@@ -439,6 +441,9 @@ async function getSnapshotPlayer(
         readArchitectRecord(record?.bio)?.playerId;
       return id === playerId;
     });
+  if (carried && purpose === 'signFreeAgent') {
+    throw new Error(`This player is already on ${teamCode}. Reload the free-agent list.`);
+  }
   const override = overrideSnap.exists()
     ? readPlayerDoc(
         overrideSnap.data(),
@@ -496,10 +501,20 @@ async function getSnapshotPlayer(
     const scope = sandbox ? 'Sandbox' : 'World';
     throw new Error(`Player ${playerId} is not on ${teamCode} in this ${scope}.`);
   }
-  return mergePlayerOverride(
+  const player = mergePlayerOverride(
     readPlayerDoc(carried, playerId, `architect_worlds/${worldId}/${teamPath}`),
     override
   );
+  // The publication records league service on activeContracts, including
+  // explicit zero for rookies whose biographical data omits experience.
+  const service = Array.isArray(team.activeContracts)
+    ? team.activeContracts.map(readArchitectRecord)
+        .find((entry) => (entry?.player_id ?? entry?.playerId) === playerId)?.yearsOfService
+    : undefined;
+  if (typeof service === 'number' && Number.isSafeInteger(service) && service >= 0) {
+    return { ...player, bio: { ...player.bio, yearsOfService: service } };
+  }
+  return player;
 }
 
 /**

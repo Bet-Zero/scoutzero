@@ -1118,7 +1118,7 @@ export async function loadStateForMutation(
         });
       const [team, player] = (await Promise.all([
         getTeam(worldId, teamCode),
-        getPlayer(worldId, teamCode, playerId),
+        getPlayer(worldId, teamCode, playerId, 'signFreeAgent'),
       ])) as [LoadedMutationTeam, LoadedMutationPlayer];
 
       // For RFA finalization, we may need to clean up the home team's incomingOfferSheets
