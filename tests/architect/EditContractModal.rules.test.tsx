@@ -9,6 +9,15 @@ import {
 import '@testing-library/jest-dom/vitest';
 import { EditContractModal } from '@/shared/components/EditContractModal';
 
+import {
+  RIGHTS_FIXTURE_AS_OF_DATE,
+  RIGHTS_FIXTURE_PLAYER_ID,
+  RIGHTS_FIXTURE_TEAM_ID,
+  RIGHTS_FIXTURE_WORLD_ID,
+  makeRightsEstablishedEvent,
+  makeRightsLedger,
+} from '../fixtures/architect/rightsHistory';
+
 type TeamSelectDropdownProps = {
   selectedTeamId?: string | null;
   onChange: (teamId: string) => void;
@@ -570,5 +579,112 @@ describe('EditContractModal — explicit sign/resign callbacks', () => {
     fireEvent.click(screen.getByRole('button', { name: /confirm action/i }));
 
     expect(mockOnResign).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Re-sign terms from the active team’s rights history', () => {
+  afterEach(() => cleanup());
+
+  function open(qualifiedSeasons: number, worldId = RIGHTS_FIXTURE_WORLD_ID) {
+    const onResign = vi.fn();
+    render(
+      <EditContractModal
+        isOpen
+        onClose={() => {}}
+        worldId={worldId}
+        player={{
+          name: 'Test Guard',
+          player_id: RIGHTS_FIXTURE_PLAYER_ID,
+          freeAgentYear: 2026,
+        }}
+        teamCapSheet={{
+          teamCode: RIGHTS_FIXTURE_TEAM_ID,
+          players: [],
+          rightsLedger: makeRightsLedger(
+            makeRightsEstablishedEvent({
+              qualifiedSeasons,
+              eventOverrides: { effectiveAt: RIGHTS_FIXTURE_AS_OF_DATE },
+            })
+          ),
+        }}
+        currentYear={2027}
+        worldAsOfDate={RIGHTS_FIXTURE_AS_OF_DATE}
+        actionContext="freeAgent"
+        onResign={onResign}
+      />
+    );
+    fireEvent.click(screen.getByLabelText(/re-sign player/i));
+    return onResign;
+  }
+
+  it.each([
+    [1, 'Non-Bird', 1, 4, 5, '$12,000,000'],
+    [2, 'Early Bird', 2, 4, 8, '$17,500,000'],
+    [3, 'Full Bird', 1, 5, 8, '$30,000,000'],
+  ] as const)(
+    'uses %s qualifying season(s) for %s terms',
+    (count, label, min, max, raise, ceiling) => {
+      open(count);
+      expect(screen.getByText(/Rights\/Exception:/)).toHaveTextContent(label);
+      expect(screen.getByText(/First-year range:/)).toHaveTextContent(
+        '$1,500,000 - ' + ceiling
+      );
+      expect(screen.getByText(/Raises up to/)).toHaveTextContent(raise + '%');
+      const years = screen.getByTestId('contract-years') as HTMLSelectElement;
+      expect(years.value).toBe(String(min));
+      for (const option of Array.from(years.options)) {
+        const n = Number(option.value);
+        expect(option.disabled).toBe(n < min || n > max);
+      }
+      if (count === 2)
+        expect(screen.getByText(/Average Player Salary/)).toBeVisible();
+    }
+  );
+
+  it('keeps the amount being typed, blocks an excessive offer and submits the chosen term', () => {
+    const save = open(1);
+    const input = screen.getAllByPlaceholderText('0')[0];
+    const confirm = screen.getByTestId('edit-contract-confirm-action-button');
+    fireEvent.change(input, { target: { value: '2' } });
+    expect(input).toHaveValue('$2');
+    expect(confirm).toBeDisabled();
+    fireEvent.change(input, { target: { value: '12000001' } });
+    expect(input).toHaveValue('$12,000,001');
+    expect(confirm).toBeDisabled();
+    fireEvent.change(input, { target: { value: '2420000' } });
+    fireEvent.click(confirm);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][1]).toMatchObject({
+      years: 1,
+      salaries: [2420000],
+    });
+  });
+
+  it('checks both raises and cuts against the first salary, even after a decrease', () => {
+    open(1);
+    fireEvent.change(screen.getByTestId('contract-years'), {
+      target: { value: '3' },
+    });
+    const fields = screen.getAllByPlaceholderText('0');
+    const enter = (year: number, salary: string) =>
+      fireEvent.change(fields[year - 1], { target: { value: salary } });
+    const confirm = screen.getByTestId('edit-contract-confirm-action-button');
+    enter(1, '4000000');
+    enter(2, '3800000');
+    enter(3, '4000000');
+    expect(confirm).toBeEnabled();
+    enter(3, '4000001');
+    expect(confirm).toBeDisabled();
+    enter(3, '3599999');
+    expect(confirm).toBeDisabled();
+  });
+
+  it('does not offer Full Bird terms from another World’s record', () => {
+    open(3, 'other-world');
+    expect(
+      screen.getByTestId('edit-contract-confirm-action-button')
+    ).toBeDisabled();
+    expect(screen.queryByText(/First-year range/)).toBeNull();
+    expect(screen.getByText(/does not match this world/i)).toBeVisible();
   });
 });

@@ -143,6 +143,7 @@ export type RulesLeagueContextLike = Pick<
 > | null;
 
 export type TeamCapSheetLike = HookTeamCapSheetLike & {
+  rightsLedger?: unknown;
   teamCode?: string | null;
   players?: PlayerLike[] | null;
   deadCap?: DeadCapLike[] | null;
@@ -325,6 +326,7 @@ export type EditContractModalProps = {
   actionContext?: ActionSetKey | null;
   teamCapSheet?: TeamCapSheetLike | null;
   currentYear?: number | null;
+  worldId?: string | null;
   worldAsOfDate?: string | null;
   playerRulesProfile?: PlayerRulesProfileLike;
   rulesLeagueContext?: RulesLeagueContextLike;
