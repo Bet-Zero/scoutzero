@@ -139,7 +139,8 @@ export const useEditContractModalForm = ({
 
   const standard = extension.contractType === 'Standard';
   const ordinarySigningDate =
-    standard && isSigningAction && !isOfferSheet
+    standard && isSigningAction && !isOfferSheet &&
+    (selectedException !== 'None' || minimumSigningSeasonDays(asOfDate, ACTION_YEAR)?.inRegularSeason)
       ? asOfDate
       : null;
   const ordinaryExceptionTeam =
@@ -156,7 +157,7 @@ export const useEditContractModalForm = ({
       capSettings ?? undefined,
       selectedException
     );
-    if (!standard) return guardrails;
+    if (!standard || !guardrails) return guardrails;
     if (selectedAction === 'resign' && worldId && isBirdRightsLabel(selectedException)) {
       if (!ordinarySigningDate || !worldAsOfDate) {
         return {
@@ -205,7 +206,7 @@ export const useEditContractModalForm = ({
         signingBlockReason: SERVICE_NEEDED,
       };
     }
-    const annual = days && minimumYearsOfService !== null
+    const annual = (days?.inRegularSeason || (days && selectedException === 'Minimum')) && minimumYearsOfService !== null
       ? getCapRulesForYear(ACTION_YEAR).salaries.getMinimumForYOS(minimumYearsOfService)
       : null;
     const minimum = annual === null ? null : prorateSigningMinimum(annual, days);
