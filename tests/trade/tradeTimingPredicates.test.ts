@@ -164,21 +164,23 @@ describe('current-season Bird signing predicates (L03.18)', () => {
         relatedContracts: [terms([last]), prior(9_000_000)],
       }).join()
     ).toContain('conflicts');
-    expect(
-      signingTradeRestrictions(
-        {
-          ...terms(),
-          tradeSalaryBasisEvidence: basisEvidence({
-            signingEligibility: signingFacts({
-              priorSeasonRegularSalary: 8_000_000,
-            }),
-          }),
-        },
-        '2026-12-22',
-        null,
-        history()
-      ).join()
-    ).toContain('conflicts');
+    const conflicting = basisEvidence({
+      signingEligibility: signingFacts({ priorSeasonRegularSalary: 8_000_000 }),
+    });
+    // A malformed envelope must not erase an adverse signing fact.
+    for (const retained of [
+      conflicting,
+      { ...conflicting, earnedBaseCompensation: undefined },
+    ]) {
+      expect(
+        signingTradeRestrictions(
+          { ...terms(), tradeSalaryBasisEvidence: retained },
+          '2026-12-22',
+          null,
+          history()
+        ).join()
+      ).toContain('conflicts');
+    }
   });
   it('applies the special bar only when its retained cap and prior-team predicates require it', () => {
     const contract = {

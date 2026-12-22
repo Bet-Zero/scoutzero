@@ -253,6 +253,7 @@ export function signingTradeRestrictions(
       prior.value ?? matchingEvidence?.priorSeasonRegularSalary ?? null;
     const conflict =
       prior.conflict ||
+      (terms.tradeSalaryBasisEvidence != null && !evidence.success) ||
       (prior.regularSalaryFloor !== undefined && retained !== undefined) ||
       (retained &&
         (!matchingEvidence ||
