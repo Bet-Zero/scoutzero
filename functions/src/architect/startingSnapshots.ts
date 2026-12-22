@@ -40,6 +40,10 @@ export type CurrentStartingSnapshot = {
   previousSnapshotId: string | null;
 };
 
+export type PublicStartPin = Pick<
+  CurrentStartingSnapshot, 'snapshotId' | 'startId' | 'startSha256'
+>;
+
 export type StartingSnapshotRecord = CurrentStartingSnapshot & {
   asOf: string;
   seasonId: string;
@@ -98,13 +102,23 @@ export async function readCurrentStartingSnapshot(
 export async function resolveSimulationPins(
   db: Firestore,
   env: NodeJS.ProcessEnv
-): Promise<{ financialSha256: string; draftSha256: string; snapshotId: string | null }> {
+): Promise<{
+  financialSha256: string;
+  draftSha256: string;
+  snapshotId: string | null;
+  publicStart?: PublicStartPin;
+}> {
   const current = await readCurrentStartingSnapshot(db);
   if (current)
     return {
       financialSha256: current.financialSha256,
       draftSha256: current.draftSha256,
       snapshotId: current.snapshotId,
+      publicStart: {
+        snapshotId: current.snapshotId,
+        startId: current.startId,
+        startSha256: current.startSha256,
+      },
     };
   const financialSha256 = env.SCOUTZERO_SIMULATION_FINANCIAL_SHA256 ?? '';
   const draftSha256 = env.SCOUTZERO_SIMULATION_DRAFT_SHA256 ?? '';

@@ -351,6 +351,7 @@ export function createArchitectWorldHandler(
               loadRetained: (pin) =>
                 pin ? retainedContracts.load(pin) : retainedContracts.loadDefault(),
               financialSha256: pins?.financialSha256,
+              publicStart: pins?.publicStart,
               worldLifecycleVersion: 1,
               serverTimestamp: () => FieldValue.serverTimestamp(),
               commitWrites: async (build) => {

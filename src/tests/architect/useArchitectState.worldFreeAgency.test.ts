@@ -6,10 +6,16 @@ import type { CapSheet } from '@/features/architect/GMDashboard/hooks/useArchite
 
 const stateMocks = vi.hoisted(() => ({
   loadWorldTeamData: vi.fn(),
+  loadWorldStartingFreeAgents: vi.fn(),
   getWorldMetadata: vi.fn(),
   updateWorldAsOfDate: vi.fn(),
   getLeague: vi.fn(),
   useArchitectPlayerData: vi.fn(),
+}));
+
+vi.mock('@/features/architect/workspace/sandboxStart', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/features/architect/workspace/sandboxStart')>(),
+  loadWorldStartingFreeAgents: stateMocks.loadWorldStartingFreeAgents,
 }));
 
 vi.mock('@/features/architect/utils/worldTeamData', () => ({
@@ -153,6 +159,39 @@ describe('useArchitectState world-aware free agency pool', () => {
       currentSeason: '2025-26',
     });
     stateMocks.updateWorldAsOfDate.mockResolvedValue(undefined);
+  });
+
+  it('lists the saved starting pool only, then removes a signed player across the league', async () => {
+    const snapshotId = '2026-12-22-1122aabb';
+    const asOf = '2026-12-22T08:00:00.000Z';
+    const startId = `scoutzero-start-${snapshotId}`;
+    const startSha256 = 'sha256:' + 'a'.repeat(64);
+    stateMocks.getWorldMetadata.mockResolvedValue({
+      worldName: 'Saved season', createdBy: 'user_1', currentSeason: '2026-27',
+      simulationFinancialBaseline: { asOf, publicStart: { startId, startSha256, snapshotId } },
+    });
+    stateMocks.getLeague.mockResolvedValue([{ teamCode: 'LAL', roster: ['player_a'] }]);
+    const pending = createDeferred<unknown[]>();
+    stateMocks.loadWorldStartingFreeAgents.mockReturnValue(pending.promise);
+    const { result } = renderHook(() =>
+      useArchitectState({ teamId: 'LAL', userId: 'user_1', authLoading: false })
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    act(() => result.current.activeWorldOwner.setActiveWorld('published'));
+    await waitFor(() => expect(stateMocks.loadWorldStartingFreeAgents).toHaveBeenCalledWith({
+      url: `/api/architect/sandbox-start?snapshot=${snapshotId}`,
+      effectiveAt: asOf, sha256: startSha256, startId,
+    }));
+    expect(result.current.freeAgents).toEqual([]);
+    await act(async () => pending.resolve([
+      { id: 'fresh_agent', displayName: 'New Agent', bio: { yearsOfService: 3 } },
+    ]));
+    await waitFor(() => expect(result.current.freeAgents).toMatchObject([
+      { id: 'fresh_agent', name: 'New Agent', yearsOfService: 3, previousSalary: null },
+    ]));
+    stateMocks.getLeague.mockResolvedValue([{ teamCode: 'SAC', roster: ['fresh_agent'] }]);
+    await act(async () => { await result.current.refreshWorldRosterIndex(); });
+    expect(result.current.freeAgents).toEqual([]);
   });
 
   it('excludes world-rostered players and includes unrostered players after refresh', async () => {
