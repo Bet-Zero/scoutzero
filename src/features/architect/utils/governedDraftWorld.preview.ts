@@ -1,6 +1,10 @@
 /** Ordinary Validate button: same loaded state and validators as Apply; no writes. */
 import { auth } from '@/firebaseConfig';
-import { getDoc } from 'firebase/firestore';
+import { readWorldDoc } from '@/features/architect/workspace/workspaceRegistry';
+import {
+  isSandboxScopeId,
+  SANDBOX_OWNER,
+} from '@/features/architect/workspace/sandboxStore';
 import { worldMetadataRef } from './architectFirestorePaths';
 import { loadStateForMutation } from './mutationPipeline.read.stateLoader';
 import { toTradeStateSlice } from './mutationPipeline.helpers';
@@ -53,9 +57,13 @@ export async function prepareGovernedDraftWorldPreview(
   }));
   const worldId = payload.tradeCtx?.worldId;
   if (typeof worldId !== 'string' || !worldId) return null;
-  const metadata = (await getDoc(worldMetadataRef(worldId))).data();
+  // Apply reads the active Sandbox checkpoint locally. A Sandbox has no
+  // Firestore world or account owner. Stale generations must fail here too.
+  const metadata = (await readWorldDoc(worldMetadataRef(worldId))).data();
   if (!metadata?.draftBaseline) return null;
-  const userId = auth.currentUser?.uid;
+  const userId = isSandboxScopeId(worldId)
+    ? SANDBOX_OWNER
+    : auth.currentUser?.uid;
   if (!userId)
     throw new Error('Sign in to validate a saved-world draft trade.');
   // Players are checked by the governed review (identity, unchanged Contract,
@@ -89,6 +97,7 @@ export async function prepareGovernedDraftWorldPreview(
     asOfDate,
   });
   return {
+    softwareFixture: metadata.draftBaseline.classification !== 'simulation',
     payload,
     currentState,
     seasonId,

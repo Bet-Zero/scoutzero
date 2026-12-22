@@ -20,6 +20,7 @@ vi.mock('@/firebaseConfig', () => ({
 
 import { applyWorldMutation } from '@/features/architect/utils/mutationPipeline';
 import { loadStateForMutation } from '@/features/architect/utils/mutationPipeline.read.stateLoader';
+import { prepareGovernedDraftWorldPreview } from '@/features/architect/utils/governedDraftWorld.preview';
 import { getTeam } from '@/features/architect/utils/teamLoader';
 import { isTwoWayTradePlayer } from '@/features/architect/utils/tradeMachine/utils/twoWayTradeSalary';
 import { getWorldMetadata } from '@/features/architect/utils/worldManager.core';
@@ -276,25 +277,35 @@ describe('Sandbox on the real starting data', { timeout: 120_000 }, () => {
     const chiFirst = firsts('CHI', 'TOR');
     const torFirst = firsts('TOR', 'CHI');
     expect(chiFirst).toHaveLength(1);
+    const proposal = {
+      asOfDate: date,
+      tradeCtx,
+      teams: [
+        { teamCode: 'CHI', sends: [], picksOut: [], entitlementsOut: chiFirst },
+        { teamCode: 'TOR', sends: [], picksOut: [], entitlementsOut: torFirst },
+      ],
+    };
+    // Validate is the browser's gate to Apply. No user or Firestore World
+    // exists for this Sandbox, and a preview must not commit the picks.
+    const preview = await prepareGovernedDraftWorldPreview(proposal, '2026-27');
+    expect(preview?.softwareFixture).toBe(false);
+    expect(preview?.preparation.validatedContext.legal).toBe(true);
+    expect(store.version.revision).toBe(1);
     const pickTrade = await applyWorldMutation({
       userId: 'anonymous-visitor',
       worldId: store.scopeId,
       seasonId: '2026-27',
       mutationType: 'executeTrade',
       operationId: 'sandbox_pick_trade_1',
-      payload: {
-        asOfDate: date,
-        tradeCtx,
-        teams: [
-          { teamCode: 'CHI', sends: [], picksOut: [], entitlementsOut: chiFirst },
-          { teamCode: 'TOR', sends: [], picksOut: [], entitlementsOut: torFirst },
-        ],
-      },
+      payload: proposal,
     });
     expect(pickTrade.error ?? null).toBeNull();
     const tor = await getTeam(store.scopeId, 'TOR');
     expect(tor.entitlementIds).toContain(chiFirst[0].entitlementId);
     expect(store.version.revision).toBe(2);
+    registerActiveSandbox(null);
+    await expect(prepareGovernedDraftWorldPreview(proposal, '2026-27'))
+      .rejects.toThrow(/no longer active/);
   });
 
   it('refuses a trade that overfills a roster, then routes a three-team trade', async () => {
