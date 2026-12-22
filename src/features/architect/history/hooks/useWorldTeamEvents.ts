@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
+import { sandboxStoreForScope } from '@/features/architect/workspace/workspaceRegistry';
+import type { SandboxStore } from '@/features/architect/workspace/sandboxStore';
 import {
   collection,
   getDocs,
@@ -59,7 +60,6 @@ type FetchResponse = {
 
 type BufferedWorldEvent = {
   contractId: QueryContractId;
-  doc: QueryDocumentSnapshot<DocumentData>;
   event: WorldEventRecord;
   id: string;
 };
@@ -75,6 +75,7 @@ type QueryContractState = {
 export type WorldTeamEventsPaginationState = {
   contracts: Record<QueryContractId, QueryContractState>;
   seenContracts: QueryContractId[];
+  sandboxScope?: { id: string; teamCode: string };
 };
 
 export type UseWorldTeamEventsArgs = {
@@ -101,7 +102,7 @@ export type UseWorldTeamEventsResult = {
   /**
    * Imperative refetch of the head of the timeline. Truth source is
    * unchanged — calls `fetchWorldTeamEvents` exactly as the initial
-   * effect does. Sandbox/no-world mode is a no-op.
+   * effect does. Without a workspace this is a no-op.
    */
   refetch: () => Promise<void>;
 };
@@ -342,7 +343,6 @@ async function runQueryAttempt(
   const pageDocs = snapshot.docs;
   const entries = pageDocs.map((docSnapshot) => ({
     contractId: contract.id,
-    doc: docSnapshot,
     event: {
       id: docSnapshot.id,
       ...(docSnapshot.data() || {}),
@@ -449,6 +449,7 @@ function materializeNextPage(
   return {
     events: pageEvents,
     paginationState: {
+      ...paginationState,
       contracts: Object.fromEntries(
         Object.entries(paginationState.contracts).map(([contractId, contractState]) => [
           contractId,
@@ -468,6 +469,35 @@ function materializeNextPage(
   };
 }
 
+// Sandbox mutations save the same event documents in this browser. Snapshot
+// the matching rows once and use the normal ordering, admission and paging.
+async function bufferSandboxEvents(
+  store: SandboxStore,
+  teamCode: string
+): Promise<WorldTeamEventsPaginationState> {
+  const state = buildInitialPaginationState();
+  state.sandboxScope = { id: store.scopeId, teamCode };
+  const entries = await store.list(ARCHITECT_WORLD_EVENTS_SUBCOLLECTION);
+  for (const bucket of Object.values(state.contracts)) {
+    bucket.initialized = true;
+    bucket.hasMore = false;
+  }
+  for (const { id, data } of entries) {
+    if (data.worldId != null && data.worldId !== store.scopeId) continue;
+    // Pick origin teams can be in teamsAffected without being one of
+    // the financial counterparties in teamCodes. Match either, only once.
+    const contract = INITIAL_QUERY_CONTRACT_CHAIN.find(({ teamField }) => {
+      const teams = data[teamField];
+      return Array.isArray(teams) && teams.includes(teamCode);
+    });
+    if (!contract) continue;
+    state.contracts[contract.id].buffer.push({
+      contractId: contract.id, id, event: { ...data, id },
+    });
+  }
+  return state;
+}
+
 export async function fetchWorldTeamEvents({
   worldId,
   teamCode,
@@ -480,12 +510,23 @@ export async function fetchWorldTeamEvents({
   }
 
   const pageSize = normalizePageSize(limit);
-  const nextState = await ensureBufferedRows({
-    worldId,
-    teamCode: normalizedTeamCode,
-    pageSize,
-    paginationState: paginationState || buildInitialPaginationState(),
-  });
+  const sandbox = sandboxStoreForScope(worldId);
+  // Another tab can commit or reset while this page is open.
+  if (sandbox) await sandbox.refresh();
+  const scope = paginationState?.sandboxScope;
+  if (scope && (scope.id !== worldId || scope.teamCode !== normalizedTeamCode)) {
+    throw new Error('The team or Sandbox changed. Reload its history.');
+  }
+  const nextState = sandbox
+    ? paginationState?.sandboxScope
+      ? paginationState
+      : await bufferSandboxEvents(sandbox, normalizedTeamCode)
+    : await ensureBufferedRows({
+        worldId,
+        teamCode: normalizedTeamCode,
+        pageSize,
+        paginationState: paginationState || buildInitialPaginationState(),
+      });
   const page = materializeNextPage(nextState, pageSize);
   await Promise.all(page.events.map(requireAdmittedOverlappingEvent));
 
@@ -516,10 +557,7 @@ export function useWorldTeamEvents({
   const [resolution, setResolution] =
     useState<WorldTeamEventsResolution | null>(null);
 
-  // History is a saved-World room: a Sandbox has no Firestore events to query.
-  const canQuery = Boolean(
-    enabled && worldId && teamCode && !isSandboxScopeId(worldId)
-  );
+  const canQuery = Boolean(enabled && worldId && teamCode);
   const requestScopeKey = canQuery
     ? `${worldId}:${teamCode}:${normalizePageSize(limit)}`
     : null;
