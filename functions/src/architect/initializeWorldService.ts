@@ -17,6 +17,7 @@ import {
   loadSimulationFinancialBaseline,
   simulationContractRelease,
 } from './simulationFinancialBaseline.js';
+import { startingTeamDocuments } from './startingWorldDocuments.js';
 import type { loadTrustedDraftBaseline } from './trustedDraftBaseline';
 import { loadSimulationDraftBaseline } from './simulationDraftBaseline.js';
 
@@ -687,22 +688,15 @@ export async function initializeArchitectWorldService(
       // Full SIMULATION team documents exceed one request with the contract
       // baseline. Stage them first under the not-yet-existing world; the
       // world only appears when the batch below creates its document.
-      const entries = Object.entries(simulationBaseline.teams);
+      const entries = startingTeamDocuments(
+        worldId,
+        simulationBaseline,
+        simulationDraft
+      );
       for (let index = 0; index < entries.length; index += 5) {
         await commitWrites((staged) => {
-        for (const [code, team] of entries.slice(index, index + 5))
-          staged.set(
-            worldRef.collection('teams').doc(code),
-            simulationDraft
-              ? {
-                  ...team,
-                  // Draft custody comes only from the SIMULATION draft baseline.
-                  entitlementIds:
-                    simulationDraft.baseline.initialTeams[code]
-                      .entitlementIds,
-                }
-              : team
-          );
+          for (const [code, team] of entries.slice(index, index + 5))
+            staged.set(worldRef.collection('teams').doc(code), team);
         });
       }
     }
