@@ -9,6 +9,7 @@ import {
 } from '@/features/architect/utils/signings/minimumSigningProration';
 import { minimumUpliftPlayerReference } from '@/features/architect/utils/tradeMachine/utils/tradeMinimumUplift';
 import { hasPendingSeasonTaxBaseline } from './signings/pendingTaxBaseline';
+import { isSigningCapHold } from '@/features/architect/utils/capHolds';
 import { toEndYear } from '@/features/architect/utils/seasonFormat';
 import { normalizeContractForWorld } from '@/features/architect/utils/contractNormalization';
 import {
@@ -966,6 +967,15 @@ export function computeSigningResult({
         incomingOfferSheets.length !==
         updatedHomeTeam.incomingOfferSheets.length;
       updatedHomeTeam.incomingOfferSheets = incomingOfferSheets;
+    }
+    // CBA2-C01.2 and C01.8: signing elsewhere ends the previous team's
+    // Free Agent Amount. Keep any unrelated and future-year holds intact.
+    if (updatedHomeTeam.capHolds) {
+      const remaining = updatedHomeTeam.capHolds.filter(
+        (hold) => !isSigningCapHold(hold, playerId, seasonId)
+      );
+      homeTeamChanged ||= remaining.length !== updatedHomeTeam.capHolds.length;
+      updatedHomeTeam.capHolds = remaining;
     }
     if (
       signingAuthority &&

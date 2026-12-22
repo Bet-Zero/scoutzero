@@ -7,6 +7,7 @@
  * @file tests/architect/teamLoader.test.js
  */
 
+import { getSigningHoldTeam } from '@/features/architect/utils/mutationPipeline.read.stateLoader.lineage';
 import { createHash } from 'node:crypto';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import {
@@ -493,6 +494,7 @@ describe('Team Loader', () => {
       seedWorldMetadata(worldId, createMockWorld({
         worldId,
         parentWorldId,
+        currentSeason: '2026-27',
         simulationFinancialBaseline: { asOf, publicStart },
       }));
     }
@@ -534,7 +536,17 @@ describe('Team Loader', () => {
           salaryCapYear: 2027, source: { evidenceCatalog: {} }, records: [],
           coverage: { completeRecordIds: [], needsInputRecordIds: [] },
         },
-        financial: { teams: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i, {}])) },
+        financial: {
+          teams: {
+            ...Object.fromEntries(Array.from({ length: 28 }, (_, i) => [i, {}])),
+            PHX: { capHolds: [{ playerId: 'fresh_agent', season: '2026-27' }] },
+            MIL: { capHolds: [
+              { playerId: 'fresh_agent', season: '2026-27', active: false },
+              { playerId: 'fresh_agent', season: '2026-27', isSigned: true },
+              { playerId: 'fresh_agent', season: '2027-28' },
+            ] },
+          },
+        },
         draft: {}, draftMetadata: {},
         freeAgents: [{
           id: 'fresh_agent', playerId: 'fresh_agent', lastTeam: null,
@@ -554,6 +566,7 @@ describe('Team Loader', () => {
           playerId: 'fresh_agent', bio: { yearsOfService: 2 },
         });
         await expect(getPlayer('published', 'LAL', 'lebron_james')).rejects.toThrow('this World');
+        expect(await getSigningHoldTeam('published', 'fresh_agent')).toBe('PHX');
         expect(fetchStart).toHaveBeenCalledTimes(1);
         expect(fetchStart).toHaveBeenCalledWith(
           `/api/architect/sandbox-start?snapshot=${snapshotId}`, { cache: 'force-cache' }

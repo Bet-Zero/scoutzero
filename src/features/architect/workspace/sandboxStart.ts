@@ -140,15 +140,22 @@ export function worldStartPin(metadata: unknown): WorldStartPin | null {
   return { ...pin, effectiveAt: baseline.asOf };
 }
 
-export async function loadWorldStartingFreeAgents(
+export async function loadWorldStart(
   pin: WorldStartPin,
   fetcher?: typeof fetch
-): Promise<readonly SandboxFreeAgent[]> {
+): Promise<SandboxStart> {
   const start = await loadSandboxStart(pin, fetcher);
   if (start.effectiveAt !== pin.effectiveAt) {
     throw new SandboxStartError('The free agents do not match this World’s starting date.');
   }
-  return start.freeAgents;
+  return start;
+}
+
+export async function loadWorldStartingFreeAgents(
+  pin: WorldStartPin,
+  fetcher?: typeof fetch
+): Promise<readonly SandboxFreeAgent[]> {
+  return (await loadWorldStart(pin, fetcher)).freeAgents;
 }
 
 /** The contract file's shape, as the starting-world builder reads it. */

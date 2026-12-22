@@ -39,6 +39,21 @@ function parseSeasonStartYear(
   return Number.isFinite(seasonStart) ? seasonStart : null;
 }
 
+/** Only the live Free Agent Amount for this player and season ends on signing. */
+export function isSigningCapHold(
+  hold: unknown,
+  playerId: string,
+  season: string
+): boolean {
+  return (
+    typeof hold === 'object' && hold !== null &&
+    'playerId' in hold && hold.playerId === playerId &&
+    'season' in hold && hold.season === season &&
+    !('active' in hold && hold.active === false) &&
+    !('isSigned' in hold && hold.isSigned)
+  );
+}
+
 /**
  * Filters cap holds to return only active, unsigned holds for a given year.
  *
