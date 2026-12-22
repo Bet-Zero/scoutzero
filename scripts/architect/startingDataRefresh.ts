@@ -367,19 +367,23 @@ export async function refreshTeams({
       const refreshed = {
         players: Object.keys(releaseDocs).map((id) => ({ id })),
         deadCap: baseDoc.deadCap,
-        totals: current.totals,
       };
       if (changedTeamCharges(page, refreshed, new Map(Object.entries(releaseDocs))))
         throw new Error(teamCode + ': changed charges not confirmed by current player pages');
     }
     // The source can flag an expired Ten-Day even if the NBA movement
     // is missing. Never fall back to the player's oldest deal in that case.
-    const tenDayRows = new Set<string>();
-    for (const row of page.deadCap) {
-      if (!row.tenDay || !row.amountByYear.some(r => r.season === season)) continue;
+    const tenDayRows = new Map<string, number>();
+    const currentCharges = page.deadCap.filter(row => row.amountByYear.some(r => r.season === season));
+    for (const row of currentCharges) {
+      if (!row.tenDay) continue;
       const slug = slugOf(row.sourceUrl);
-      if (!slug || tenDayRows.has(slug)) throw new Error(teamCode + ': ambiguous Ten-Day charge');
-      tenDayRows.add(slug);
+      const amount = row.amountByYear.find(r => r.season === season)?.amount;
+      // The financial builder accepts one contract per former player. Never
+      // apply that deal to another current charge for the same player.
+      if (!slug || !amount || currentCharges.filter(r => slugOf(r.sourceUrl) === slug).length !== 1)
+        throw new Error(teamCode + ': ambiguous Ten-Day charge');
+      tenDayRows.set(slug, amount);
     }
     const deadMoneyDocs: Record<string, Doc> = {};
     const departures = new Set<string>(required.has(teamCode) ? [] :
@@ -389,9 +393,10 @@ export async function refreshTeams({
       const playerId = String(entry.playerId);
       const retained = newest.get(playerId);
       const amount = entry.amountByYear?.find((row: Doc) => row.season === season)?.amount;
+      if (!amount) continue;
       const slug = index[playerId]?.salarySwishSlug;
-      const signings = paidTenDaySigning(signingMoves, teamCode, entry.playerName, !!slug && tenDayRows.has(slug));
-      if (signings.length && amount) {
+      const signings = paidTenDaySigning(signingMoves, teamCode, entry.playerName, !!slug && tenDayRows.get(slug) === amount);
+      if (signings.length) {
         if (!slug) throw new Error(teamCode + ': missing paid contract page for ' + playerId);
         const history = parseTenDayHistory(await fetchPage(`${SALARY_SITE}/players/${slug}`));
         const contract = paidTenDayContract(history, signings, season, amount, asOf);

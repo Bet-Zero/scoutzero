@@ -336,42 +336,48 @@ describe('later changes on a team page', () => {
       },
     ] as typeof p.deadCap;
     expect(changedTeamCharges(p, { ...team, deadCap }, retained)).toBe(true);
-    const docs = new Map(
-      ['first', 'second'].map((id, i) => [
-        id,
-        {
-          source: { playerPageUrl: url + i },
-          contract: {
-            contractType: 'TWO-WAY',
-            salariesByYear: [
-              { season, salary: 600000, capHit: 0, guaranteedAmount: 300000 },
-            ],
-          },
-        },
-      ])
-    );
-    const twoWay = page(
-      'IND',
-      [299000, 301000].map((guaranteed) => ({
-        salary: 600000,
-        capHit: 0,
-        guaranteed,
-        twoWay: true,
-      }))
-    );
-    twoWay.roster.forEach((r, i) => (r.sourceUrl = url + i));
-    expect(
-      changedTeamCharges(
-        twoWay,
-        {
-          ...team,
-          players: [{ id: 'first' }, { id: 'second' }],
-          totals: { guaranteedSalary: 600000 },
-        },
-        docs
-      )
-    ).toBe(true);
   });
+  it.each([true, false])(
+    'detects offsetting guarantee changes even with an unchanged team total (twoWay=%s)',
+    (twoWay) => {
+      const capHit = twoWay ? 0 : 600000;
+      const docs = new Map(
+        ['first', 'second'].map((id, i) => [
+          id,
+          {
+            source: { playerPageUrl: url + i },
+            contract: {
+              contractType: twoWay ? 'TWO-WAY' : 'VETERAN CONTRACT',
+              salariesByYear: [
+                { season, salary: 600000, capHit, guaranteedAmount: 300000 },
+              ],
+            },
+          },
+        ])
+      );
+      const changed = page(
+        'IND',
+        [299000, 301000].map((guaranteed) => ({
+          salary: 600000,
+          capHit,
+          guaranteed,
+          twoWay,
+        }))
+      );
+      changed.roster.forEach((r, i) => (r.sourceUrl = url + i));
+      expect(
+        changedTeamCharges(
+          changed,
+          {
+            ...team,
+            players: [{ id: 'first' }, { id: 'second' }],
+            totals: { guaranteedSalary: 600000 },
+          },
+          docs
+        )
+      ).toBe(true);
+    }
+  );
 });
 
 describe('paid Ten-Day evidence', () => {
@@ -419,7 +425,7 @@ describe('paid Ten-Day evidence', () => {
           records,
           'IND',
           'Sample Guard',
-          report.deadCap[0].tenDay
+          report.deadCap[0].tenDay === true
         )
       ).toThrow(/missing NBA Ten-Day/);
     }
@@ -427,7 +433,7 @@ describe('paid Ten-Day evidence', () => {
   const report = html(2026, 'Dec 6, 2026');
   const history = parseTenDayHistory(html(2025, 'Dec 6, 2025') + report);
   it('uses the dated deal even with an older contract first on the page', () => {
-    const signings = paidTenDaySigning([signing], 'IND', 'Sample Guard');
+    const signings = paidTenDaySigning([signing], 'IND', 'Sample Guard', true);
     const contract = paidTenDayContract(
       history,
       signings,
@@ -453,13 +459,31 @@ describe('paid Ten-Day evidence', () => {
       bounded: false,
     });
   });
+  it('does not attribute a later waiver to the same team’s earlier Ten-Day', () => {
+    const waiver = {
+      ...moves[0],
+      date: '2026-12-21',
+      kind: 'waived' as const,
+      description: 'Indiana Pacers waived Sample Guard.',
+    };
+    const records = [waiver, ...moves, signing];
+    expect(paidTenDaySigning(records, 'IND', 'Sample Guard', false)).toEqual(
+      []
+    );
+    expect(paidTenDaySigning(records, 'IND', 'Sample Guard', true)).toEqual([
+      signing,
+    ]);
+  });
   it('rejects another player, wrong payment, duplicate, missing or premature expiry', () => {
-    expect(paidTenDaySigning([signing], 'IND', 'Other Guard')).toHaveLength(0);
+    expect(() =>
+      paidTenDaySigning([signing], 'IND', 'Other Guard', true)
+    ).toThrow(/missing NBA Ten-Day/);
     expect(() =>
       paidTenDaySigning(
         [signing, { ...signing, nbaPlayerId: 99 }],
         'IND',
-        'Sample Guard'
+        'Sample Guard',
+        true
       )
     ).toThrow(/Ambiguous/);
     const read = (text: string, amount = 125581, asOf = '2026-12-22') =>

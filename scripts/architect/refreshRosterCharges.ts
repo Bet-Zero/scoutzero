@@ -290,9 +290,6 @@ export function changedTeamCharges(
       throw new Error(page.teamCode + ': ambiguous retained player page');
     byUrl.set(url, { id, doc });
   }
-  const priorTotals = team.totals as { guaranteedSalary: number };
-  const guaranteesChanged =
-    page.totals.guaranteedSalary !== priorTotals.guaranteedSalary;
   let changed = false;
   for (const { sourceUrl, charge } of page.roster) {
     const contract = sourceUrl && byUrl.get(sourceUrl)?.doc.contract;
@@ -308,8 +305,7 @@ export function changedTeamCharges(
       prior.salary !== charge.salary ||
       prior.capHit !== (charge.twoWay ? 0 : charge.capHit) ||
       (contract.contractType === 'TWO-WAY') !== charge.twoWay ||
-      ((guaranteesChanged || charge.twoWay) &&
-        prior.guaranteedAmount !== charge.guaranteed)
+      prior.guaranteedAmount !== charge.guaranteed
     )
       changed = true;
   }
@@ -369,8 +365,10 @@ export function paidTenDaySigning(
   moves: readonly NewMove[],
   team: string,
   name: string,
-  reportedTenDay = false
+  reportedTenDay: boolean
 ) {
+  // A later waiver by the same club is not a charge for a prior Ten-Day.
+  if (!reportedTenDay) return [];
   const matches = moves.filter(
     (m) =>
       m.kind === 'signed' &&
@@ -385,7 +383,7 @@ export function paidTenDaySigning(
         .join('') === nameKey(name)
   );
   const ids = new Set(matches.map((m) => m.nbaPlayerId));
-  if (reportedTenDay && !matches.length)
+  if (!matches.length)
     throw new Error(team + ': missing NBA Ten-Day signing for ' + name);
   if (ids.size > 1 || ids.has(0))
     throw new Error('Ambiguous Ten-Day signing for ' + name);
