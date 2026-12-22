@@ -136,11 +136,7 @@ export function useTradeMachineValidation({
         return null;
       }
       if (
-        !activeTeams.some((slot) =>
-          (slot.entitlementsOut ?? []).some(
-            (asset) => Number(asset.round) === 1
-          )
-        ) &&
+        !activeTeams.some((slot) => (slot.entitlementsOut ?? []).length > 0) &&
         activeTeams.some(
           (slot) =>
             !Number.isFinite(slot.team.teamTotalSalary) ||
@@ -150,7 +146,7 @@ export function useTradeMachineValidation({
         return null;
       }
 
-      // A first-round proposal must still receive the validator's fail-closed
+      // A draft proposal must still receive the validator's fail-closed
       // verdict when salary books are missing. Do not turn that into a dead-end
       // "select two teams" response or substitute a payroll amount.
       // Final Tax Salary is normally unknown during the current season. It is
@@ -368,8 +364,8 @@ export function useTradeMachineValidation({
           let governedFixture = false;
           if (
             previewContext!.payload.tradeCtx?.worldId &&
-            previewContext!.payload.teams.some((t) =>
-              (t.entitlementsOut ?? []).some((e) => e.round === 1)
+            previewContext!.payload.teams.some(
+              (t) => (t.entitlementsOut ?? []).length > 0
             )
           ) {
             try {
@@ -381,8 +377,9 @@ export function useTradeMachineValidation({
                 previewContext!.seasonId
               );
               if (governed) {
-                previewContext = { ...previewContext!, ...governed };
-                governedFixture = true;
+                const { softwareFixture, ...context } = governed;
+                previewContext = { ...previewContext!, ...context };
+                governedFixture = softwareFixture;
               }
             } catch (error) {
               sourceError =
