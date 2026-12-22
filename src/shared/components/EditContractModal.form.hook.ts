@@ -1,3 +1,7 @@
+import {
+  isBirdRightsLabel,
+  resolveBirdResignLimits,
+} from '@/features/architect/utils/signings/governedBirdResign';
 import { getCapRulesForYear } from '@/features/architect/utils/capRulesProfile';
 import { getYearsOfService } from '@/features/architect/utils/playerRulesProfile/minimumSalaryRules';
 import { resolveOrdinaryExceptionSigningProration } from '@/features/architect/utils/signings/governedSigningAuthority';
@@ -46,6 +50,8 @@ type UseEditContractModalFormParams = {
   playerRulesProfile: PlayerRulesProfileLike | null | undefined;
   capSettings: GetCapSettingsResult | null | undefined;
   teamCapSheet: TeamCapSheetLike | null | undefined;
+  worldId: string | null;
+  worldAsOfDate: string | null;
   asOfDate: string | null;
   ACTION_YEAR: number;
   CURRENT_YEAR: number;
@@ -92,6 +98,8 @@ export const useEditContractModalForm = ({
   playerRulesProfile,
   capSettings,
   teamCapSheet,
+  worldId,
+  worldAsOfDate,
   asOfDate,
   ACTION_YEAR,
   CURRENT_YEAR,
@@ -138,6 +146,9 @@ export const useEditContractModalForm = ({
       ? getYearsOfService(player)
       : null;
 
+  const playerId = String(
+    player?.player_id || player?.id || player?.playerId || ''
+  ).trim();
   const signingGuardrails = useMemo(() => {
     if (!isSigningAction) return null;
     const guardrails = buildSigningGuardrails(
@@ -145,6 +156,45 @@ export const useEditContractModalForm = ({
       capSettings ?? undefined,
       selectedException
     );
+    if (selectedAction === 'resign' && worldId && isBirdRightsLabel(selectedException)) {
+      if (!ordinarySigningDate || !worldAsOfDate) {
+        return {
+          ...guardrails,
+          signingBlockReason: 'World date needed to check re-signing rights.',
+        };
+      }
+      const result = resolveBirdResignLimits({
+        ledger: ordinaryExceptionTeam?.rightsLedger,
+        worldId,
+        teamId: ordinaryExceptionTeam?.teamCode ?? '',
+        playerId,
+        // Preserve day-only rights events, exactly as the signing step does.
+        asOfDate: worldAsOfDate,
+        salaryCapYear: ACTION_YEAR,
+      });
+      if (result.status !== 'complete') {
+        return { ...guardrails, signingBlockReason: result.reasons[0] };
+      }
+      const limits = result.limits;
+      return {
+        ...guardrails,
+        source: limits.birdType,
+        birdRightsType: limits.birdType,
+        canSignToMax: limits.birdType === 'Full Bird',
+        minFirstYear: limits.applicableMinimum,
+        maxFirstYear: limits.firstYearCeiling,
+        maxYears: limits.maxYears,
+        raisePct: limits.raisePct,
+        birdLimits: {
+          minYears: limits.minYears,
+          applicableMaximum: limits.applicableMaximum,
+          aboveCeilingNeeds: limits.aboveCeilingNeeds,
+        },
+        signingBlockReason: limits.applicableMinimum > limits.firstYearCeiling
+          ? limits.aboveCeilingNeeds ?? 'The minimum exceeds the available rights limit.'
+          : null,
+      };
+    }
     if (!ordinarySigningDate) return guardrails;
     const exception = resolveOrdinaryExceptionSigningProration(
       ordinaryExceptionTeam,
@@ -183,6 +233,10 @@ export const useEditContractModalForm = ({
     };
   }, [
     isSigningAction,
+    selectedAction,
+    playerId,
+    worldId,
+    worldAsOfDate,
     playerRulesProfile,
     capSettings,
     selectedException,
@@ -578,6 +632,20 @@ export const useEditContractModalForm = ({
     )
       return;
     setExtension((prev) => {
+      // Start with the shortest supported offer. Longer deals can require
+      // separate Over-38 evidence. The signing step still checks every term.
+      const bird = signingGuardrails.birdLimits;
+      if (bird) {
+        const years = bird.minYears;
+        const raisePct = signingGuardrails.raisePct;
+        const salaries = buildSalarySeries(
+          signingGuardrails.minFirstYear,
+          years,
+          raisePct
+        );
+        setSalaryInputs(toSalaryInputs(salaries, years));
+        return { ...prev, years, salaries, raisePct };
+      }
       const maxYears =
         signingGuardrails.maxYears && signingGuardrails.maxYears > 0
           ? Math.min(signingGuardrails.maxYears, 5)

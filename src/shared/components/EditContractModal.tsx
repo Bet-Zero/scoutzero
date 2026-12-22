@@ -129,6 +129,7 @@ export const EditContractModal = ({
   actionContext = null, // 'option' | 'freeAgent' | null - from clicked cell
   teamCapSheet = null,
   currentYear: currentYearProp = null,
+  worldId = null,
   worldAsOfDate = null,
   playerRulesProfile = null,
   rulesLeagueContext = null,
@@ -359,6 +360,8 @@ export const EditContractModal = ({
     playerRulesProfile,
     capSettings,
     teamCapSheet,
+    worldId,
+    worldAsOfDate,
     asOfDate: validationAsOfDate,
     ACTION_YEAR,
     CURRENT_YEAR,

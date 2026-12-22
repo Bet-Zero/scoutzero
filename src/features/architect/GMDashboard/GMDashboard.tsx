@@ -1785,6 +1785,7 @@ export const GMDashboard = () => {
           actionContext={actionContext}
           capProjections={capProjections}
           teamCapSheet={modalTeamCapSheet}
+          worldId={worldId}
           currentYear={currentYear}
           worldAsOfDate={worldAsOfDate}
           optionDecisionAvailability={modalOptionDecisionAvailability}
