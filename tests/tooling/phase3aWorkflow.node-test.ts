@@ -179,6 +179,21 @@ test('accepted Canon lookup resolves every representative composite authority', 
   }
 });
 
+test('lookup retains Team Salary inputs without treating a detail row as a second rule', () => {
+  const { leaf, scenarios } = lookupAcceptedCanonLeaf('CBA2-C01.1', repoRoot);
+  assert.deepEqual(leaf.evidenceIds, ['EV2-0160']);
+  assert.equal(leaf.lifecycleInputs, 'Salary Cap Year; Contract roster');
+  assert.deepEqual(scenarios, []);
+  const canon = readAcceptedCanon(repoRoot).toString('utf8');
+  assert.throws(
+    () => parseAcceptedCanonLeafDocument(
+      canon + '\n| CBA2-C01.1 | — | — | Contract roster | invalid |',
+      'CBA2-C01.1'
+    ),
+    /multiple active LEAF rows/
+  );
+});
+
 test('accepted Canon parser rejects an unrecognized composite constituent', () => {
   const canon = readAcceptedCanon(repoRoot).toString('utf8');
   const row = activeLeafRow(canon, 'CBA2-A12.3');
