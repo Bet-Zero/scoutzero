@@ -72,18 +72,13 @@ async function checkPublishedBooks() {
     assert.deepEqual(Object.keys(owners).filter(code=>owners[code].entitlementIds.includes(right)), [owner]);
   }
   const teams = start.financial.teams;
-  console.log('Published Team Salary by team', Object.keys(teams).sort().map(team=>
-    team+'='+teams[team].totals.totalSalary).join(' '));
-  for (const team of ['CHI', 'WAS']) {
-    const lines = teams[team].players.map((p: {displayName:string,contract:{salariesByYear:{season:string,capHit:number}[]}}) =>
-      p.displayName+'='+p.contract.salariesByYear.find(r=>r.season==='2026-27')?.capHit);
-    const dead = teams[team].deadCap.flatMap((p:{amountByYear:{season:string,amount:number}[]}) =>
-      p.amountByYear.filter(r=>r.season==='2026-27').map(r=>r.amount));
-    console.log('Public cap table', team, lines.join(', '),'dead charges',dead.join(', '));
-  }
-  const amounts: Record<string,number> = {DEN:211603905, LAC:192491037, IND:207890648,
-    ATL:203529923, BOS:200907522, SAC:209692789, TOR:203638309, CHI:167731358, WAS:194462515};
+  const amounts: Record<string,number> = {"ATL":203529923,"BKN":164794850,"BOS":200907522,"CHA":171030614,"CHI":167731358,"CLE":207150518,"DAL":189066094,"DEN":211603905,"DET":196683294,"GSW":223287852,"HOU":204682781,"IND":207890648,"LAC":192491037,"LAL":200897322,"MEM":161868236,"MIA":206189256,"MIL":187760790,"MIN":217380376,"NOP":194948652,"NYK":220861653,"OKC":217648521,"ORL":220297090,"PHI":209635892,"PHX":216208832,"POR":192093473,"SAC":209692789,"SAS":226275120,"TOR":203638309,"UTA":191462722,"WAS":194462515};
   for (const [code, total] of Object.entries(amounts)) assert.equal(teams[code].totals.totalSalary,total,code);
+  const uplift=teams.MEM.salaryBookInputs.apronAdjustments.lineItems.find((x:{id:string})=>x.id.includes('lawson_lovering:dead-'));
+  assert.equal(uplift?.amount,Math.round(2449421 * 10 / 174) - 125581);
+  assert.equal(teams.MIN.totals.guaranteedSalary,212172096);
+  assert.equal(teams.LAL.totals.guaranteedSalary,196891381);
+  console.log('Confirmed 30 payrolls, Memphis apron adjustment and reported guarantees');
   assert.equal(teams.DEN.hardCapLevel, 'none');
   assert.equal(teams.LAC.hardCapLevel, 'firstApron');
   const rui = start.contracts.records.find((row:{playerId:string})=>row.playerId==='rui_hachimura');
@@ -94,6 +89,8 @@ async function checkPublishedBooks() {
     ['IND','blake_wesley',1705149,1590716],
     ['IND','braden_smith',678882,0],
     ['TOR','tyreke_key',444785,0],
+    ['CHI','drew_peterson',1750018,1750018],
+    ['LAL','luka_doncic',49488300,49488300],
   ] as const) {
     const player = teams[team].players.find((row:{id:string})=>row.id===id);
     const row = player.contract.salariesByYear.find((item:{season:string})=>item.season==='2026-27');
@@ -105,6 +102,24 @@ async function checkPublishedBooks() {
     assert.equal(event.freeAgentStatus,'UFA');
     assert.equal(event.priorContract.wasOneSeasonMinimumContract,true);
   }
+  const freeAgents: { id: string, bio: { yearsOfService: number | null } }[] = start.freeAgents;
+  assert.equal(freeAgents.length, 203);
+  assert(freeAgents.every(p => Number.isSafeInteger(p.bio.yearsOfService) && Number(p.bio.yearsOfService) >= 0));
+  for (const id of ['alex_toohey','eli_john_ndiaye','tamar_bates']) {
+    assert.equal(freeAgents.find(p => p.id === id)?.bio.yearsOfService, 1);
+  }
+  console.log('All 203 available free agents have service counts including the three prior Two-Way seasons.');
+  // An older World still needs its original public version after the
+  // Memphis charge changed. Read the immutable start without opening a World.
+  const previousId = '2026-12-22-e805d317373a';
+  const previous = await fetch(url + '?snapshot=' + previousId);
+  assert(previous.ok);
+  const previousStart = await previous.json();
+  assert.equal(previousStart.startId, 'scoutzero-start-' + previousId);
+  assert.equal(previousStart.financial.teams.MEM.totals.totalSalary, 161_742_655);
+  assert.equal(teams.MEM.totals.totalSalary, 161_868_236);
+  assert.equal((await fetch(site + '/api/architect/world')).status, 405);
+  console.log('The previous public snapshot retained its original payroll and the World endpoint is present.');
   console.log('Published snapshot matches manifest, current salary books, four cap holds and seven unique draft interests', pin.startId);
 }
 
@@ -119,6 +134,7 @@ async function checkProductionGuest() {
     const visit = async (team: string, name: string) => {
       await page.goto(site + '/gm/' + team, {waitUntil:'domcontentloaded'});
       await page.getByText(new RegExp('^' + name + '$', 'i')).first().waitFor();
+      await page.waitForFunction(()=>document.body.innerText.includes('Sandbox') && document.body.innerText.includes('2026-12-22'));
       const body = await page.locator('body').innerText();
       assert(body.includes('Sandbox') && body.includes('2026-12-22'), team + ' current Sandbox');
       return body;
@@ -151,13 +167,71 @@ async function checkProductionGuest() {
     await cell.click();
     await page.getByText('Re-sign Player',{exact:true}).first().waitFor();
     assert((await page.locator('body').innerText()).includes('A.J. Lawson is currently a Free Agent'));
-    await page.getByRole('button',{name:'Cancel',exact:true}).first().click();
+    const offer=page.getByTestId('edit-contract-modal');
+    const button=offer.getByTestId('edit-contract-confirm-action-button');
+    const startOffer=async (amount:string) => {
+      await offer.getByTestId('contract-action-resign').check();
+      await offer.getByText(/Rights\/Exception: Non-Bird/).waitFor();
+      assert((await offer.innerText()).includes('Raises up to 5% • Max 4 yrs'));
+      const years=offer.getByTestId('contract-years');
+      assert.equal(await years.inputValue(),'1');
+      assert(await years.locator('option[value="5"]').isDisabled());
+      const salary=offer.getByLabel('Salary for 2026-27');
+      await salary.fill('');
+      await salary.pressSequentially(amount, {delay:20});
+      assert.equal(await salary.inputValue(),'$'+Number(amount).toLocaleString('en-US'));
+      assert(await offer.evaluate(el=>Array.from(el.querySelectorAll('select,input[inputmode=decimal]')).every(control=>control.getBoundingClientRect().right<=innerWidth)));
+    };
+    await startOffer('2850000');
+    await button.click();
+    await offer.getByText(/Signing would exceed first apron hard cap ceiling/i).first().waitFor();
+    console.log('Toronto Non-Bird rights displayed and hard cap enforced at phone width');
+    await offer.getByRole('button',{name:'Cancel',exact:true}).first().click();
     await page.setViewportSize({width:1280,height:720});
+    const torReload=await visit('TOR','Tyreke Key');
+    assert(torReload.includes('$203,638,309'));
+    const beforeBoston = await visit('BOS','Max Shulga');
+    assert(beforeBoston.includes('$200,907,522'));
+    await page.getByTestId('cap-sheet-full-fa-decision-row').filter({hasText:/Shulga/}).first().getByTestId('cap-sheet-full-fa-resign-cell').click();
+    await startOffer('2420000');
+    await button.click();
+    await offer.waitFor({state:'hidden'});
+    const signed=await visit('BOS','Max Shulga');
+    assert(signed.includes('$201,142,406') && signed.includes('15 / 15 roster'));
+    assert.equal(await page.getByTestId('cap-sheet-full-fa-decision-row').filter({hasText:/Shulga/}).count(),0);
+    console.log('Boston re-sign replaced the hold with a one-year salary and survived reload');
     console.log('Guest roster, contract and money checks passed for Denver, LA, Indiana and Toronto');
+    const portland = await visit('POR', 'Damian Lillard');
+    assert(portland.includes('$192,093,473'));
+    await page.getByRole('tab', { name: /Free Agency/i }).first().click();
+    await page.getByText('202 results', { exact: true }).first().waitFor();
+    const search = page.getByPlaceholder('Search name, team, or position...');
+    await search.fill('Coffey');
+    await page.getByText(/Coffey/i).first().waitFor();
+    await page.getByRole('button', { name: '•••', exact: true }).first().click();
+    await page.getByRole('button', { name: /^Sign Free Agent$/i }).click();
+    await offer.waitFor();
+    await offer.getByRole('radio',{name:/Sign Free Agent/i}).first().check();
+    await offer.getByLabel('Signing mechanism').selectOption('Full MLE');
+    await offer.getByTestId('contract-years').selectOption('1');
+    assert((await offer.innerText()).includes('$2,096,496 - $15,044,000'), 'Dated salary floor');
+    await offer.getByText('No active contract', {exact:true}).waitFor();
+    const incoming = offer.getByLabel('Salary for 2026-27');
+    await incoming.fill('');
+    await incoming.pressSequentially('5000000', { delay: 25 });
+    assert.equal(await incoming.inputValue(), '$5,000,000');
+    await button.click();
+    await offer.waitFor({ state: 'hidden' });
+    await page.getByRole('tab',{name:/Full Cap Table/i}).first().click();
+    await page.getByText('$197,093,473',{exact:true}).first().waitFor();
+    assert((await visit('POR', 'Amir Coffey')).includes('$197,093,473'));
+    const phoenix = await visit('PHX', 'Devin Booker');
+    assert(phoenix.includes('$213,759,411') && !/Coffey/i.test(phoenix));
+    console.log('Free-agent signing survived reload and removed the $2,449,421 hold from Phoenix');
     const chi = await visit('CHI','Matas Buzelis');
-    const startSalary = Number((chi.match(/TEAM SALARY\s+\$([\d,]{8,})/i)?.[1] ?? '').replaceAll(',',''));
-    assert(startSalary>0,'Chicago team salary visible');
+    const startSalary=167731358;
     const payroll = (amount:number) => '$'+amount.toLocaleString('en-US');
+    assert(chi.includes(payroll(startSalary)),'Chicago payroll reflects revised contract');
     const dialog = page.getByRole('dialog', {name:/Trade Machine/i});
     const card = (team:string) => dialog.getByTestId('trade-team-card-' + team);
     const open = async () => {
@@ -211,6 +285,7 @@ async function checkProductionGuest() {
     await page.getByText(/^Khris Middleton$/i).first().waitFor();
     console.log('Player-plus-pick trade validated and applied');
     await page.reload({waitUntil:'domcontentloaded'});
+    await page.getByRole('tab',{name:/Full Cap Table/i}).first().click();
     await page.getByText(/^Khris Middleton$/i).first().waitFor();
     const after = await page.locator('body').innerText();
     assert(after.includes(payroll(startSalary-124248)) && !/Matas Buzelis/i.test(after),'Chicago payroll and reload');
@@ -233,6 +308,7 @@ async function checkProductionGuest() {
     await page.getByText(/^Matas Buzelis$/i).first().waitFor();
     assert((await page.locator('body').innerText()).includes(payroll(startSalary)));
     console.log('Reset restored original payroll and players');
+    assert((await visit('BOS','Max Shulga')).includes('$200,907,522'));
     await visit('DEN','Rui Hachimura');
     await page.getByTestId('cockpit-world-menu-trigger').click();
     await page.getByTitle('Create new world',{exact:true}).click();
