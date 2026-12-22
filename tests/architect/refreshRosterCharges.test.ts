@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parsePlayer } from '../../player-scrape/contracts/scripts/parse_player';
 import {
   activeSigningChecks,
+  changedTeamCharges,
   reconcilePlayerCharge,
   reconcileRosterCharges,
 } from '../../scripts/architect/refreshRosterCharges';
@@ -202,5 +203,95 @@ describe('refresh roster charges', () => {
         checks
       )
     ).toThrow('minimum');
+  });
+});
+
+describe('later changes on a team page', () => {
+  const id = 'sample_guard';
+  const team = {
+    players: [{ id }],
+    totals: { guaranteedSalary: charge.guaranteed },
+    deadCap: [
+      {
+        amountByYear: [
+          { season, amount: 140771 },
+          { season: '2027-28', amount: 12 },
+        ],
+      },
+    ],
+  };
+  const retained = new Map([
+    [
+      id,
+      {
+        source: { playerPageUrl: url },
+        contract: {
+          signingDate: 'December 20, 2026',
+          contractType: 'VETERAN CONTRACT',
+          salariesByYear: [
+            {
+              season,
+              salary: charge.salary,
+              capHit: charge.capHit,
+              guaranteedAmount: charge.guaranteed,
+            },
+          ],
+        },
+      },
+    ],
+  ]);
+  it('keeps matching reports even when a reviewed correction changed the book', () => {
+    const adjusted = {
+      ...team,
+      totals: { guaranteedSalary: 123 },
+      players: [
+        { id, contract: { salariesByYear: [{ season, salary: 123 }] } },
+      ],
+    };
+    expect(changedTeamCharges(page('IND', [charge]), adjusted, retained)).toBe(
+      false
+    );
+  });
+  it.each(['salary', 'capHit', 'guaranteed'] as const)(
+    'detects a late %s correction with the same roster',
+    (field) => {
+      const revised = { ...charge, [field]: charge[field] + 1 };
+      expect(changedTeamCharges(page('IND', [revised]), team, retained)).toBe(
+        true
+      );
+    }
+  );
+  it('picks up the earned pay of a short contract already off the roster', () => {
+    const old = { ...team, deadCap: [] };
+    expect(changedTeamCharges(page('IND', [charge]), old, retained)).toBe(true);
+  });
+  it('does not accept a player change on a charge-only recheck', () => {
+    const p = page('IND', [charge]);
+    p.roster[0].sourceUrl += '-other';
+    expect(() => changedTeamCharges(p, team, retained)).toThrow(
+      /unmatched roster/
+    );
+    expect(() => changedTeamCharges(p, team, new Map())).toThrow(
+      /ambiguous retained/
+    );
+  });
+  it('requires the NBA Ten-Day signing, recorded date and former team charge before removing a player', () => {
+    const p = page('IND', []);
+    p.deadCap = [
+      { sourceUrl: url, amountByYear: [{ season, amount: 140771 }] },
+    ] as typeof p.deadCap;
+    const signed = { ...moves[0], contract: '10-day' as const };
+    const check = (move: typeof signed) =>
+      changedTeamCharges(p, team, retained, new Map([[id, move]]));
+    expect(() => changedTeamCharges(p, team, retained)).toThrow(
+      /unexplained roster departure/
+    );
+    expect(() => check({ ...signed, team: 'BOS' })).toThrow(/unexplained/);
+    expect(() => check({ ...signed, date: '2026-12-21' })).toThrow(
+      /unexplained/
+    );
+    expect(check(signed)).toBe(true);
+    p.deadCap = [];
+    expect(() => check(signed)).toThrow(/unexplained/);
   });
 });

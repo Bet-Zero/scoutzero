@@ -127,9 +127,12 @@ default; a manual run can turn it off). Before the checks it:
 1. Reads the NBA's moves from a week before the current data's date (so a
    move the NBA posts late is still seen) and keeps the ones the current
    rosters do not show yet. It also checks for pending pick changes and new facts.
-2. For every team a move touched (both sides of a trade), collects the salary
-   site's team page and every rostered player's page, one page every three
-   seconds. A refused or failed page stops the run; nothing is published.
+2. Rechecks team pages for clubs with roster moves this regular season.
+   This catches later contract corrections and charges for expired deals even
+   when the roster already matches. A missing move (both sides of a trade)
+   or changed payroll triggers collection of the team's player pages. The
+   collector waits three seconds between pages. A refused or failed page
+   stops publication.
 3. Rebuilds each touched team with the same builder as the November 14 package
    (`buildSimulationTeam`), matching players by their salary-site page address.
    Hand-reconciled facts carry forward: unsigned first-round picks, RFA
@@ -183,12 +186,10 @@ must equal the data's, or the run stops.
 
 Once a refresh has published, the current snapshot is newer than the committed
 data files (years of service, contract history, free-agent pool). A later run
-with no new moves, or with refresh off, keeps that snapshot as it is instead of
-re-checking it against the older files. A run with new moves builds on it. So
-does the run for a push to main (`--rebuild`): it collects no team again, but
-it re-applies the merged data files and code (corrections, league facts,
-contract history at the run date) to the current snapshot, so a merged fix
-does not wait for an NBA move.
+with no changed inputs keeps that snapshot. Pushes to main that trigger
+`--rebuild` also reapply the merged corrections, league facts and contract
+history to the current snapshot, so a fix can reach the site even between
+NBA transactions.
 
 The NBA feed names the clubs moving draft consideration. The publisher
 matches reviewed transactions in `startingDraftRights.ts` to their detailed

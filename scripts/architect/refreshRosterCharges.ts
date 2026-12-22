@@ -255,3 +255,87 @@ export function reconcilePlayerCharge(
     delete c.signingExecutive;
   }
 }
+
+type RetainedPlayer = {
+  source?: { playerPageUrl?: string };
+  contract?: {
+    signingDate?: string;
+    contractType?: string;
+    salariesByYear?: {
+      season: string;
+      salary: number;
+      capHit: number;
+      guaranteedAmount?: number;
+    }[];
+  };
+};
+
+/**
+ * Check late corrections against the last actual source observation.
+ * Book amounts can include reviewed corrections absent from the source.
+ * Roster changes must still be backed by the NBA movement feed.
+ */
+export function changedTeamCharges(
+  page: Page,
+  team: Record<string, unknown>,
+  latest: ReadonlyMap<string, RetainedPlayer>,
+  tenDays: ReadonlyMap<string, NewMove> = new Map()
+): boolean {
+  const byUrl = new Map<string, { id: string; doc: RetainedPlayer }>();
+  for (const { id } of team.players as { id: string }[]) {
+    const doc = latest.get(id);
+    const url = doc?.source?.playerPageUrl;
+    if (!doc || !url || byUrl.has(url))
+      throw new Error(page.teamCode + ': ambiguous retained player page');
+    byUrl.set(url, { id, doc });
+  }
+  const priorTotals = team.totals as { guaranteedSalary: number };
+  const guaranteesChanged =
+    page.totals.guaranteedSalary !== priorTotals.guaranteedSalary;
+  let changed = false;
+  for (const { sourceUrl, charge } of page.roster) {
+    const contract = sourceUrl && byUrl.get(sourceUrl)?.doc.contract;
+    const prior =
+      contract &&
+      contract.salariesByYear?.find((s) => s.season === page.season);
+    if (!sourceUrl || !contract || !prior || !charge)
+      throw new Error(
+        page.teamCode + ': unmatched roster charge on ' + sourceUrl
+      );
+    byUrl.delete(sourceUrl);
+    if (
+      prior.salary !== charge.salary ||
+      prior.capHit !== (charge.twoWay ? 0 : charge.capHit) ||
+      (contract.contractType === 'TWO-WAY') !== charge.twoWay ||
+      (guaranteesChanged && prior.guaranteedAmount !== charge.guaranteed)
+    )
+      changed = true;
+  }
+
+  // A Ten-Day can end without a second NBA move. Never infer its end by
+  // counting days alone. Require the actual signing and the dated charge.
+  for (const [url, { id, doc }] of byUrl) {
+    const signing = tenDays.get(id);
+    if (
+      signing?.team !== page.teamCode ||
+      signing?.contract !== '10-day' ||
+      Date.parse(signing.date) !==
+        Date.parse(doc.contract?.signingDate ?? '') ||
+      !page.deadCap.some(
+        (row) =>
+          row.sourceUrl === url &&
+          row.amountByYear.some((r) => r.season === page.season && r.amount > 0)
+      )
+    )
+      throw new Error(page.teamCode + ': unexplained roster departure ' + url);
+    changed = true;
+  }
+  const dead = (team.deadCap ?? []) as {
+    amountByYear: { season: string; amount: number }[];
+  }[];
+  const amount = dead
+    .flatMap((r) => r.amountByYear)
+    .filter((r) => r.season === page.season)
+    .reduce((sum, r) => sum + r.amount, 0);
+  return changed || amount !== page.totals.deadCapTotal;
+}

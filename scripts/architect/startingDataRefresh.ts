@@ -1,7 +1,7 @@
 /**
  * Step 2 of the data refresh (owner, December 8): rebuild the teams the NBA's
- * new moves touched from the salary site's current pages, so the next starting
- * snapshot carries those moves.
+ * moves touched. Recheck in-season team reports for later changes to the
+ * charge for a contract already on (or already off) the roster.
  *
  * For each touched team: its team page and every rostered player's page are
  * collected and read with the existing parsers; the team is rebuilt with the
@@ -14,7 +14,7 @@
  * their records. Reviewed pick details are matched to the move feed;
  * any other pick moves remain visible for input.
  */
-import { activeSigningChecks, reconcilePlayerCharge, reconcileRosterCharges, type RosterCheck } from './refreshRosterCharges';
+import { activeSigningChecks, changedTeamCharges, reconcilePlayerCharge, reconcileRosterCharges, type RosterCheck } from './refreshRosterCharges';
 import { validateGovernedDraftBaseline } from '@/features/architect/utils/governedDraftWorld.validation';
 import { atSnapshotDate, pendingPickNote, refreshDraftRights } from './startingDraftRights';
 import { createHash } from 'node:crypto';
@@ -233,9 +233,16 @@ export async function refreshTeams({
   asOf,
   fetchPage,
   unchangedEvidence,
+  recheck = [],
+  tenDays,
+  onlyIfChanged = false,
   signingMoves = [],
   nbaFacts = {},
 }: {
+  /** Teams with in-season activity whose reported charges can settle later. */
+  recheck?: readonly string[];
+  tenDays?: ReadonlyMap<string, NewMove>;
+  onlyIfChanged?: boolean;
   signingMoves?: NewMove[];
   nbaFacts?: Record<string, Partial<NbaPlayerFacts>>;
   /**
@@ -252,7 +259,7 @@ export async function refreshTeams({
   /** The refresh instant, ISO UTC. */
   asOf: string;
   fetchPage: FetchPage;
-}): Promise<{ financial: Json; reports: TeamRefreshReport[]; contractsDropped: string[]; droppedProfiles: Record<string, Doc> }> {
+}): Promise<{ financial: Json; reports: TeamRefreshReport[]; contractsDropped: string[]; droppedProfiles: Record<string, Doc> } | null> {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(asOf)) throw new Error(`Bad refresh time: ${asOf}`);
   const packaged = financial.contractRelease as { descriptor: Json; artifact: string };
   const base = JSON.parse(packaged.artifact) as ContractSourceRelease;
@@ -269,7 +276,7 @@ export async function refreshTeams({
 
   // `record`: a rostered player's page becomes a contract record; a page read
   // only for dead money does not (he may now be under contract elsewhere).
-  const touched = new Set(teams);
+  const touched = new Set([...teams, ...recheck]);
   const checks = activeSigningChecks(nbaFacts, signingMoves, touched);
   const pagesByTeam = new Map<string, Awaited<ReturnType<typeof parseTeamHtml>>>();
   for (const teamCode of [...touched].sort()) {
@@ -279,6 +286,19 @@ export async function refreshTeams({
     pagesByTeam.set(teamCode, await parseTeamHtml(await fetchPage(url), { team: teamCode, season, asOf, url, collectCharges: true }));
   }
   const rerouted = reconcileRosterCharges(pagesByTeam, checks);
+  const required = new Set(teams);
+  for (const { team, reportedTeam } of checks) {
+    if (!required.has(team) && !required.has(reportedTeam)) continue;
+    required.add(team);
+    required.add(reportedTeam);
+  }
+  // Only collect player pages if a move is missing or the team page now
+  // reports different charges. Unchanged summaries require no writes.
+  for (const [code, page] of pagesByTeam) {
+    if (!required.has(code) && !changedTeamCharges(page, currentTeams[code], newest, tenDays))
+      pagesByTeam.delete(code);
+  }
+  if (onlyIfChanged && !pagesByTeam.size) return null;
   const collectPlayer = async (playerId: string, teamCode: string, url: string, record = true) => {
     const html = await fetchPage(url);
     const capturedAt = new Date();
@@ -340,6 +360,17 @@ export async function refreshTeams({
         `${SALARY_SITE}/players/${index[playerId]?.salarySwishSlug ?? playerId.replace(/_/g, '-')}`;
       releaseDocs[playerId] = await collectPlayer(playerId, teamCode, playerUrl);
       pages += 1;
+    }
+    // A later team report alone cannot replace contract terms. Its new
+    // figures must also agree with the newly collected player pages.
+    if (!required.has(teamCode)) {
+      const refreshed = {
+        players: Object.keys(releaseDocs).map((id) => ({ id })),
+        deadCap: baseDoc.deadCap,
+        totals: current.totals,
+      };
+      if (changedTeamCharges(page, refreshed, new Map(Object.entries(releaseDocs))))
+        throw new Error(teamCode + ': changed charges not confirmed by current player pages');
     }
     // Dead money: the retained record when there is one, else today's page.
     const deadMoneyDocs: Record<string, Doc> = {};
@@ -457,7 +488,7 @@ export async function refreshTeams({
   );
   assertReleaseMatchesRosters({ before: base.records, after: next.records, rostered: rosteredAfter, rebuiltPlayers });
 
-  // Untouched teams: the move list is the check that their data still holds.
+  // Retain teams with no missing move or revised in-season charge.
   const restamped: Record<string, Json> = {};
   for (const [code, team] of Object.entries(currentTeams)) {
     if (rebuilt[code]) continue;
@@ -819,8 +850,8 @@ export function playersFactsCanComplete(
 /**
  * The whole refresh for the publish job (`--refresh`). Reads the move feed a
  * week back from the data's date (a move the NBA posts late is still seen),
- * keeps the moves the current rosters do not show yet, and returns null when
- * there are none. Otherwise rebuilds the touched teams, adds new players'
+ * checks roster gaps and compares payroll reports for in-season moves.
+ * Returns null when nothing changed. Otherwise adds new players'
  * years of service and the contract history at the refresh date, and then
  * requires every move in the window to show on the rebuilt rosters: if the
  * salary site has not caught up, it throws and nothing is published. With
@@ -845,7 +876,7 @@ export async function refreshFromMoves(args: {
   /**
    * Rebuild even with no new moves: collected data or publishing code just
    * reached main (the job's push run), and the current snapshot must take it.
-   * No team is collected again; only the shared steps run.
+   * Unchanged team books do not require any new player pages.
    */
   rebuild?: boolean;
 }) {
@@ -882,7 +913,18 @@ export async function refreshFromMoves(args: {
     slugs: SALARY_TEAM_SLUGS,
   });
   const pickMoves = picks.pending;
-  if (!pending.length && !factsDue.length && !picks.changed && !args.rebuild) return null;
+  const onlyIfChanged = !pending.length && !factsDue.length && !picks.changed && !args.rebuild;
+  const firstDay = args.gameDays?.firstGameDays?.[String(financial.seasonId)] ?? since;
+  const seasonMoves = newMovesSince(rows, firstDay).filter((move) => move.nbaPlayerId && move.kind !== 'other');
+  const recheck = teamsTouchedBy(seasonMoves);
+  const tenDays = new Map<string, NewMove>();
+  for (const move of seasonMoves) {
+    const playerId = idByNbaId.get(move.nbaPlayerId);
+    if (!playerId || move.kind !== 'signed' || move.contract !== '10-day') continue;
+    if (!seasonMoves.some((other) => other !== move && other.nbaPlayerId === move.nbaPlayerId && other.date >= move.date))
+      tenDays.set(playerId, move);
+  }
+  if (onlyIfChanged && !recheck.length) return null;
   const feedSha = createHash('sha256').update(args.feedText).digest('hex');
   const result = await refreshTeams({
     financial,
@@ -890,10 +932,14 @@ export async function refreshFromMoves(args: {
     nbaFacts: args.nbaFacts,
     signingMoves: newMovesSince(rows, '2026-07-01'),
     teams: teamsTouchedBy(pending.map((problem) => problem.move)),
+    recheck,
+    tenDays,
+    onlyIfChanged,
     asOf,
     fetchPage: args.fetchPage,
     unchangedEvidence: `NBA player-movement feed sha256:${feedSha}: no player move for this team from ${since} through ${today} is missing from its roster (moves naming only picks, and ended 10-day contracts, are not roster moves)`,
   });
+  if (!result) return null;
   const yearsOfService = await yearsOfServiceForNewPlayers({
     financial: result.financial,
     known: new Set(args.yearsOfServiceFile.players.map((record) => record.playerId)),
