@@ -1139,7 +1139,13 @@ export const TradeEditor = ({
                           item.text.endsWith(needsInputVerdict.text)));
                     return Boolean(item.teamName) || !duplicatesReadiness;
                   })
-                : verdictItems
+                : currentPreviewAuthority &&
+                    'error' in currentPreviewAuthority &&
+                    currentPreviewAuthority.error === 'DRAFT_REVIEW_BLOCKED'
+                  ? verdictItems.filter(
+                      (item) => item.text !== tradeReadiness.message
+                    )
+                  : verdictItems
             }
           />
         </div>

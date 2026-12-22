@@ -7,6 +7,7 @@
  */
 
 import { useCallback } from 'react';
+import { draftReviewMessages } from '../tradeMachine/verdictSummary';
 import { normalizeDraftSelectionTeamAliases } from '../utils/tradeContext/tradeContext.payloadNormalization';
 import { toSeasonKey } from '@/features/architect/utils/seasonFormat';
 import {
@@ -383,12 +384,38 @@ export function useTradeMachineValidation({
               }
             } catch (error) {
               sourceError =
-                error instanceof Error
+                error instanceof Error && error.message.trim()
                   ? error.message
-                  : 'Saved-world draft inputs are unavailable.';
+                  : 'Draft inputs are unavailable. Please try again.';
             }
             if (validationGenerationRef.current !== validationGeneration)
               return;
+          }
+          if (sourceError) {
+            // The draft check stopped before preparing the reviewed snapshot.
+            // The initial UI estimate uses team slugs and cannot supply rules,
+            // destinations or a receipt for this failed review.
+            const messages = draftReviewMessages(sourceError);
+            setSnapshotValidationDetails({
+              summaryByTeamIndex: [],
+              teamResults: [],
+            });
+            setPreviewAuthority({
+              legal: false,
+              source: 'apply-preview',
+              reason: messages[0],
+              error: 'DRAFT_REVIEW_BLOCKED',
+              warnings: [],
+              violations: messages.map((message) => ({
+                message,
+                severity: 'error',
+                rule: 'draftReview',
+                code: 'DRAFT_REVIEW_BLOCKED',
+              })),
+            });
+            lastValidatedDraftKeyRef.current = currentDraftKey;
+            validatedAtRef.current = Date.now();
+            return;
           }
           const outcome = runValidation(previewContext!);
           if (outcome) {
@@ -404,7 +431,6 @@ export function useTradeMachineValidation({
                 ...(governedFixture
                   ? { dataClassification: 'software-fixture' as const }
                   : {}),
-                ...(sourceError ? { legal: false, reason: sourceError } : {}),
               });
               // Record the identity only after top-level preview authority was
               // constructed for this completed validation.

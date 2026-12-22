@@ -194,6 +194,24 @@ const findPlayerReasonBoundary = (text: string) =>
 const STEPIEN_HISTORY_REASON =
   /(?:complete governed ownership|complete protection).*history is unavailable/i;
 
+/** One message per affected team and pair of drafts, even if several
+ * protection outcomes produce the same Stepien finding (A12.3/L09.6). */
+export function draftReviewMessages(reason: string): string[] {
+  if (reason === 'Every participating team must give and receive explicit noncash selection or Contract consideration.')
+    return ['For this pick trade, each team must send and receive a player or draft pick.'];
+  const prefix = 'Draft rules block this proposal: ';
+  if (!reason.startsWith(prefix)) return [reason];
+  const messages = reason.slice(prefix.length).split('; ').map((issue) => {
+    const pair = issue.match(
+      /^(?:Stepien:)?connected-possession:([A-Z]{3}):\d+:(?:unknown|no-first-in)-(\d{4})\/(\d{4})$/
+    );
+    return pair
+      ? `Stepien rule — ${pair[1]} could be left without a first-round pick in both ${pair[2]} and ${pair[3]}.`
+      : issue;
+  }).filter(Boolean);
+  return messages.length ? [...new Set(messages)] : [reason];
+}
+
 /** Present authority diagnostics in GM language without changing their result. */
 export const presentTradeValidationText = (
   text: string,
