@@ -302,18 +302,18 @@ export function parseAcceptedCanonLeafDocument(
 
   const rows = tableRows(canon);
   const sameIdRows = rows.filter((row) => row[0] === leafId);
-  const auxiliaryMappingRows = sameIdRows.filter(
+  // A five-column detail row can have no scenario. Older entries state
+  // their inputs directly, without the later "Inputs/window:" prefix.
+  const mappingRows = sameIdRows.filter(
     (row) =>
       row.length === 5 &&
       (/CBA2-SC-\d{3}\(/.test(row[1] ?? '') ||
-        row[3]?.startsWith('Inputs/window:'))
+        (row[1] === '—' &&
+          /^(?:—|CBA2-[A-Z]\d{2}\.\d+(?:, CBA2-[A-Z]\d{2}\.\d+)*)$/.test(row[2]) &&
+          row[3].length > 0 &&
+          /^DR2-\d{4}(?:, DR2-\d{4})*$/.test(row[4])))
   );
-  const mappingRows = auxiliaryMappingRows.filter((row) =>
-    /CBA2-SC-\d{3}\(/.test(row[1] ?? '')
-  );
-  const leafRows = sameIdRows.filter(
-    (row) => !auxiliaryMappingRows.includes(row)
-  );
+  const leafRows = sameIdRows.filter((row) => !mappingRows.includes(row));
   if (leafRows.length === 0)
     throw new Error(`Unknown Canon leaf ID: ${leafId}`);
   if (leafRows.length > 1) {
@@ -329,7 +329,9 @@ export function parseAcceptedCanonLeafDocument(
       `Accepted Canon is structurally ambiguous: multiple scenario mappings for ${leafId}`
     );
   }
-  const mappingRow = mappingRows[0];
+  // Lifecycle inputs in the lookup are scoped to mapped scenarios. An
+  // auxiliary row without one must not change the retained lookup output.
+  const mappingRow = mappingRows.find((row) => row[1] !== '—');
   const scenarioIds = mappingRow
     ? ids(mappingRow[1], /CBA2-SC-\d{3}\([^)]+\)/g)
     : [];
