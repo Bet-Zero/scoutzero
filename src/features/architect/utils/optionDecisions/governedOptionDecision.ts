@@ -441,16 +441,23 @@ function validateOptionShape(
         'Option salary may not be lower than the preceding Season salary.'
       );
     }
+    const decreases = (current: number | null, previous: number | null) =>
+      current !== null && previous !== null && current < previous;
     if (
-      row.incentives.likely === null ||
-      prior.incentives.likely === null ||
-      row.incentives.likely < prior.incentives.likely ||
-      row.incentives.unlikely === null ||
-      prior.incentives.unlikely === null ||
-      row.incentives.unlikely < prior.incentives.unlikely
+      decreases(row.incentives.likely, prior.incentives.likely) ||
+      decreases(row.incentives.unlikely, prior.incentives.unlikely)
     ) {
       reasons.push(
         'Option likely and unlikely bonuses may not decrease from the preceding Season.'
+      );
+    } else if (
+      row.incentives.likely === null ||
+      prior.incentives.likely === null ||
+      row.incentives.unlikely === null ||
+      prior.incentives.unlikely === null
+    ) {
+      reasons.push(
+        'The bonus amounts needed to compare the option year with the previous season are unconfirmed.'
       );
     }
   }

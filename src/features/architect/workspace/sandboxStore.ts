@@ -374,39 +374,48 @@ export async function openSandbox(args: {
   newInstanceId?: () => string;
 }): Promise<SandboxStore> {
   const now = args.now ?? (() => new Date().toISOString());
-  const existing = await args.storage.readCheckpoint();
-  if (existing) {
-    if (existing.formatVersion !== SANDBOX_CHECKPOINT_FORMAT_VERSION) {
-      throw new WorkspaceStoreError(
-        'storage-failed',
-        'This Sandbox was saved by a newer or older version of the app and could not be opened. Your moves are still stored.'
-      );
+  let existing = await args.storage.readCheckpoint();
+  if (!existing) {
+    // Two initial visits (or tabs) can both see an empty browser. Only one
+    // may create its checkpoint. The other must open that exact saved state,
+    // never reset it or replay a write over any moves made since creation.
+    try {
+      return await startGeneration({
+        storage: args.storage,
+        instanceId: (args.newInstanceId ?? randomInstanceId)(),
+        generation: 1,
+        sourceVersion: args.currentSourceVersion,
+        expected: null,
+        buildBaseline: args.buildBaseline,
+        now,
+      });
+    } catch (error) {
+      if (!(error instanceof WorkspaceStoreError) || error.code !== 'conflict')
+        throw error;
+      existing = await args.storage.readCheckpoint();
+      if (!existing) throw error;
     }
-    const baseline = await args.storage.readBaseline(
-      baselineKey(
-        existing.sourceVersion,
-        existing.instanceId,
-        existing.generation
-      )
-    );
-    if (!baseline) {
-      throw new WorkspaceStoreError(
-        'storage-failed',
-        "This Sandbox's starting data is missing from this browser. Your moves are still stored."
-      );
-    }
-    return new SandboxStore(args.storage, baseline, existing, now);
   }
-  const instanceId = (args.newInstanceId ?? randomInstanceId)();
-  return startGeneration({
-    storage: args.storage,
-    instanceId,
-    generation: 1,
-    sourceVersion: args.currentSourceVersion,
-    expected: null,
-    buildBaseline: args.buildBaseline,
-    now,
-  });
+  if (existing.formatVersion !== SANDBOX_CHECKPOINT_FORMAT_VERSION) {
+    throw new WorkspaceStoreError(
+      'storage-failed',
+      'This Sandbox was saved by a newer or older version of the app and could not be opened. Your moves are still stored.'
+    );
+  }
+  const baseline = await args.storage.readBaseline(
+    baselineKey(
+      existing.sourceVersion,
+      existing.instanceId,
+      existing.generation
+    )
+  );
+  if (!baseline) {
+    throw new WorkspaceStoreError(
+      'storage-failed',
+      "This Sandbox's starting data is missing from this browser. Your moves are still stored."
+    );
+  }
+  return new SandboxStore(args.storage, baseline, existing, now);
 }
 
 /**

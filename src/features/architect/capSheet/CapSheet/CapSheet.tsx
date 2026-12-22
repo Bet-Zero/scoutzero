@@ -607,14 +607,14 @@ export const CapSheet = ({
       >
         {/* SUPPORTING DETAIL SURFACE: Player rows explain year-by-year contract detail.
             They may borrow canonical thresholds for display, but they do not own totals truth. */}
-        <div className="flex shrink-0 flex-nowrap items-center justify-between gap-x-3 border-b border-cockpit-edge bg-cockpit-bar px-3 py-1.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:flex-nowrap border-b border-cockpit-edge bg-cockpit-bar px-3 py-1.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <span
               aria-hidden
               className="h-5 w-1 rounded-full"
               style={{ background: 'var(--team-secondary,#FDB927)' }}
             />
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-2">
               <span className="text-xs font-extrabold uppercase italic tracking-wide text-cockpit-text-primary">
                 Salary Detail
                 <span className="sr-only">
@@ -668,9 +668,9 @@ export const CapSheet = ({
         </div>
 
         <div ref={tableScrollRef} className="min-h-0 flex-1 overflow-auto">
-          <div className="min-w-[920px]">
+          <div className="min-w-[690px] sm:min-w-[920px]">
             {/* Roster detail table header */}
-            <div className="sticky top-0 z-20 grid grid-cols-[2.25fr,0.55fr,0.45fr,1fr,0.6fr,1fr,1.45fr] gap-2 border-b border-cockpit-edge bg-cockpit-bar px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-cockpit-text-muted">
+            <div className="sticky top-0 z-20 grid grid-cols-[132px,44px,36px,92px,60px,104px,1fr] max-sm:[&>:first-child]:order-first max-sm:[&>:nth-child(4)]:order-first max-sm:px-1 sm:grid-cols-[2.25fr,0.55fr,0.45fr,1fr,0.6fr,1fr,1.45fr] gap-2 border-b border-cockpit-edge bg-cockpit-bar px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-cockpit-text-muted">
               <div>Player</div>
               <div>Pos</div>
               <div>Age</div>
@@ -705,7 +705,7 @@ export const CapSheet = ({
                 return (
                   <div
                     key={`${player.name}-${idx}`}
-                    className={`group grid min-h-[var(--cap-sheet-row-h,36px)] grid-cols-[2.25fr,0.55fr,0.45fr,1fr,0.6fr,1fr,1.45fr] items-center gap-2 px-3 py-0 transition-colors ${rowHighlightClass}`}
+                    className={`group grid min-h-[var(--cap-sheet-row-h,36px)] grid-cols-[132px,44px,36px,92px,60px,104px,1fr] max-sm:[&>:first-child]:order-first max-sm:[&>:nth-child(4)]:order-first max-sm:px-1 sm:grid-cols-[2.25fr,0.55fr,0.45fr,1fr,0.6fr,1fr,1.45fr] items-center gap-2 px-3 py-0 transition-colors ${rowHighlightClass}`}
                     data-cap-sheet-fit-row
                     data-testid={
                       isHighlighted
@@ -852,8 +852,8 @@ export const CapSheet = ({
               canonicalTotals={canonicalTotals}
             />
 
-            <div className="ml-auto flex shrink-0 items-center gap-2">
-              <div className="flex items-baseline gap-2 rounded-md border border-cockpit-edge bg-cockpit-raised px-2.5 py-0.5">
+            <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-x-2 gap-y-1">
+              <div className="flex items-baseline gap-1 rounded-md border border-cockpit-edge bg-cockpit-raised px-1 py-0.5 sm:gap-2 sm:px-2.5">
                 <p className="whitespace-nowrap text-[10px] font-extrabold uppercase tracking-wider text-cockpit-text-primary">
                   Team Salary
                   <span className="sr-only">Canonical Totals Consumer</span>

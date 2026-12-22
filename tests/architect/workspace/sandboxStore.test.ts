@@ -76,6 +76,28 @@ describe('Sandbox store', () => {
     ]);
   });
 
+  it('opens the winning Sandbox and its moves when two first visits overlap', async () => {
+    const storage = createMemorySandboxStorage();
+    const first = await openSandbox({
+      storage,
+      currentSourceVersion: 'v2',
+      newInstanceId: () => 'latevisitor1',
+      buildBaseline: async (version, scopeId) => {
+        // A faster tab finishes creating its Sandbox and makes a move
+        // while this tab is still constructing its starting data.
+        const other = await open(storage);
+        await other.runTransaction(async (tx) => {
+          tx.update('teams/LAL', { players: ['traded'] });
+        });
+        return syntheticBaseline(version)(version, scopeId);
+      },
+    });
+    expect(first.scopeId).toBe('sandbox-abc123def456-g1');
+    expect(first.version).toEqual({ generation: 1, revision: 1, sourceVersion: 'v1' });
+    expect(await first.get('teams/LAL')).toMatchObject({ players: ['traded'] });
+    expect((await open(storage)).version).toEqual(first.version);
+  });
+
   it('keeps committed moves across a reload and on its original NBA version', async () => {
     const storage = createMemorySandboxStorage();
     const first = await open(storage);
