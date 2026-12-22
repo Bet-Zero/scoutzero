@@ -65,7 +65,8 @@ import { getWorldMetadata } from '@/features/architect/utils/worldManager';
 import { openBrowserSandbox } from '@/features/architect/workspace/browserSandbox';
 import { isSandboxScopeId } from '@/features/architect/workspace/sandboxStore';
 import { sandboxStoreForScope } from '@/features/architect/workspace/workspaceRegistry';
-import { loadSandboxFreeAgents } from '@/features/architect/workspace/sandboxFreeAgentPool';
+import { loadWorldStartingFreeAgents, worldStartPin } from '@/features/architect/workspace/sandboxStart';
+import { freeAgentRows, loadSandboxFreeAgents } from '@/features/architect/workspace/sandboxFreeAgentPool';
 import { resolveWorldLineageIdsFromMetadata } from '@/features/architect/utils/worldManager.readUtils';
 
 function deepClone<T>(obj: T): T {
@@ -86,6 +87,13 @@ export function useArchitectState({
   );
   const [teamCapSheet, setTeamCapSheet] = useState<CapSheet | null>(null);
   const [freeAgents, setFreeAgents] = useState<FreeAgent[]>([]);
+
+  // A null pool belongs to a legacy World. A pending or failed load must
+  // never cause a published World to list players from the shared collection.
+  const [savedPool, setSavedPool] = useState<{
+    worldId: string;
+    agents: FreeAgent[] | null;
+  } | null>(null);
 
   // === World state ===
   const [worldId, setWorldId] = useState<string | null>(null);
@@ -114,11 +122,32 @@ export function useArchitectState({
   useEffect(() => {
     let active = true;
     setWorldLineage([]);
+    setSavedPool(null);
     if (!worldId)
       return () => {
         active = false;
       };
-    void resolveWorldLineageIdsFromMetadata(worldId, getWorldMetadata)
+    const metadata = Promise.resolve().then(() => getWorldMetadata(worldId));
+    if (!isSandboxScopeId(worldId)) {
+      void metadata
+        .then(async (value) => {
+          const pin = worldStartPin(value);
+          if (!pin) return null;
+          const agents = await loadWorldStartingFreeAgents(pin);
+          return freeAgentRows(agents.map((data) => ({ id: data.id, data })));
+        })
+        .then((agents) => {
+          if (active) setSavedPool({ worldId, agents });
+        })
+        .catch(() => {
+          if (!active) return;
+          setFreeAgents([]);
+          setError('The free agents for this World could not load. Reload to try again.');
+        });
+    }
+    void resolveWorldLineageIdsFromMetadata(worldId, (id) =>
+      id === worldId ? metadata : getWorldMetadata(id)
+    )
       .then((lineage) => {
         if (active && lineage[0] === worldId) {
           setWorldLineage(Object.freeze([...lineage]));
@@ -609,8 +638,14 @@ export function useArchitectState({
 
   useEffect(() => {
     if (worldId && isSandboxScopeId(worldId)) return;
+    if (worldId) {
+      if (savedPool?.worldId !== worldId || !worldRosterIndex) return;
+      if (savedPool.agents !== null) {
+        setFreeAgents(savedPool.agents.filter((row) => !worldRosterIndex.has(String(row.id))));
+        return;
+      }
+    }
     if (!worldAwarePlayers || worldAwarePlayers.length === 0) return;
-    if (worldId && worldRosterIndex === null) return;
     setFreeAgents(
       computeFreeAgents(
         worldAwarePlayers,
@@ -619,7 +654,7 @@ export function useArchitectState({
         worldRosterIndex
       )
     );
-  }, [worldAwarePlayers, currentYear, worldId, worldRosterIndex]);
+  }, [worldAwarePlayers, currentYear, worldId, worldRosterIndex, savedPool]);
 
   // === Higher-level action functions ===
   const startLoad = useCallback(() => {

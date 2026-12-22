@@ -14,6 +14,11 @@
  */
 
 import { readDraftSourceForWorld } from '@/features/architect/utils/entitlements/draftSourceBaseline';
+import {
+  worldStartPin,
+  loadWorldStartingFreeAgents,
+  type WorldStartPin,
+} from '@/features/architect/workspace/sandboxStart';
 import { SANDBOX_FREE_AGENTS } from '@/features/architect/workspace/sandboxFreeAgentPool';
 import {
   sandboxCollection,
@@ -344,8 +349,15 @@ export async function getPlayer(
   }
 
   const sandbox = worldId ? sandboxStoreForScope(worldId) : null;
-  if (sandbox && worldId) {
-    return getSandboxPlayer(sandbox, worldId, teamCode, playerId);
+  const metadata = worldId && !sandbox ? await getWorldMetadata(worldId) : null;
+  const pin = worldStartPin(metadata);
+  if (worldId && (sandbox || pin)) {
+    const lineage = metadata
+      ? await resolveWorldLineageIdsFromMetadata(worldId, (id) =>
+          id === worldId ? Promise.resolve(metadata) : getWorldMetadata(id)
+        )
+      : [worldId];
+    return getSnapshotPlayer(lineage, teamCode, playerId, sandbox, pin);
   }
 
   // Get base player
@@ -381,7 +393,7 @@ export async function getPlayer(
 
   // Try parent world
   try {
-    const worldMeta = readWorldMetadata(await getWorldMetadata(worldId));
+    const worldMeta = readWorldMetadata(metadata);
     if (worldMeta.parentWorldId) {
       const parentPlayer = await getPlayer(
         worldMeta.parentWorldId,
@@ -400,49 +412,64 @@ export async function getPlayer(
   return basePlayer;
 }
 
-/**
- * A Sandbox player comes only from this Sandbox: the player its team document
- * carries from the starting data, with any player document a move wrote on
- * top, or a free agent from the Sandbox's free-agent pool. It never reads the shared base player collection, whose facts can
- * differ from the Sandbox's own starting data.
- */
-async function getSandboxPlayer(
-  sandbox: NonNullable<ReturnType<typeof sandboxStoreForScope>>,
-  worldId: string,
+/** Read a saved player and the team's copy independently, nearest World first. */
+async function nearestWorldData(
+  lineage: readonly string[],
+  ref: (worldId: string) => ReturnType<typeof worldTeamRef>
+): Promise<unknown> {
+  for (const worldId of lineage) {
+    const snapshot = await getDoc(ref(worldId));
+    if (snapshot.exists()) return snapshot.data();
+  }
+  return undefined;
+}
+
+/** Use this workspace's carried player and moves, or its own starting pool. */
+async function getSnapshotPlayer(
+  lineage: readonly string[],
   teamCode: string,
-  playerId: string
+  playerId: string,
+  sandbox: ReturnType<typeof sandboxStoreForScope>,
+  pin: WorldStartPin | null
 ): Promise<PlayerLike> {
+  const worldId = lineage[0];
   const teamPath = `teams/${teamCode}`;
-  const [teamSnap, overrideSnap] = await Promise.all([
-    sandboxDocument(sandbox, teamPath),
-    sandboxDocument(sandbox, `${teamPath}/players/${playerId}`),
+  const [teamData, overrideData] = await Promise.all([
+    sandbox
+      ? sandbox.get(teamPath)
+      : nearestWorldData(lineage, (id) => worldTeamRef(id, teamCode)),
+    sandbox
+      ? sandbox.get(`${teamPath}/players/${playerId}`)
+      : nearestWorldData(lineage, (id) => worldPlayerRef(id, teamCode, playerId)),
   ]);
-  const team = readArchitectRecord(teamSnap.data()) ?? {};
+  const team = readArchitectRecord(teamData);
+  if (!team) throw new Error(`Team ${teamCode} is missing from this workspace.`);
   const carried = [team.players, team.roster]
     .flatMap((list) => (Array.isArray(list) ? list : []))
     .find((entry) => {
       const record = readArchitectRecord(entry);
-      return record?.id === playerId || record?.playerId === playerId;
+      const id = record?.id ?? record?.playerId ?? record?.player_id ??
+        readArchitectRecord(record?.bio)?.playerId;
+      return id === playerId;
     });
-  const override = overrideSnap.exists()
+  const override = overrideData != null
     ? readPlayerDoc(
-        overrideSnap.data(),
+        overrideData,
         playerId,
         `architect_worlds/${worldId}/${teamPath}/players/${playerId}`
       )
     : null;
   if (!carried) {
     if (override) return override;
-    // A free agent belongs to no team: the Sandbox's free-agent pool holds him.
     const agentPath = `${SANDBOX_FREE_AGENTS}/${playerId}`;
-    const agent = await sandboxDocument(sandbox, agentPath);
-    if (agent.exists())
-      return readPlayerDoc(
-        agent.data(),
-        playerId,
-        `architect_worlds/${worldId}/${agentPath}`
-      );
-    throw new Error(`Player ${playerId} is not on ${teamCode} in this Sandbox.`);
+    const agent = sandbox
+      ? await sandbox.get(agentPath)
+      : pin && (await loadWorldStartingFreeAgents(pin)).find((row) => row.id === playerId);
+    if (agent) {
+      return readPlayerDoc(agent, playerId, `architect_worlds/${worldId}/${agentPath}`);
+    }
+    const scope = sandbox ? 'Sandbox' : 'World';
+    throw new Error(`Player ${playerId} is not on ${teamCode} in this ${scope}.`);
   }
   return mergePlayerOverride(
     readPlayerDoc(carried, playerId, `architect_worlds/${worldId}/${teamPath}`),

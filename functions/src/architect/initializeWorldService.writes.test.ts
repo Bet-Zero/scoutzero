@@ -224,6 +224,22 @@ describe('fresh world initialization writes', () => {
     );
   });
 
+  it('retains the server-selected public start on a fresh simulation World', async () => {
+    const { db, writes } = fakeDb();
+    const publicStart = {
+      snapshotId: '2026-06-05-1234abcd',
+      startId: 'scoutzero-start-2026-06-05-1234abcd',
+      startSha256: 'sha256:' + 'e'.repeat(64),
+    };
+    await initializeArchitectWorldService(db, request(), { ...simulationInputs(), publicStart });
+    const root = writes.find((write) => write.path === 'architect_worlds/world-plan-test');
+    expect(root?.data).toMatchObject({
+      simulationFinancialBaseline: {
+        asOf: JUNE_5, sha256: 'c'.repeat(64), publicStart,
+      },
+    });
+  });
+
   it('matches the pure starting-world plan that Sandbox builds from the same inputs', async () => {
     const inputs = simulationInputs();
     const simulation = await inputs.loadFinancial();

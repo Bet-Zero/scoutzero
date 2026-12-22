@@ -400,6 +400,8 @@ type InitializationWriteSink = {
 };
 
 type InitializationInputs = {
+  /** Trusted server input, read alongside the private financial and draft pins. */
+  publicStart?: import('./startingSnapshots.js').PublicStartPin;
   loadFinancial?: typeof loadSimulationFinancialBaseline;
   loadDraft?: typeof loadSimulationDraftBaseline;
   loadRetained?: typeof loadTrustedContractRelease;
@@ -419,6 +421,7 @@ export async function initializeArchitectWorldService(
     loadRetained = loadTrustedContractRelease,
     loadFixtureDraft,
     financialSha256 = process.env.SCOUTZERO_SIMULATION_FINANCIAL_SHA256,
+    publicStart,
     worldLifecycleVersion,
     serverTimestamp = () => FieldValue.serverTimestamp(),
     commitWrites = async (build) => {
@@ -619,6 +622,9 @@ export async function initializeArchitectWorldService(
             classification: 'SIMULATION',
             asOf: simulationBaseline.asOf,
             sha256: financialSha256,
+            // The immutable simulation baseline is retained when a World is copied.
+            // Keep the public free agents tied to this start, never tomorrow's.
+            ...(publicStart ? { publicStart } : {}),
           },
           worldName: `${SIMULATION_NAME_PREFIX}${worldName}`,
           description: `${description}\n${SIMULATION_DESCRIPTION_NOTE}`,

@@ -7,7 +7,8 @@
  * @file tests/architect/teamLoader.test.js
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { createHash } from 'node:crypto';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 import {
   getTeam,
   getLeague,
@@ -484,6 +485,82 @@ describe('Team Loader', () => {
   });
 
   describe('getPlayer', () => {
+    const snapshotId = '2026-12-22-1122aabb';
+    const startId = `scoutzero-start-${snapshotId}`;
+    const asOf = '2026-12-22T08:00:00.000Z';
+    const pin = { snapshotId, startId, startSha256: 'sha256:' + 'a'.repeat(64) };
+    function seedPublishedWorld(worldId: string, parentWorldId: string | null = null, publicStart = pin) {
+      seedWorldMetadata(worldId, createMockWorld({
+        worldId,
+        parentWorldId,
+        simulationFinancialBaseline: { asOf, publicStart },
+      }));
+    }
+
+    it('uses the carried contract, including a newcomer and a copied World’s own override', async () => {
+      seedPublishedWorld('original');
+      seedPublishedWorld('copy', 'original');
+      seedMockData('architect_worlds/original/teams/LAL', {
+        players: [
+          { player_id: 'newcomer', displayName: 'Fresh Player', contract: { contractType: 'rookie' } },
+          { id: 'lebron_james', contract: { contractType: 'published' } },
+        ],
+      });
+      seedMockData('architect_worlds/copy/teams/LAL/players/newcomer', {
+        contract: { contractType: 'modified' },
+      });
+      expect(await getPlayer('copy', 'LAL', 'newcomer')).toMatchObject({
+        displayName: 'Fresh Player', contract: { contractType: 'modified' },
+      });
+      expect(await getPlayer('original', 'LAL', 'newcomer')).toMatchObject({
+        displayName: 'Fresh Player', contract: { contractType: 'rookie' },
+      });
+      expect((await getPlayer('original', 'LAL', 'lebron_james')).contract)
+        .toEqual({ contractType: 'published' });
+    });
+
+    it('uses only the verified historical free agents, even with an incompatible shared player list', async () => {
+      const body = JSON.stringify({
+        schemaVersion: 1, startId, effectiveAt: asOf, seasonId: '2026-27',
+        contracts: {
+          releaseId: 'test', releaseVersion: 1, releaseDigest: 'test', effectiveAt: asOf,
+          salaryCapYear: 2027, source: { evidenceCatalog: {} }, records: [],
+          coverage: { completeRecordIds: [], needsInputRecordIds: [] },
+        },
+        financial: { teams: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i, {}])) },
+        draft: {}, draftMetadata: {},
+        freeAgents: [{
+          id: 'fresh_agent', playerId: 'fresh_agent', lastTeam: null,
+          name: 'Free Agent', displayName: 'Free Agent', bio: {
+            position: 'G', height: null, weight: null, birthdate: null, draftYear: null,
+            draftRound: null, draftPick: null, draftedBy: null, yearsOfService: 2,
+          },
+        }],
+      });
+      const startSha256 = 'sha256:' + createHash('sha256').update(body).digest('hex');
+      const fetchStart = vi.fn(async () => new Response(body));
+      vi.stubGlobal('fetch', fetchStart);
+      try {
+        seedPublishedWorld('published', null, { ...pin, startSha256 });
+        seedMockData('architect_worlds/published/teams/LAL', { players: [] });
+        expect(await getPlayer('published', 'LAL', 'fresh_agent')).toMatchObject({
+          playerId: 'fresh_agent', bio: { yearsOfService: 2 },
+        });
+        await expect(getPlayer('published', 'LAL', 'lebron_james')).rejects.toThrow('this World');
+        expect(fetchStart).toHaveBeenCalledTimes(1);
+        expect(fetchStart).toHaveBeenCalledWith(
+          `/api/architect/sandbox-start?snapshot=${snapshotId}`, { cache: 'force-cache' }
+        );
+        // Neither a different digest under a cached ID nor an invalid pointer may use the shared base.
+        seedPublishedWorld('published');
+        await expect(getPlayer('published', 'LAL', 'fresh_agent')).rejects.toThrow('does not match');
+        seedPublishedWorld('published', null, { ...pin, snapshotId: '../bad' });
+        await expect(getPlayer('published', 'LAL', 'lebron_james')).rejects.toThrow('invalid starting snapshot');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it('returns base player when worldId is null', async () => {
       const player = await getPlayer(null, 'LAL', 'lebron_james');
 

@@ -47,6 +47,12 @@ export async function loadSandboxFreeAgents(
   store: SandboxStore
 ): Promise<FreeAgent[]> {
   const documents = await store.list(SANDBOX_FREE_AGENTS);
+  return freeAgentRows(documents);
+}
+
+export function freeAgentRows(
+  documents: readonly { id: string; data: unknown }[]
+): FreeAgent[] {
   return documents
     .map((document) => sandboxFreeAgentRow(document.id, document.data))
     .filter((row): row is FreeAgent => row !== null)
