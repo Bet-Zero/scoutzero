@@ -368,7 +368,8 @@ const nameKey = (name: string) =>
 export function paidTenDaySigning(
   moves: readonly NewMove[],
   team: string,
-  name: string
+  name: string,
+  reportedTenDay = false
 ) {
   const matches = moves.filter(
     (m) =>
@@ -384,6 +385,8 @@ export function paidTenDaySigning(
         .join('') === nameKey(name)
   );
   const ids = new Set(matches.map((m) => m.nbaPlayerId));
+  if (reportedTenDay && !matches.length)
+    throw new Error(team + ': missing NBA Ten-Day signing for ' + name);
   if (ids.size > 1 || ids.has(0))
     throw new Error('Ambiguous Ten-Day signing for ' + name);
   return matches;

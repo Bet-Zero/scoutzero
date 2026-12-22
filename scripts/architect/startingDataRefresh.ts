@@ -372,7 +372,15 @@ export async function refreshTeams({
       if (changedTeamCharges(page, refreshed, new Map(Object.entries(releaseDocs))))
         throw new Error(teamCode + ': changed charges not confirmed by current player pages');
     }
-    // Dead money: the retained record when there is one, else today's page.
+    // The source can flag an expired Ten-Day even if the NBA movement
+    // is missing. Never fall back to the player's oldest deal in that case.
+    const tenDayRows = new Set<string>();
+    for (const row of page.deadCap) {
+      if (!row.tenDay || !row.amountByYear.some(r => r.season === season)) continue;
+      const slug = slugOf(row.sourceUrl);
+      if (!slug || tenDayRows.has(slug)) throw new Error(teamCode + ': ambiguous Ten-Day charge');
+      tenDayRows.add(slug);
+    }
     const deadMoneyDocs: Record<string, Doc> = {};
     const departures = new Set<string>(required.has(teamCode) ? [] :
       (current.players as Doc[]).map(p => p.id).filter(id => !releaseDocs[id])
@@ -381,15 +389,16 @@ export async function refreshTeams({
       const playerId = String(entry.playerId);
       const retained = newest.get(playerId);
       const amount = entry.amountByYear?.find((row: Doc) => row.season === season)?.amount;
-      const signings = paidTenDaySigning(signingMoves, teamCode, entry.playerName);
+      const slug = index[playerId]?.salarySwishSlug;
+      const signings = paidTenDaySigning(signingMoves, teamCode, entry.playerName, !!slug && tenDayRows.has(slug));
       if (signings.length && amount) {
-        const slug = index[playerId]?.salarySwishSlug;
         if (!slug) throw new Error(teamCode + ': missing paid contract page for ' + playerId);
         const history = parseTenDayHistory(await fetchPage(`${SALARY_SITE}/players/${slug}`));
         const contract = paidTenDayContract(history, signings, season, amount, asOf);
         if (departures.has(playerId) &&
             Date.parse(tenDays?.get(playerId)?.date ?? '') !== Date.parse(contract.signingDate + ' UTC'))
           throw new Error(teamCode + ': departure is not the confirmed expired signing for ' + playerId);
+        tenDayRows.delete(slug);
         departures.delete(playerId);
         deadMoneyDocs[playerId] = { ...retained, contract };
         pages += 1;
@@ -405,6 +414,8 @@ export async function refreshTeams({
       }
     }
 
+    if (tenDayRows.size)
+      throw new Error(teamCode + ': unconfirmed Ten-Day charge');
     if (departures.size)
       throw new Error(teamCode + ': missing expiry evidence for ' + [...departures].join(', '));
     const inputs = current.salaryBookInputs as Doc;

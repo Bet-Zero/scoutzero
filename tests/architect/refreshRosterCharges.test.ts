@@ -11,6 +11,7 @@ import {
   reconcilePlayerCharge,
   reconcileRosterCharges,
 } from '../../scripts/architect/refreshRosterCharges';
+import { parseTeamHtml } from '../../team-scrape/team-data/scripts/parse_team';
 import { minimumUpliftFor } from '@/features/architect/utils/simulationMinimumUplift';
 import { newMovesSince } from '../../scripts/architect/nbaNewMoves';
 
@@ -390,6 +391,39 @@ describe('paid Ten-Day evidence', () => {
     <table><thead><tr><th>Season</th><th>Cap Hit</th><th>Base Salary</th><th>Guaranteed</th></tr></thead>
     <tbody><tr><td>${season}</td><td>$125,581</td><td>$125,581</td><td>$125,581</td></tr></tbody></table>
     <div>CONTRACT EXPIRES: ${expiry}</div></div>`;
+  it('requires the NBA record when the team reports a Ten-Day, even for a player already off the roster', async () => {
+    const source =
+      '<h3>DEAD CAP</h3><div><table class="sw_teamProfileRosterSection__table"><thead><tr><th>Expired</th><th>Type</th><th>2026-27</th></tr></thead><tbody><tr><td><a href="/players/sample-guard">Guard, Sample</a></td><td class="con_d">10Day</td><td><span class="cap_hit team_salary_data">$125,581</span></td></tr></tbody></table></div>';
+    const context = { season, url, team: 'IND', asOf: '2026-12-22T10:00:00Z' };
+    const report = await parseTeamHtml(source, {
+      ...context,
+      collectCharges: true,
+    });
+    expect(report.deadCap[0]?.tenDay).toBe(true);
+    expect(
+      (await parseTeamHtml(source, context)).deadCap[0]?.tenDay
+    ).toBeUndefined();
+    for (const records of [
+      [],
+      [{ ...signing, team: 'WAS' }],
+      [
+        {
+          ...signing,
+          description:
+            'Indiana Pacers signed guard Other Guard to a 10-Day Contract.',
+        },
+      ],
+    ]) {
+      expect(() =>
+        paidTenDaySigning(
+          records,
+          'IND',
+          'Sample Guard',
+          report.deadCap[0].tenDay
+        )
+      ).toThrow(/missing NBA Ten-Day/);
+    }
+  });
   const report = html(2026, 'Dec 6, 2026');
   const history = parseTenDayHistory(html(2025, 'Dec 6, 2025') + report);
   it('uses the dated deal even with an older contract first on the page', () => {
