@@ -282,3 +282,14 @@ export function possibleRosterSeasons(
   }
   return out;
 }
+
+/** A lower bound from games is exact only if transactions allow no extra seasons. */
+export function possibleSeasonCount(
+  history: readonly PlayerTransaction[],
+  played: readonly string[],
+  windows: Readonly<Record<string, SeasonWindow>>
+): number | null {
+  if (!Object.keys(windows).length || played.some((season) => !Object.hasOwn(windows, season))) return null;
+  const possible = possibleRosterSeasons(history, windows);
+  return possible === null ? null : new Set([...possible, ...played]).size;
+}

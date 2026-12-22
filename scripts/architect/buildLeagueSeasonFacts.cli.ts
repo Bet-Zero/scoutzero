@@ -5,7 +5,8 @@
  *   - the Salary Cap and the moratorium end, read from a downloaded copy of
  *     the league's official release (kept private: NBA source copies never go
  *     in this public repository; the file records its address and SHA-256);
- *   - each season's first regular-season game day, from the NBA's game log.
+ *   - each season's first game and completed seasons' last regular-season
+ *     game, from the NBA's game log.
  *
  *   NODE_USE_ENV_PROXY=1 npx tsx scripts/architect/buildLeagueSeasonFacts.cli.ts \
  *     <downloaded-release.html> <release-url> <published-date> <season> <output.json>
@@ -62,6 +63,9 @@ const facts = {
   moratoriumEndsAt: `${moratoriumDay}T12:00:00-04:00`,
   regularSeasonFirstDay: firstGameDays[season],
   firstGameDays,
+  lastGameDays: Object.fromEntries(
+    Object.entries(windows).filter(([key]) => key < season).map(([key, window]) => [key, window.last])
+  ),
   document: {
     provider: 'nba-communications',
     url,
