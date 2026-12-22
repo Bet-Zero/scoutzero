@@ -99,6 +99,7 @@ const refresh: SnapshotRefresh | undefined = args.includes('--refresh')
         asOf: now(),
         fetchPage,
         yearsOfServiceFile: json(`scripts/architect/data/nba-years-of-service-${dataDate}.json`),
+        gameDays: json(LEAGUE_SEASON_PATH),
         contractHistoryFile: json(`scripts/architect/data/nba-contract-history-${dataDate}.json`),
         nbaIdsCache: json('player-scrape/shared/nba_ids_cache.json'),
         june5Observations: (json(june5Path) as { observations: never[] }).observations,

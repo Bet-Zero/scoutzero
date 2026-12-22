@@ -992,7 +992,7 @@ export const TradeEditor = ({
             </button>
           </div>
         ) : null}
-        <div className="flex items-center justify-between border-b border-cockpit-edge pb-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cockpit-edge pb-2">
           <div className="flex items-center gap-3">
             <h2 className="text-lg font-black uppercase leading-tight tracking-wide">
               Trade Machine
@@ -1009,7 +1009,7 @@ export const TradeEditor = ({
               />
             ) : null}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <PrimaryButton
               onClick={() => void handleValidateTrade()}
               disabled={isPreparingGovernedPreview || simulation.busy}
@@ -1139,7 +1139,13 @@ export const TradeEditor = ({
                           item.text.endsWith(needsInputVerdict.text)));
                     return Boolean(item.teamName) || !duplicatesReadiness;
                   })
-                : verdictItems
+                : currentPreviewAuthority &&
+                    'error' in currentPreviewAuthority &&
+                    currentPreviewAuthority.error === 'DRAFT_REVIEW_BLOCKED'
+                  ? verdictItems.filter(
+                      (item) => item.text !== tradeReadiness.message
+                    )
+                  : verdictItems
             }
           />
         </div>

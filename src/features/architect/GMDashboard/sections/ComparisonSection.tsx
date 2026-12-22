@@ -234,10 +234,13 @@ function TradeExceptionChanges({
           </p>
           <ul className="text-cockpit-text-muted">
             {delta.entries.filter((entry) => entry.exceptionId === exceptionId)
-              .map(({ key, kind, amount, occurredAt }) => (
+              .map(({ key, kind, amount, usedAtCreation, occurredAt }) => (
                 <li key={key}>
                   {kind === 'created' ? 'Created' : 'Used'} {exceptionDollars.format(amount)}
                   {occurredAt && ` · ${occurredAt.slice(0, 10)}`}
+                  {usedAtCreation != null && (
+                    <div>Used in this trade {exceptionDollars.format(usedAtCreation)}</div>
+                  )}
                 </li>
               ))}
           </ul>

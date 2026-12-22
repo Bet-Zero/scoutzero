@@ -7,6 +7,7 @@
  */
 
 import { useCallback } from 'react';
+import { draftReviewMessages } from '../tradeMachine/verdictSummary';
 import { normalizeDraftSelectionTeamAliases } from '../utils/tradeContext/tradeContext.payloadNormalization';
 import { toSeasonKey } from '@/features/architect/utils/seasonFormat';
 import {
@@ -136,11 +137,7 @@ export function useTradeMachineValidation({
         return null;
       }
       if (
-        !activeTeams.some((slot) =>
-          (slot.entitlementsOut ?? []).some(
-            (asset) => Number(asset.round) === 1
-          )
-        ) &&
+        !activeTeams.some((slot) => (slot.entitlementsOut ?? []).length > 0) &&
         activeTeams.some(
           (slot) =>
             !Number.isFinite(slot.team.teamTotalSalary) ||
@@ -150,7 +147,7 @@ export function useTradeMachineValidation({
         return null;
       }
 
-      // A first-round proposal must still receive the validator's fail-closed
+      // A draft proposal must still receive the validator's fail-closed
       // verdict when salary books are missing. Do not turn that into a dead-end
       // "select two teams" response or substitute a payroll amount.
       // Final Tax Salary is normally unknown during the current season. It is
@@ -345,14 +342,16 @@ export function useTradeMachineValidation({
     ): 'insufficient' | 'started' => {
       const validationGeneration = validationGenerationRef.current + 1;
       validationGenerationRef.current = validationGeneration;
+      // Rechecking the same draft can read a newer checkpoint. Its earlier
+      // result and receipt must stop authorizing Apply as soon as we start.
+      setSnapshotValidationDetails(null);
+      setPreviewAuthority(null);
+      lastValidatedDraftKeyRef.current = null;
+      validatedAtRef.current = null;
       let previewContext = buildCurrentTradePreviewContext(
         governedSignAndTradeAuthority
       );
       if (!previewContext) {
-        setSnapshotValidationDetails(null);
-        setPreviewAuthority(null); // TM-1A / TM-3D: clear stale preview authority
-        lastValidatedDraftKeyRef.current = null;
-        validatedAtRef.current = null;
         setIsValidating(false);
         return 'insufficient';
       }
@@ -368,8 +367,8 @@ export function useTradeMachineValidation({
           let governedFixture = false;
           if (
             previewContext!.payload.tradeCtx?.worldId &&
-            previewContext!.payload.teams.some((t) =>
-              (t.entitlementsOut ?? []).some((e) => e.round === 1)
+            previewContext!.payload.teams.some(
+              (t) => (t.entitlementsOut ?? []).length > 0
             )
           ) {
             try {
@@ -381,17 +380,44 @@ export function useTradeMachineValidation({
                 previewContext!.seasonId
               );
               if (governed) {
-                previewContext = { ...previewContext!, ...governed };
-                governedFixture = true;
+                const { softwareFixture, ...context } = governed;
+                previewContext = { ...previewContext!, ...context };
+                governedFixture = softwareFixture;
               }
             } catch (error) {
               sourceError =
-                error instanceof Error
+                error instanceof Error && error.message.trim()
                   ? error.message
-                  : 'Saved-world draft inputs are unavailable.';
+                  : 'Draft inputs are unavailable. Please try again.';
             }
             if (validationGenerationRef.current !== validationGeneration)
               return;
+          }
+          if (sourceError) {
+            // The draft check stopped before preparing the reviewed snapshot.
+            // The initial UI estimate uses team slugs and cannot supply rules,
+            // destinations or a receipt for this failed review.
+            const messages = draftReviewMessages(sourceError);
+            setSnapshotValidationDetails({
+              summaryByTeamIndex: [],
+              teamResults: [],
+            });
+            setPreviewAuthority({
+              legal: false,
+              source: 'apply-preview',
+              reason: messages[0],
+              error: 'DRAFT_REVIEW_BLOCKED',
+              warnings: [],
+              violations: messages.map((message) => ({
+                message,
+                severity: 'error',
+                rule: 'draftReview',
+                code: 'DRAFT_REVIEW_BLOCKED',
+              })),
+            });
+            lastValidatedDraftKeyRef.current = currentDraftKey;
+            validatedAtRef.current = Date.now();
+            return;
           }
           const outcome = runValidation(previewContext!);
           if (outcome) {
@@ -407,7 +433,6 @@ export function useTradeMachineValidation({
                 ...(governedFixture
                   ? { dataClassification: 'software-fixture' as const }
                   : {}),
-                ...(sourceError ? { legal: false, reason: sourceError } : {}),
               });
               // Record the identity only after top-level preview authority was
               // constructed for this completed validation.

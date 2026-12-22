@@ -43,11 +43,14 @@ import {
   matchNbaId,
 } from './nbaYearsOfService';
 import {
+  NBA_MOVEMENT_COVERAGE_START,
   fetchExtensionAwards,
   fetchTeamSeasons,
   matchingSigning,
+  possibleSeasonCount,
   transactionsByPlayer,
   type MovementRow,
+  type SeasonWindow,
 } from './nbaContractHistory';
 import type { NbaContractHistoryFile } from './contractExtensionEvidence';
 import { newMovesSince, teamsTouchedBy, unreflectedMoves, type NewMove } from './nbaNewMoves';
@@ -557,6 +560,28 @@ export function nbaStatsSource(facts: Record<string, Partial<NbaPlayerFacts>> = 
 }
 export type NbaStatsSource = ReturnType<typeof nbaStatsSource>;
 
+type LeagueGameDays = {
+  firstGameDays: Record<string, string>;
+  lastGameDays?: Record<string, string>;
+};
+
+/** Missing even one season makes the transaction upper bound unusable. */
+function completedSeasonWindows(gameDays: LeagueGameDays | undefined, throughSeason: string) {
+  if (!gameDays?.firstGameDays || !gameDays.lastGameDays) return null;
+  const validDay = (day: string, year: number) =>
+    day?.startsWith(`${year}-`) && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day;
+  const windows: Record<string, SeasonWindow> = {};
+  const firstYear = Number(NBA_MOVEMENT_COVERAGE_START.slice(0, 4));
+  for (let year = firstYear; year <= Number(throughSeason.slice(0, 4)); year++) {
+    const season = `${year}-${String(year + 1).slice(2)}`;
+    const first = gameDays.firstGameDays[season];
+    const last = gameDays.lastGameDays[season];
+    if (!validDay(first, year) || !validDay(last, year + 1)) return null;
+    windows[season] = { first, last };
+  }
+  return windows[throughSeason] ? windows : null;
+}
+
 /**
  * Years of service for rostered players the years-of-service file lacks
  * (new to the league data since it was built), by the same one rule
@@ -570,6 +595,8 @@ export async function yearsOfServiceForNewPlayers({
   knownNbaIds,
   throughSeason,
   rows = [],
+  throughDate,
+  gameDays,
   stats = nbaStatsSource(),
 }: {
   financial: Json;
@@ -579,11 +606,26 @@ export async function yearsOfServiceForNewPlayers({
   throughSeason: string;
   /** The move feed: a new player's signing row names his NBA ID. */
   rows?: readonly MovementRow[];
+  throughDate?: string;
+  gameDays?: LeagueGameDays;
   stats?: NbaStatsSource;
 }): Promise<(YearsOfServiceRecord & { nbaId: number | null })[]> {
   const records: (YearsOfServiceRecord & { nbaId: number | null })[] = [];
   let index: Awaited<ReturnType<typeof loadNbaIndex>> | null | undefined;
   const draftSeasonYear = Number(throughSeason.slice(0, 4)) + 1;
+  const windows = completedSeasonWindows(gameDays, throughSeason);
+  // The transaction feed starts July 2015. A truncated feed cannot prove
+  // the absence of a prior contract, even for a player with no NBA games.
+  const moveDays = rows
+    .map((row) => row.TRANSACTION_DATE.slice(0, 10))
+    .filter((day) => throughDate && day <= throughDate);
+  const transactions =
+    windows && throughDate &&
+    moveDays.includes(NBA_MOVEMENT_COVERAGE_START) &&
+    moveDays.some((day) => day >= windows[throughSeason].last) &&
+    Object.values(windows).every(({ first, last }) => moveDays.some((day) => day >= first && day <= last))
+      ? transactionsByPlayer(rows, throughDate)
+      : null;
   for (const team of Object.values(financial.teams as Record<string, Json>)) {
     for (const player of (team.players as Doc[]) ?? []) {
       const playerId = String(player.id ?? player.playerId);
@@ -631,6 +673,9 @@ export async function yearsOfServiceForNewPlayers({
             : {
                 nbaSeasons: seasons.length,
                 salarySiteCount,
+                possibleSeasons: transactions && windows
+                  ? possibleSeasonCount(transactions.get(nbaId) ?? [], seasons, windows)
+                  : null,
                 draftedThisSeason: Number(String(draftYear ?? '').slice(0, 4)) === draftSeasonYear,
               }
         ),
@@ -789,6 +834,7 @@ export async function refreshFromMoves(args: {
   asOf: string;
   fetchPage: FetchPage;
   yearsOfServiceFile: { throughSeason: string; players: { playerId: string; nbaId?: number | null }[] };
+  gameDays?: LeagueGameDays;
   contractHistoryFile: NbaContractHistoryFile & { throughSeason?: string };
   nbaIdsCache: Record<string, string>;
   june5Observations: readonly Observation[];
@@ -853,6 +899,8 @@ export async function refreshFromMoves(args: {
     known: new Set(args.yearsOfServiceFile.players.map((record) => record.playerId)),
     knownNbaIds: args.nbaIdsCache,
     throughSeason: args.yearsOfServiceFile.throughSeason,
+    gameDays: args.gameDays,
+    throughDate: today,
     rows,
     stats,
   });

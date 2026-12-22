@@ -249,7 +249,7 @@ export const WorldEventsTimeline = ({
                 >
                   <span
                     data-testid={`team-history-row-${idx}`}
-                    className="block truncate text-sm font-bold text-white"
+                    className="block break-words text-sm font-bold text-white"
                   >
                     {entry.summary || 'History entry'}
                   </span>

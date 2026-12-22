@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { WaiveStretchTracker } from '@/features/architect/offseason/WaiveStretchTracker';
+import { getTeamTpeList } from '@/features/architect/utils/persistenceContracts/normalizeTeamTpe';
 import { ExceptionHistoryTracker } from '@/features/architect/capSheet/ExceptionHistoryTracker';
 import { DraftPickTracker } from '@/features/architect/offseason/DraftPickTracker';
 import {
@@ -81,7 +82,7 @@ const TimelineEntryCards = ({
             <div data-testid="team-history-event-summary" className="min-w-0">
               <span
                 data-testid={`team-history-row-${idx}`}
-                className="block truncate text-sm font-bold text-cockpit-text-primary"
+                className="block break-words text-sm font-bold text-cockpit-text-primary"
               >
                 {entry.summary || 'History entry'}
               </span>
@@ -365,7 +366,7 @@ export const TeamHistoryTab = ({
           </h2>
           <p
             data-testid="team-history-active-source-detail"
-            className="min-w-0 flex-1 truncate text-[11px] text-cockpit-text-muted"
+            className="min-w-0 flex-[1_1_12rem] text-[11px] text-cockpit-text-muted"
             title={timelineResolution.sourceDetail}
           >
             {timelineResolution.sourceDetail}
@@ -434,7 +435,7 @@ export const TeamHistoryTab = ({
         </section>
       )}
 
-      <div className="mt-2 grid min-h-0 flex-1 gap-2 overflow-hidden xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.85fr)]">
+      <div className="mt-2 grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-hidden xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.85fr)]">
         <section
           data-testid="team-history-section-timeline"
           className="flex min-h-0 flex-col rounded-lg border border-cockpit-edge bg-cockpit-void shadow-cockpit-slab"
@@ -544,6 +545,7 @@ export const TeamHistoryTab = ({
           >
             <ExceptionHistoryTracker
               exceptionHistory={teamCapSheet.exceptionHistory || []}
+              balances={getTeamTpeList(teamCapSheet, { includeUiAliases: false })}
               mleHistory={teamCapSheet.mleHistory || []}
             />
           </section>

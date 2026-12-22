@@ -430,7 +430,8 @@ Bird rights and amount follow the CBA instead of showing "Needs input"
 - teams in each of the last three seasons and transactions over them, from
   the NBA's records (`buildNbaHoldRights.cli.ts` ->
   `scripts/architect/data/nba-hold-rights-<date>.json`). Rights follow a team
-  through trades and waiver claims; signing from another team starts over;
+  through trades. A claim starts service with the claiming team. A fresh
+  signing after clearing waivers starts it over even with the same team.
 - last contract and salary: the June 5 contract release;
 - minimum and maximum salaries: the official 2026-27 minimum scale and the
   published cap.
@@ -441,6 +442,13 @@ and a hover note on the hold). The Estimated Average Player Salary is not
 published; a Full Bird hold whose amount depends on it stays "Needs input"
 (a figure of $15,163,000 appears on third-party sites but not in the NBA's
 release, so it is not used).
+
+The June 5 release predates option and qualifying offer decisions. For a
+prior minimum contract, a reviewed unrestricted expiry in the hold file can
+confirm that only one season took effect. Keep these sourced `reviewedExpiry`
+entries when rebuilding the NBA team and transaction facts. The publisher
+checks the contract, last NBA transaction and current team books. A missing
+decision or a conflicting hold stays "Needs input".
 
 Not built (hold stays "Needs input"): restricted free agents (their amount
 needs Qualifying Offer rules, CBA2-C01.7), players whose last contract was

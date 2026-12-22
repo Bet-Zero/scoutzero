@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   STARTING_WORLD_ID,
@@ -69,6 +70,26 @@ test('re-signing with the same team keeps the chain; signing from another team e
     }),
     ['2026:SAS:same-team', '2025:SAS:same-team', '2024:-']
   );
+});
+
+test('a waiver followed by a fresh same-team signing restarts Bird service', () => {
+  const earlier: HoldRightsPlayer = {
+    playerId: 'returning',
+    holdTeam: 'TOR',
+    nbaId: 9,
+    teamSeasons: { '2023-24': ['TOR'], '2024-25': ['TOR'], '2025-26': ['TOR'] },
+    transactions: [
+      {date: '2025-10-18', kind: 'signed', team: 'TOR'},
+      {date: '2025-10-16', kind: 'waived', team: 'TOR'},
+      {date: '2026-04-11', kind: 'converted-to-standard', team: 'TOR'},
+    ],
+  };
+  assert.deepEqual(credited(earlier), ['2026:TOR:same-team', '2025:-', '2024:-']);
+  assert.deepEqual(credited({...earlier, transactions: [
+    {date: '2024-10-16', kind: 'waived', team: 'TOR'},
+    {date: '2024-10-18', kind: 'claimed', team: 'TOR'},
+    {date: '2025-10-18', kind: 're-signed', team: 'TOR'},
+  ]}), ['2026:TOR:same-team', '2025:TOR:same-team', '2024:-']);
 });
 
 const terms = (overrides: Record<string, unknown>) => ({
@@ -154,4 +175,110 @@ test('builds a governed hold for a one-season minimum veteran; skips what it can
   assert.equal(projected.freeAgentAmount, 2_449_421);
   // A ledger that already names a World is left alone.
   assert.equal(withWorldRightsLedger(team as never, 'world-2'), team);
+});
+
+// Confirm the actual retained June contracts still match the later outcomes.
+// The current minimum schedule gives $2,185,116 at one year of service and
+// caps a prior-minimum hold at the two-year figure of $2,449,421 (C01.5).
+const data = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+const retained = data('server/assets/contract-source-releases/salaryswish-retained-2026-06-05-v1.json');
+const collected = data('scripts/architect/data/nba-hold-rights-2026-11-14.json');
+const service = data('scripts/architect/data/nba-years-of-service-2026-11-14.json');
+
+function expiryInput(playerId: string, amount: number) {
+  const fact: HoldRightsPlayer = structuredClone(
+    collected.players.find((row: HoldRightsPlayer) => row.playerId === playerId)
+  );
+  const years = service.players.find((row: {playerId: string}) => row.playerId === playerId);
+  const hold = {playerId, season: '2026-27', amount, isSigned: false, type: 'FA Cap Hold'};
+  const team = {capHolds: [hold], roster: [] as (string | {player_id: string})[]};
+  return {
+    financial: {seasonId: '2026-27', asOf: '2026-12-22', teams: {[fact.holdTeam]: team}},
+    june5Release: {records: structuredClone(
+      retained.records.filter((row: {playerId: string}) => row.playerId === playerId)
+    )},
+    holdRights: {throughDate: collected.throughDate, throughSeason: collected.throughSeason, players: [fact]},
+    yearsOfService: new Map<string, number>([[playerId, years.yearsOfService]]),
+    salaryCap: 164_961_000,
+  };
+}
+
+test('confirmed unrestricted expiries use the last actual minimum season and current service', () => {
+  for (const [team, playerId, salary, expected, birdType] of [
+    ['ATL', 'keaton_wallace', 2_296_274, 2_449_421, 'Early Bird'],
+    ['TOR', 'aj_lawson', 27_343, 2_449_421, 'Non-Bird'],
+    ['BOS', 'max_shulga', 212_145, 2_185_116, 'Non-Bird'],
+    ['SAC', 'killian_hayes', 444_658, 2_449_421, 'Non-Bird'],
+  ] as const) {
+    const args = expiryInput(playerId, expected);
+    const unchanged = structuredClone(args);
+    const result = buildStartingRights(args);
+    assert.deepEqual(args, unchanged);
+    assert.deepEqual(result.skipped, []);
+    const ledger = result.ledgers[team];
+    const event = ledger.events[0];
+    assert.ok(event.eventKind === 'rights-established');
+    assert.equal(event.priorContract.source.field, 'reviewedExpiry');
+    assert.equal(event.freeAgentStatus, 'UFA');
+    assert.equal(event.recordedAt.slice(0, 10), '2026-12-22');
+    assert.equal(event.amountRecords.find((row) => row.kind === 'prior-regular-salary')?.amount, salary);
+    const projected = projectRightsStateAsOf({
+      ledger, teamId: team, playerId, worldId: STARTING_WORLD_ID,
+      asOfDate: '2026-12-22', salaryCapYear: 2027,
+    });
+    assert.equal(projected.status, 'available', projected.reasons.join(' '));
+    assert.equal(projected.freeAgentAmount, expected);
+    assert.equal(projected.birdType, birdType);
+
+    delete args.holdRights.players[0].reviewedExpiry;
+    assert.equal(buildStartingRights(args).established.length, 0, 'a matching price is insufficient');
+  }
+});
+
+test('incomplete or contradictory evidence cannot resolve a hold', () => {
+  type Input = ReturnType<typeof expiryInput>;
+  const changes: Record<string, (input: Input) => void> = {
+    'earlier snapshot': ({financial}) => { financial.asOf = '2026-11-14'; },
+    'different contract': ({holdRights}) => { holdRights.players[0].reviewedExpiry!.finalSalary++; },
+    'wrong team': ({june5Release}) => { june5Release.records[0].teamId = 'ATL'; },
+    'later signing': ({holdRights}) => {
+      holdRights.players[0].transactions!.push({kind: 'signed', date: '2026-11-01', team: 'TOR'});
+    },
+    'two histories': ({june5Release}) => { june5Release.records.push(june5Release.records[0]); },
+    'active elsewhere': ({financial}) => {
+      financial.teams.TOR = {roster: [{player_id: 'max_shulga'}], capHolds: []};
+    },
+    'string roster elsewhere': ({financial}) => {
+      financial.teams.TOR = {roster: ['max_shulga'], capHolds: []};
+    },
+    'out-of-order signing': ({holdRights}) => {
+      holdRights.players[0].transactions!.unshift({kind: 'signed', date: '2026-11-01', team: 'TOR'});
+    },
+    'inactive hold': ({financial}) => { Object.assign(financial.teams.BOS.capHolds[0], {active: false}); },
+    'wrong hold amount': ({financial}) => { financial.teams.BOS.capHolds[0].amount++; },
+    'restricted hold': ({financial}) => { financial.teams.BOS.capHolds[0].type = 'RFA'; },
+    'not a minimum': ({june5Release}) => {
+      june5Release.records[0].resultingState.terms.signedUsing = 'Room Exception';
+    },
+    'decline date missing': ({holdRights}) => {
+      delete holdRights.players[0].reviewedExpiry!.teamOptionDeclineReportedOn;
+    },
+    'option exercised': ({june5Release}) => {
+      june5Release.records[0].resultingState.terms.salaries[1].optionUsed = true;
+    },
+    'guaranteed second year': ({june5Release}) => {
+      june5Release.records[0].resultingState.terms.salaries[1].guaranteedAmount = 1;
+    },
+    'no service': ({yearsOfService}) => { yearsOfService.clear(); },
+  };
+  for (const [reason, change] of Object.entries(changes)) {
+    const args = expiryInput('max_shulga', 2_185_116);
+    change(args);
+    assert.equal(buildStartingRights(args).established.length, 0, reason);
+  }
+  const rfa = expiryInput('keaton_wallace', 2_449_421);
+  rfa.holdRights.players[0].reviewedExpiry!.status = 'UFA (Decl. Opt.)';
+  assert.equal(buildStartingRights(rfa).established.length, 0);
+  const twoWay = expiryInput('wendell_moore_jr', 2_185_116);
+  assert.equal(buildStartingRights(twoWay).established.length, 0);
 });

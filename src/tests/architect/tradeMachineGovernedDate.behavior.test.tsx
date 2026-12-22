@@ -20,6 +20,11 @@ const harness = vi.hoisted(() => ({
   resolveEntitlementsForTeam: vi.fn(),
   buildTradeApplyPreparation: vi.fn(),
   getTradePreviewAuthority: vi.fn(),
+  prepareGovernedDraftWorldPreview: vi.fn(),
+}));
+
+vi.mock('@/features/architect/utils/governedDraftWorld.preview', () => ({
+  prepareGovernedDraftWorldPreview: harness.prepareGovernedDraftWorldPreview,
 }));
 
 vi.mock('@/features/architect/utils/worldTeamData', () => ({
@@ -550,6 +555,84 @@ describe('BZE-284 governed Trade Machine date forwarding', () => {
       expect.objectContaining({ legal: false })
     );
   });
+
+  it.each([
+    ['Draft right no longer held', ['Draft right no longer held']],
+    [
+      'Draft rules block this proposal: Stepien:connected-possession:LAL:0:unknown-2028/2029; connected-possession:LAL:1:unknown-2028/2029; Stepien:connected-possession:BOS:0:no-first-in-2030/2031',
+      [
+        'Stepien rule — LAL could be left without a first-round pick in both 2028 and 2029.',
+        'Stepien rule — BOS could be left without a first-round pick in both 2030 and 2031.',
+      ],
+    ],
+    ['', ['Draft inputs are unavailable. Please try again.']],
+  ] as const)(
+    'keeps the actual draft refusal and discards unrelated estimates for %s',
+    async (failure, expected) => {
+      const lastValidatedDraftKeyRef = { current: 'pick-trade' };
+      const validatedAtRef = { current: 1234 };
+      const setPreviewAuthority = vi.fn();
+      const setSnapshotValidationDetails = vi.fn();
+      const teams = (['LAL', 'BOS'] as const).map((code) => ({
+        team: buildGovernedTeam(code),
+        sends: [],
+        entitlementsOut:
+          code === 'LAL'
+            ? [
+                {
+                  entitlementId: 'lal-pick',
+                  round: failure.startsWith('Draft rules') ? 1 : 2,
+                  toTeamId: 'BOS',
+                },
+              ]
+            : [],
+      }));
+      // An optimistic first pass cannot stand in for a refused draft review.
+      harness.prepareGovernedDraftWorldPreview.mockRejectedValueOnce(
+        new Error(failure)
+      );
+      const { result } = renderHook(() =>
+        useTradeMachineValidation({
+          teams,
+          capProjections: null,
+          yearKey: 2027,
+          worldId: 'sandbox-local-g1',
+          worldAsOfDate: EXACT_EXPIRY,
+          forceTrade: false,
+          currentDraftKey: 'pick-trade',
+          setSnapshotValidationDetails,
+          setPreviewAuthority,
+          setIsValidating: vi.fn(),
+          lastValidatedDraftKeyRef,
+          validatedAtRef,
+          validationGenerationRef: { current: 0 },
+        })
+      );
+      expect(result.current.handleValidate()).toBe('started');
+      // A retry cannot reuse an earlier approval during the async check.
+      expect(lastValidatedDraftKeyRef.current).toBeNull();
+      expect(validatedAtRef.current).toBeNull();
+      expect(setPreviewAuthority).toHaveBeenLastCalledWith(null);
+      expect(setSnapshotValidationDetails).toHaveBeenLastCalledWith(null);
+      await waitFor(() =>
+        expect(setPreviewAuthority).toHaveBeenCalledWith(
+          expect.objectContaining({
+            legal: false,
+            reason: expected[0],
+            warnings: [],
+            violations: expected.map((message) =>
+              expect.objectContaining({ message })
+            ),
+          })
+        )
+      );
+      expect(setSnapshotValidationDetails).toHaveBeenLastCalledWith({
+        summaryByTeamIndex: [],
+        teamResults: [],
+      });
+      expect(harness.getTradePreviewAuthority).not.toHaveBeenCalled();
+    }
+  );
 
   it('recomputes Trade Team Card salary totals from the governed date', () => {
     const team = buildGovernedTeam('LAL');

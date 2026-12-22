@@ -102,6 +102,86 @@ describe('current-season Bird signing predicates (L03.18)', () => {
       ).join()
     ).toContain('needs prior-Team');
   });
+  it('uses a prior bonus only when both readings rule out a raise above 120%', () => {
+    const last = {
+      ...row('2025-26', 11_000_000),
+      incentives: {
+        likely: 1_000_000,
+        unlikely: 0,
+        criteriaEvidence: 'known' as const,
+      },
+    };
+    const history = (salary = last) => ({
+      historicalContracts: [
+        { terms: terms([salary]), effectiveAt: '2026-06-05' },
+      ],
+    });
+    // A regular salary of at least $10M is enough at $12M. A cent above
+    // requires the actual split. Neither reading changes the December bar.
+    expect(
+      signingTradeRestrictions(terms(), '2026-12-15', null, history())
+    ).toEqual([]);
+    expect(
+      signingTradeRestrictions(terms(), '2026-12-14', null, history()).join()
+    ).toContain('L03.17');
+    const higher = terms([row('2026-27', 12_000_000.01)]);
+    expect(
+      signingTradeRestrictions(higher, '2026-12-15', null, history()).join()
+    ).toContain('L03.18');
+    expect(
+      signingTradeRestrictions(higher, '2027-01-15', null, history())
+    ).toEqual([]);
+    for (const invalid of [
+      { ...last, capHit: 9_000_000 },
+      { ...last, tradeBonus: 2_000_000 },
+      { ...last, incentives: { ...last.incentives, likely: -1 } },
+      { ...last, incentives: { ...last.incentives, likely: 12_000_000 } },
+    ]) {
+      expect(
+        signingTradeRestrictions(
+          terms(),
+          '2026-12-22',
+          null,
+          history(invalid)
+        ).join()
+      ).toContain('conflicts');
+    }
+    const newRow = {
+      ...row('2026-27', 12_000_000),
+      incentives: last.incentives,
+    };
+    expect(
+      signingTradeRestrictions(
+        terms([newRow]),
+        '2026-12-22',
+        null,
+        history()
+      ).join()
+    ).toContain('L03.18');
+    expect(
+      signingTradeRestrictions(terms(), '2026-12-22', null, {
+        ...history(),
+        relatedContracts: [terms([last]), prior(9_000_000)],
+      }).join()
+    ).toContain('conflicts');
+    const conflicting = basisEvidence({
+      signingEligibility: signingFacts({ priorSeasonRegularSalary: 8_000_000 }),
+    });
+    // A malformed envelope must not erase an adverse signing fact.
+    for (const retained of [
+      conflicting,
+      { ...conflicting, earnedBaseCompensation: undefined },
+    ]) {
+      expect(
+        signingTradeRestrictions(
+          { ...terms(), tradeSalaryBasisEvidence: retained },
+          '2026-12-22',
+          null,
+          history()
+        ).join()
+      ).toContain('conflicts');
+    }
+  });
   it('applies the special bar only when its retained cap and prior-team predicates require it', () => {
     const contract = {
       ...terms([row('2026-27', 13_000_000)]),
