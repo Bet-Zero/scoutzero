@@ -105,6 +105,14 @@ describe('Bird re-sign limits', () => {
     expect(reasons(resolve(1, Array(5).fill(5_000_000)))[0]).toMatch(/at most 4 seasons/);
   });
 
+  it('keeps the minimum of two non-option seasons specific to Early Bird', () => {
+    // General option eligibility is checked separately from the Bird terms.
+    for (const seasons of [1, 3]) {
+      const result = resolve(seasons, [5_000_000], { options: { 0: 'PO' } });
+      expect(reasons(result).join(' ')).not.toMatch(/Early Bird/);
+    }
+  });
+
   it('refuses below the minimum, misplaced options and bonuses', () => {
     expect(reasons(resolve(3, [1_000_000]))[0]).toMatch(/below his minimum/);
     expect(reasons(resolve(3, [5_000_000, 5_000_000, 5_000_000], { options: { 1: 'TO' } }))[0]).toMatch(

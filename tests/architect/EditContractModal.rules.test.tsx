@@ -585,7 +585,11 @@ describe('EditContractModal — explicit sign/resign callbacks', () => {
 describe('Re-sign terms from the active team’s rights history', () => {
   afterEach(() => cleanup());
 
-  function open(qualifiedSeasons: number, worldId = RIGHTS_FIXTURE_WORLD_ID) {
+  function open(
+    qualifiedSeasons: number,
+    worldId = RIGHTS_FIXTURE_WORLD_ID,
+    asOfDate: string | null = RIGHTS_FIXTURE_AS_OF_DATE
+  ) {
     const onResign = vi.fn();
     render(
       <EditContractModal
@@ -608,7 +612,7 @@ describe('Re-sign terms from the active team’s rights history', () => {
           ),
         }}
         currentYear={2027}
-        worldAsOfDate={RIGHTS_FIXTURE_AS_OF_DATE}
+        worldAsOfDate={asOfDate}
         actionContext="freeAgent"
         onResign={onResign}
       />
@@ -677,6 +681,15 @@ describe('Re-sign terms from the active team’s rights history', () => {
     expect(confirm).toBeDisabled();
     enter(3, '3599999');
     expect(confirm).toBeDisabled();
+  });
+
+  it('keeps generic limits hidden until the World date is known', () => {
+    open(1, RIGHTS_FIXTURE_WORLD_ID, null);
+    expect(
+      screen.getByTestId('edit-contract-confirm-action-button')
+    ).toBeDisabled();
+    expect(screen.queryByText(/Raises up to/)).toBeNull();
+    expect(screen.getAllByText(/World date needed/i).length).toBeGreaterThan(0);
   });
 
   it('does not offer Full Bird terms from another World’s record', () => {

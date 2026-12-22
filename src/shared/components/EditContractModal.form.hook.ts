@@ -156,13 +156,13 @@ export const useEditContractModalForm = ({
       capSettings ?? undefined,
       selectedException
     );
-    if (!ordinarySigningDate) return guardrails;
-    if (
-      selectedAction === 'resign' &&
-      worldId &&
-      worldAsOfDate &&
-      isBirdRightsLabel(selectedException)
-    ) {
+    if (selectedAction === 'resign' && worldId && isBirdRightsLabel(selectedException)) {
+      if (!ordinarySigningDate || !worldAsOfDate) {
+        return {
+          ...guardrails,
+          signingBlockReason: 'World date needed to check re-signing rights.',
+        };
+      }
       const result = resolveBirdResignLimits({
         ledger: ordinaryExceptionTeam?.rightsLedger,
         worldId,
@@ -195,6 +195,7 @@ export const useEditContractModalForm = ({
           : null,
       };
     }
+    if (!ordinarySigningDate) return guardrails;
     const exception = resolveOrdinaryExceptionSigningProration(
       ordinaryExceptionTeam,
       selectedException,

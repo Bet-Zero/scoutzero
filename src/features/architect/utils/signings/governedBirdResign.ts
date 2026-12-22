@@ -289,7 +289,7 @@ export function resolveGovernedBirdResign({
   if (rows.length > maxYears) {
     reasons.push(`A ${birdType} re-sign can cover at most ${maxYears} seasons.`);
   }
-  if (nonOptionSeasons < minYears) {
+  if (birdType === 'Early Bird' && nonOptionSeasons < minYears) {
     reasons.push('An Early Bird re-sign must cover at least two seasons, not counting an option year.');
   }
 
