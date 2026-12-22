@@ -20,6 +20,11 @@ const harness = vi.hoisted(() => ({
   resolveEntitlementsForTeam: vi.fn(),
   buildTradeApplyPreparation: vi.fn(),
   getTradePreviewAuthority: vi.fn(),
+  prepareGovernedDraftWorldPreview: vi.fn(),
+}));
+
+vi.mock('@/features/architect/utils/governedDraftWorld.preview', () => ({
+  prepareGovernedDraftWorldPreview: harness.prepareGovernedDraftWorldPreview,
 }));
 
 vi.mock('@/features/architect/utils/worldTeamData', () => ({
@@ -549,6 +554,42 @@ describe('BZE-284 governed Trade Machine date forwarding', () => {
     expect(setPreviewAuthority).toHaveBeenCalledWith(
       expect.objectContaining({ legal: false })
     );
+  });
+
+  it('checks a second-round-only proposal against the same draft source as Apply', async () => {
+    const setPreviewAuthority = vi.fn();
+    const teams = (['LAL', 'BOS'] as const).map((code) => ({
+      team: buildGovernedTeam(code),
+      sends: [],
+      entitlementsOut: code === 'LAL'
+        ? [{ entitlementId: 'lal-second', round: 2, toTeamId: 'BOS' }]
+        : [],
+    }));
+    // An optimistic first pass cannot stand in for a refused draft review.
+    harness.prepareGovernedDraftWorldPreview.mockRejectedValueOnce(
+      new Error('Draft right no longer held')
+    );
+    const { result } = renderHook(() =>
+      useTradeMachineValidation({
+        teams,
+        capProjections: null,
+        yearKey: 2027,
+        worldId: 'sandbox-local-g1',
+        worldAsOfDate: EXACT_EXPIRY,
+        forceTrade: false,
+        currentDraftKey: 'second-round',
+        setSnapshotValidationDetails: vi.fn(),
+        setPreviewAuthority,
+        setIsValidating: vi.fn(),
+        lastValidatedDraftKeyRef: { current: null },
+        validatedAtRef: { current: null },
+        validationGenerationRef: { current: 0 },
+      })
+    );
+    expect(result.current.handleValidate()).toBe('started');
+    await waitFor(() => expect(setPreviewAuthority).toHaveBeenCalledWith(
+      expect.objectContaining({ legal: false, reason: 'Draft right no longer held' })
+    ));
   });
 
   it('recomputes Trade Team Card salary totals from the governed date', () => {
