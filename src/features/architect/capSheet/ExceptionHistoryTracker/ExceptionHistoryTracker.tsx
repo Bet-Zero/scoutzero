@@ -63,8 +63,8 @@ function HistoryCell({
   children: React.ReactNode;
 }) {
   return (
-    <td className="block break-words py-1 lg:table-cell lg:p-2">
-      <span className="block text-[10px] uppercase text-cockpit-text-muted lg:hidden">
+    <td className="block break-words py-1 [@container(min-width:34rem)]:table-cell [@container(min-width:34rem)]:p-2">
+      <span className="block text-[10px] uppercase text-cockpit-text-muted [@container(min-width:34rem)]:hidden">
         {label}
       </span>
       {children}
@@ -136,9 +136,9 @@ export const ExceptionHistoryTracker = ({
     return (
       <table
         data-testid="team-history-tpe-table"
-        className="block w-full text-sm bg-cockpit-raised border border-cockpit-edge rounded-md lg:table"
+        className="block w-full text-sm bg-cockpit-raised border border-cockpit-edge rounded-md [@container(min-width:34rem)]:table"
       >
-        <thead className="hidden lg:table-header-group">
+        <thead className="hidden [@container(min-width:34rem)]:table-header-group">
           <tr>
             <th className="p-2 text-left">Date</th>
             <th className="p-2 text-left">Action</th>
@@ -147,12 +147,12 @@ export const ExceptionHistoryTracker = ({
             <th className="p-2 text-left">Expires</th>
           </tr>
         </thead>
-        <tbody className="block lg:table-row-group">
+        <tbody className="block [@container(min-width:34rem)]:table-row-group">
           {rows.map((entry, idx) => (
             <tr
               key={entry.id || idx}
               data-testid={`team-history-tpe-row-${idx}`}
-              className="block px-2 py-1 odd:bg-cockpit-slab lg:table-row"
+              className="block px-2 py-1 odd:bg-cockpit-slab [@container(min-width:34rem)]:table-row"
             >
               <HistoryCell label="Date">{entry.date}</HistoryCell>
               <HistoryCell label="Action">{entry.action}</HistoryCell>
@@ -185,9 +185,9 @@ export const ExceptionHistoryTracker = ({
     return (
       <table
         data-testid="team-history-mle-table"
-        className="block w-full text-sm bg-cockpit-raised border border-cockpit-edge rounded-md lg:table"
+        className="block w-full text-sm bg-cockpit-raised border border-cockpit-edge rounded-md [@container(min-width:34rem)]:table"
       >
-        <thead className="hidden lg:table-header-group">
+        <thead className="hidden [@container(min-width:34rem)]:table-header-group">
           <tr>
             <th className="p-2 text-left">Year</th>
             <th className="p-2 text-left">Total</th>
@@ -196,12 +196,12 @@ export const ExceptionHistoryTracker = ({
             <th className="p-2 text-left">Notes</th>
           </tr>
         </thead>
-        <tbody className="block lg:table-row-group">
+        <tbody className="block [@container(min-width:34rem)]:table-row-group">
           {mleHistory.map((mle, idx) => (
             <tr
               key={mle.id || idx}
               data-testid={`team-history-mle-row-${idx}`}
-              className="block px-2 py-1 odd:bg-cockpit-slab lg:table-row"
+              className="block px-2 py-1 odd:bg-cockpit-slab [@container(min-width:34rem)]:table-row"
             >
               <HistoryCell label="Year">{mle.year || '—'}</HistoryCell>
               <HistoryCell label="Total">
@@ -222,7 +222,7 @@ export const ExceptionHistoryTracker = ({
   };
 
   return (
-    <div className="text-white">
+    <div className="text-white [container-type:inline-size]">
       <h3 className="text-lg font-semibold mb-2">Trade Exception Activity</h3>
       {renderTPEHistory()}
 
