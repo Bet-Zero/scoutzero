@@ -121,6 +121,7 @@ async function checkPublishedBooks() {
   assert.equal((await fetch(site + '/api/architect/world')).status, 405);
   console.log('The previous public snapshot retained its original payroll and the World endpoint is present.');
   console.log('Published snapshot matches manifest, current salary books, four cap holds and seven unique draft interests', pin.startId);
+  return amounts;
 }
 
 it.runIf(hosted)('checks the current public data', checkPublishedBooks, 90000);
@@ -292,6 +293,13 @@ async function checkProductionGuest() {
     const was = await visit('WAS','Matas Buzelis');
     assert(was.includes('$194,586,763') && !/Khris Middleton/i.test(was),'Washington payroll and reload');
     await visit('CHI','Khris Middleton');
+    for(const tab of ['Team History','Compare','Guide']){
+      await page.getByRole('tab',{name:tab,exact:true}).click();
+      await page.waitForTimeout(1100);
+      const changed=await page.locator('body').innerText();
+      console.log('AFTER TRADE',tab,'players',/Middleton|Buzelis/i.test(changed),'pick year',/2028/.test(changed),'salary change',/124,248|124.2K/i.test(changed),'raw fields',/capTotalDelta|draftAssetDelta|exceptionDelta|eventId|view model/.test(changed),'missing',/needs input/i.test(changed));
+    }
+    await visit('CHI','Khris Middleton');
     await open();
     await picks('CHI');
     await first('CHI',2029).waitFor();
@@ -320,3 +328,93 @@ async function checkProductionGuest() {
 }
 
 it.runIf(hosted)('checks a disposable guest Sandbox on the normal site', checkProductionGuest, 660000);
+
+it.runIf(hosted)('walks every team page on desktop and phone', async () => {
+  const browser = await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+  try{
+    const page = await browser.newPage({viewport:{width:1280,height:720}});
+    page.setDefaultTimeout(75000);
+    const errors:string[]=[];
+    page.on('pageerror', e=>errors.push(e.name));
+    await page.goto(site+'/gm',{waitUntil:'domcontentloaded'});
+    await page.getByText(/30 of 30 team snapshots loaded/i).first().waitFor();
+    const rows=await page.locator('[data-testid^=league-view-team-row]').allInnerTexts();
+    console.log('League on a first visit',rows.length,'estimated',rows.filter(r=>/Team \(est\.\)/i.test(r)).length,'missing',rows.filter(r=>/needs input/i.test(r)).length);
+    await page.goto(site+'/gm/SAS',{waitUntil:'domcontentloaded'});
+    await page.getByTestId('cockpit-status-total-cap-value').waitFor();
+    async function inspect(name:string){
+      for(const width of [1280,390]){
+        await page.setViewportSize({width,height:width===390?844:720});
+        await page.waitForTimeout(450);
+        const body=await page.locator('body').innerText();
+        const findings:Record<string,RegExp>={
+          needsInput:/needs input/i, rawField:/capTotalDelta|draftAssetDelta|exceptionDelta|eventId|view model/,
+          wrongWorld:/committed world|active world\s+saved world\s+sandbox/i, noWarnings:/No warnings observed/i,
+          rawSeason:/season 2027\b/i, noPicks:/pick inventory is not available/i,
+          deferred:/deferred \/ unavailable/i, noAmount:/TAX SALARY\s+Measured/i, capEstimate:/est\. team salary/i,
+          invalid:/NaN|\bundefined\b|\[object Object\]|source\/version/i,
+          conflict:/salary books need|league read failed/i
+        };
+        const flags=Object.entries(findings).filter(([,re])=>re.test(body)).map(([label])=>label);
+        const hidden=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);
+        console.log('PUBLIC PAGE',name,width,'flags',flags.join(','),'page overflow',hidden);
+        assert(!flags.includes('invalid')&&!flags.includes('conflict'));
+      }
+      await page.setViewportSize({width:1280,height:720});
+    }
+    const tab=async (name:string)=>page.getByRole('tab',{name,exact:true}).click();
+    for(const name of ['Roster','Cap Sheet','Free Agency','Team History','Compare','Guide','Full Cap Table','Trade Machine']){
+      await tab(name);
+      if(name==='Free Agency')await page.getByPlaceholder('Search name, team, or position...').waitFor();
+      if(name==='Trade Machine')await page.getByTestId('trade-team-card-SAS').waitFor();
+      await inspect(name);
+      if(name==='Trade Machine'){
+        const text=await page.getByTestId('trade-team-card-SAS').innerText();
+        console.log('Trade card labels estimates',/est\. team salary|estimated team salary/i.test(text),'shows tax room',/tax room/i.test(text));
+      }
+    }
+    await page.getByTestId('trade-overlay-close').click();
+    await page.getByTestId('cockpit-world-menu-trigger').click();
+    await inspect('World menu');
+    assert.deepEqual(errors,[]);
+  } finally {await browser.close()}
+},360000);
+
+it.runIf(hosted)('checks all 30 live cap tables',async()=>{
+  const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:720}});
+    page.setDefaultTimeout(75000);
+    const totals = await checkPublishedBooks();
+    for (const [code, total] of Object.entries(totals)) {
+      await page.goto(site + '/gm/' + code, {waitUntil:'domcontentloaded'});
+      const cell = page.locator('[data-salary-cap-year="2027"][data-testid^="cap-sheet-full-total-cell"]').first();
+      await cell.waitFor();
+      const current = await cell.innerText();
+      assert(current.includes('$'+total.toLocaleString('en-US')), code + ' total ' + current);
+      const estimate = ['SAS','UTA','CHA','DET'].includes(code);
+      assert.equal(/estimated/i.test(current),estimate,code);
+      const strip = page.getByTestId('cockpit-team-status-strip');
+      const labels = await strip.innerText();
+      assert(!/needs input|apr 11|salary books need/i.test(labels), code + ' header');
+      assert.equal(/est\. team salary/i.test(labels),estimate,code);
+      assert.match(labels,/est\. tax room/i);
+      const space = (d:number) => (d<0?'−':'')+'$'+
+        (Math.abs(d)>=1e6 ? (Math.abs(d)/1e6).toFixed(1)+'M' : (Math.abs(d)/1e3).toFixed(1)+'K');
+      assert.equal(await page.getByTestId('cockpit-status-cap-space-value').innerText(), space(164961000-total),code);
+      assert.equal(await page.getByTestId('cockpit-status-tax-salary-value').innerText(), space(200428000-total),code);
+      assert.equal(await strip.getAttribute('data-tax-salary'),null);
+      const warning = page.getByTestId('cap-sheet-full-rights-totals-incomplete');
+      assert.equal(await warning.count(),estimate ? 1 : 0,code);
+      if(estimate) assert.match(await warning.innerText(),/reported cap hold.*\$/);
+      for (const option of await page.locator('[data-action-exposure-classification="Needs input"]').all()) {
+        assert.doesNotMatch(await option.innerText(), /needs input/i);
+        assert.match(await option.innerText(), /\$/);
+        assert.match(await option.getAttribute('title') ?? '',/decision unavailable/);
+      }
+      assert((await strip.evaluate(el=>Array.from(el.querySelectorAll('.truncate')).every(d=>d.scrollWidth<=d.clientWidth+1))),code+' header fits');
+      console.log('Live cap table OK',code,estimate?'estimated':'confirmed');
+    }
+
+  } finally {await browser.close()}
+}, 750000);
