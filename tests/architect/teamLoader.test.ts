@@ -7,12 +7,12 @@
  * @file tests/architect/teamLoader.test.js
  */
 
+import { getSigningHoldTeam } from '@/features/architect/utils/mutationPipeline.read.stateLoader.lineage';
 import { createHash } from 'node:crypto';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import {
   getTeam,
   getLeague,
-  getSigningHoldTeam,
   getPlayer,
   mergePlayerOverride,
 } from '@/features/architect/utils/teamLoader';
@@ -494,6 +494,7 @@ describe('Team Loader', () => {
       seedWorldMetadata(worldId, createMockWorld({
         worldId,
         parentWorldId,
+        currentSeason: '2026-27',
         simulationFinancialBaseline: { asOf, publicStart },
       }));
     }
@@ -542,6 +543,7 @@ describe('Team Loader', () => {
             MIL: { capHolds: [
               { playerId: 'fresh_agent', season: '2026-27', active: false },
               { playerId: 'fresh_agent', season: '2026-27', isSigned: true },
+              { playerId: 'fresh_agent', season: '2027-28' },
             ] },
           },
         },
@@ -564,8 +566,7 @@ describe('Team Loader', () => {
           playerId: 'fresh_agent', bio: { yearsOfService: 2 },
         });
         await expect(getPlayer('published', 'LAL', 'lebron_james')).rejects.toThrow('this World');
-        expect(await getSigningHoldTeam('published', 'fresh_agent', '2026-27')).toBe('PHX');
-        expect(await getSigningHoldTeam('published', 'fresh_agent', '2027-28')).toBeNull();
+        expect(await getSigningHoldTeam('published', 'fresh_agent')).toBe('PHX');
         expect(fetchStart).toHaveBeenCalledTimes(1);
         expect(fetchStart).toHaveBeenCalledWith(
           `/api/architect/sandbox-start?snapshot=${snapshotId}`, { cache: 'force-cache' }

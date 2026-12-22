@@ -12,7 +12,6 @@ import { readArchitectString } from '@/features/architect/utils/architectFiresto
 import { readWorldDoc } from '@/features/architect/workspace/workspaceRegistry';
 import {
   getTeam,
-  getSigningHoldTeam,
   getPlayer,
   getLeague,
 } from '@/features/architect/utils/teamLoader';
@@ -82,6 +81,7 @@ import {
   getSnapshotRosterMembership,
   getSnapshotPlayersMembership,
   getSnapshotCapHoldMembership,
+  getSigningHoldTeam,
 } from './mutationPipeline.read.stateLoader.lineage';
 
 import type {
@@ -1128,20 +1128,18 @@ export async function loadStateForMutation(
       const homeTeamCode =
         player.teamCode ||
         readArchitectString(player.contract?.signingTeam) ||
-        (team.season
-          ? await getSigningHoldTeam(worldId, playerId, team.season)
-          : null);
+        (await getSigningHoldTeam(worldId, playerId));
       let homeTeam = null;
       let signingPriorTeamSnapshot = null;
       if (homeTeamCode && homeTeamCode !== teamCode) {
-        const [loadedHomeTeam, priorSnapshots] = await Promise.all([
-          getTeam(worldId, homeTeamCode),
-          loadGovernedPlayerOperationSnapshotReceipts({
-            worldId,
-            teamCode: String(homeTeamCode),
-            playerId: String(playerId),
-          }),
-        ]);
+        // Capture the commit precondition first, as for the signing team.
+        // A concurrent edit after this point must stop the entire signing.
+        const priorSnapshots = await loadGovernedPlayerOperationSnapshotReceipts({
+          worldId,
+          teamCode: homeTeamCode,
+          playerId: String(playerId),
+        });
+        const loadedHomeTeam = await getTeam(worldId, homeTeamCode);
         homeTeam = toCurrentStateTeam(
           loadedHomeTeam as MutationCurrentStateOfferSheetTeamIngress | null,
           'offerSheetMirror',

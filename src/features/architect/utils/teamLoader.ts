@@ -16,11 +16,9 @@
 import { readDraftSourceForWorld } from '@/features/architect/utils/entitlements/draftSourceBaseline';
 import {
   worldStartPin,
-  loadWorldStart,
   loadWorldStartingFreeAgents,
   type WorldStartPin,
 } from '@/features/architect/workspace/sandboxStart';
-import { isSigningCapHold } from '@/features/architect/utils/capHolds';
 import { SANDBOX_FREE_AGENTS } from '@/features/architect/workspace/sandboxFreeAgentPool';
 import {
   sandboxCollection,
@@ -462,41 +460,6 @@ async function getSnapshotPlayer(
     readPlayerDoc(carried, playerId, `architect_worlds/${worldId}/${teamPath}`),
     override
   );
-}
-
-/**
- * A pool player's last-team label is not rights evidence. Locate the hold on
- * the books. For saved Worlds the starting data only identifies a candidate;
- * the signing re-reads that team and checks its live hold inside the move.
- */
-export async function getSigningHoldTeam(
-  worldId: string,
-  playerId: string,
-  season: string
-): Promise<string | null> {
-  const sandbox = sandboxStoreForScope(worldId);
-  const holds = (team: UnknownRecord) =>
-    Array.isArray(team.capHolds) &&
-    team.capHolds.some((row) => isSigningCapHold(row, playerId, season));
-  let teams: string[];
-  if (sandbox) {
-    teams = (await sandbox.list('teams'))
-      .filter(({ data }) => holds(data))
-      .map(({ id }) => id);
-  } else {
-    const pin = worldStartPin(await getWorldMetadata(worldId));
-    if (!pin) return null;
-    const start = await loadWorldStart(pin);
-    teams = Object.entries(start.simulation.teams)
-      .filter(([, team]) => holds(team))
-      .map(([id]) => id);
-  }
-  if (teams.length > 1) {
-    throw new Error(
-      'Multiple teams carry this player’s cap hold. Check the rights before signing.'
-    );
-  }
-  return teams[0] ?? null;
 }
 
 /**

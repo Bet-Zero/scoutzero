@@ -859,7 +859,7 @@ export function computeSigningResult({
   // Remove cap hold if player had one
   if (updatedTeam.capHolds) {
     updatedTeam.capHolds = updatedTeam.capHolds.filter(
-      (hold) => !isSigningCapHold(hold, playerId, seasonId)
+      (hold) => hold.playerId !== playerId
     );
   }
 

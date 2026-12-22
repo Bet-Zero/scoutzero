@@ -90,6 +90,34 @@ function sign(
   });
 }
 
+async function portlandTrade(scopeId: string) {
+  const team = (code: string) => getTeam(scopeId, code);
+  const roster: Record<string, Row[]> = {
+    POR: (await team('POR')).players ?? [],
+    CHA: (await team('CHA')).players ?? [],
+  };
+  const send = (code: string, playerIds: readonly string[], to: string) => ({
+    teamCode: code,
+    sends: playerIds.map((id) => ({ ...(roster[code] ?? []).find((p) => p.id === id), playerId: id, tradeTo: to })),
+    entitlementsOut: [],
+    salaryMatchingElection: createEmptyTradeSalaryMatchingElection('EXPANDED_TPE'),
+  });
+  const trade = (teams: unknown[], op: string) =>
+    applyWorldMutation({
+      userId: 'anonymous-visitor',
+      worldId: scopeId,
+      seasonId: '2026-27',
+      mutationType: 'executeTrade',
+      operationId: op,
+      payload: {
+        asOfDate: '2026-11-14',
+        tradeCtx: { worldId: scopeId, seasonId: '2026-27', source: 'tradeMachine', asOfDate: '2026-11-14', yearKey: '2026-27' },
+        teams,
+      },
+    } as never);
+  return { trade, send };
+}
+
 describe('free-agent signings in the Sandbox', { timeout: 120_000 }, () => {
   it('signs a free agent with the Mid-Level Exception and takes him off the pool', async () => {
     const store = await openReal();
@@ -128,6 +156,14 @@ describe('free-agent signings in the Sandbox', { timeout: 120_000 }, () => {
     let store = await open();
     // The pool's last-team label says MIL, but PHX actually carries this hold.
     const team = async (code: string) => getTeam(store.scopeId, code);
+    // First save a roster change. Its new team document can omit season.
+    const { trade, send } = await portlandTrade(store.scopeId);
+    const swapped = await trade([
+      send('POR', ['sidy_cissoko'], 'CHA'),
+      send('CHA', ['ryan_kalkbrenner'], 'POR'),
+    ], 'trade_before_signing');
+    expect(swapped.error ?? null).toBeNull();
+    store = await open();
     const before = await team('PHX');
     const other = await team('MIL');
     const salary = (snapshot: typeof before) =>
@@ -147,7 +183,7 @@ describe('free-agent signings in the Sandbox', { timeout: 120_000 }, () => {
     expect(holds(after)).toEqual(holds(before).filter((row) => row.playerId !== playerId));
     expect(salary(await team('MIL'))).toBe(salary(other));
     expect((await team('POR')).roster).toContain(playerId);
-    expect(store.version.revision).toBe(1);
+    expect(store.version.revision).toBe(2);
   });
 
   it('survives reload and chains with a trade', async () => {
@@ -172,29 +208,7 @@ describe('free-agent signings in the Sandbox', { timeout: 120_000 }, () => {
 
     // Chained trade. A newly signed free agent cannot be traded until the
     // later of three months and December 15 (CBA2-L03.17)...
-    const roster: Record<string, Row[]> = {
-      POR: (await team('POR')).players as Row[],
-      CHA: (await team('CHA')).players as Row[],
-    };
-    const send = (code: string, playerIds: readonly string[], to: string) => ({
-      teamCode: code,
-      sends: playerIds.map((id) => ({ ...(roster[code] ?? []).find((p) => p.id === id), playerId: id, tradeTo: to })),
-      entitlementsOut: [],
-      salaryMatchingElection: createEmptyTradeSalaryMatchingElection('EXPANDED_TPE'),
-    });
-    const trade = (teams: unknown[], op: string) =>
-      applyWorldMutation({
-        userId: 'anonymous-visitor',
-        worldId: store.scopeId,
-        seasonId: '2026-27',
-        mutationType: 'executeTrade',
-        operationId: op,
-        payload: {
-          asOfDate: '2026-11-14',
-          tradeCtx: { worldId: store.scopeId, seasonId: '2026-27', source: 'tradeMachine', asOfDate: '2026-11-14', yearKey: '2026-27' },
-          teams,
-        },
-      } as never);
+    const { trade, send } = await portlandTrade(store.scopeId);
     const withHoliday = await trade(
       [send('POR', ['sidy_cissoko', 'aaron_holiday'], 'CHA'), send('CHA', ['ryan_kalkbrenner'], 'POR')],
       'trade_with_holiday'
