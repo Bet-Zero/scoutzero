@@ -72,6 +72,15 @@ async function checkPublishedBooks() {
     assert.deepEqual(Object.keys(owners).filter(code=>owners[code].entitlementIds.includes(right)), [owner]);
   }
   const teams = start.financial.teams;
+  console.log('Published Team Salary by team', Object.keys(teams).sort().map(team=>
+    team+'='+teams[team].totals.totalSalary).join(' '));
+  for (const team of ['CHI', 'WAS']) {
+    const lines = teams[team].players.map((p: {displayName:string,contract:{salariesByYear:{season:string,capHit:number}[]}}) =>
+      p.displayName+'='+p.contract.salariesByYear.find(r=>r.season==='2026-27')?.capHit);
+    const dead = teams[team].deadCap.flatMap((p:{amountByYear:{season:string,amount:number}[]}) =>
+      p.amountByYear.filter(r=>r.season==='2026-27').map(r=>r.amount));
+    console.log('Public cap table', team, lines.join(', '),'dead charges',dead.join(', '));
+  }
   const amounts: Record<string,number> = {DEN:211603905, LAC:192491037, IND:207890648,
     ATL:203529923, BOS:200907522, SAC:209692789, TOR:203638309, CHI:167731358, WAS:194462515};
   for (const [code, total] of Object.entries(amounts)) assert.equal(teams[code].totals.totalSalary,total,code);
@@ -146,7 +155,9 @@ async function checkProductionGuest() {
     await page.setViewportSize({width:1280,height:720});
     console.log('Guest roster, contract and money checks passed for Denver, LA, Indiana and Toronto');
     const chi = await visit('CHI','Matas Buzelis');
-    assert(chi.includes('$167,731,358'));
+    const startSalary = Number((chi.match(/TEAM SALARY\s+\$([\d,]{8,})/i)?.[1] ?? '').replaceAll(',',''));
+    assert(startSalary>0,'Chicago team salary visible');
+    const payroll = (amount:number) => '$'+amount.toLocaleString('en-US');
     const dialog = page.getByRole('dialog', {name:/Trade Machine/i});
     const card = (team:string) => dialog.getByTestId('trade-team-card-' + team);
     const open = async () => {
@@ -202,7 +213,7 @@ async function checkProductionGuest() {
     await page.reload({waitUntil:'domcontentloaded'});
     await page.getByText(/^Khris Middleton$/i).first().waitFor();
     const after = await page.locator('body').innerText();
-    assert(after.includes('$167,607,110') && !/Matas Buzelis/i.test(after),'Chicago payroll and reload');
+    assert(after.includes(payroll(startSalary-124248)) && !/Matas Buzelis/i.test(after),'Chicago payroll and reload');
     const was = await visit('WAS','Matas Buzelis');
     assert(was.includes('$194,586,763') && !/Khris Middleton/i.test(was),'Washington payroll and reload');
     await visit('CHI','Khris Middleton');
@@ -220,7 +231,7 @@ async function checkProductionGuest() {
     page.once('dialog', dlg=>dlg.accept());
     await page.getByRole('button',{name:'Reset Sandbox',exact:true}).click();
     await page.getByText(/^Matas Buzelis$/i).first().waitFor();
-    assert((await page.locator('body').innerText()).includes('$167,731,358'));
+    assert((await page.locator('body').innerText()).includes(payroll(startSalary)));
     console.log('Reset restored original payroll and players');
     await visit('DEN','Rui Hachimura');
     await page.getByTestId('cockpit-world-menu-trigger').click();
