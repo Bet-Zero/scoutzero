@@ -454,6 +454,7 @@ export async function parseTeamHtml(html: string, context: { url: string; team: 
     sourceUrl?: string;
     playerId?: string;
     reason?: 'waived' | 'stretched' | 'buyout' | 'provision' | 'other';
+    tenDay?: true;
     amountByYear: DeadCapYear[];
   }> = [];
   {
@@ -519,6 +520,10 @@ export async function parseTeamHtml(html: string, context: { url: string; team: 
               displayName: name,
               sourceUrl: href ? absoluteUrl(href) : undefined,
               reason,
+              ...(context.collectCharges &&
+              /^10[ -]?day$/i.test(norm(tds.filter('.con_d').text()))
+                ? { tenDay: true as const }
+                : {}),
               amountByYear,
             });
           }
