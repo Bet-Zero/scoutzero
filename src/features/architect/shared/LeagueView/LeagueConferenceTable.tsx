@@ -20,7 +20,7 @@ export const LeagueConferenceTable = ({
   teamHandoffBoundaryLabel,
   onManageTeam,
 }: LeagueConferenceTableProps) => (
-  <table className="min-w-full rounded border border-white/10 bg-[#1a1a1a] text-sm">
+  <table className="min-w-full rounded border border-white/10 bg-[#1a1a1a] text-sm max-sm:text-xs max-sm:[&_td]:px-1 max-sm:[&_th]:px-1">
     <thead>
       <tr>
         <th
@@ -48,12 +48,16 @@ export const LeagueConferenceTable = ({
             className={isLoaded ? 'odd:bg-[#171717]' : 'bg-amber-950/30'}
           >
             <td className="flex items-center gap-2 p-2">
-              <TeamLogo teamId={team.id} className="h-6 w-6" />
+              <TeamLogo teamId={team.id} className="hidden h-6 w-6 sm:block" />
               {team.teamName}
             </td>
             <td className="p-2">
               <div className="grid gap-0.5 text-xs">
-                <span>Team: {formatBook(team.teamSalary)}</span>
+                <span title={team.capEstimate?.detail}>
+                  {team.capEstimate
+                    ? `Team (est.): ${formatBook(team.capEstimate.teamSalary)}`
+                    : `Team: ${formatBook(team.teamSalary)}`}
+                </span>
                 <span>Apron: {formatBook(team.apronTeamSalary)}</span>
                 <span>
                   Tax:{' '}

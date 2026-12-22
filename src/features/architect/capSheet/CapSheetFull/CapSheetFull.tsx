@@ -27,6 +27,10 @@ import {
   isTwoWayContract,
 } from '@/features/architect/utils/contractUtils';
 import { createCanonicalTeamTotalsSnapshot } from '@/features/architect/utils/capTotals/computeTeamCapTotals';
+import {
+  governedCapHoldsNeedingInput,
+  reportedCapEstimate,
+} from '@/features/architect/utils/governedCapHoldNeedsInput';
 import { computeDeadMoneyForYear } from '@/features/architect/utils/capTotals/deadMoneyForYear';
 import { BirdRightsIcon } from '@/shared/components/BirdRightsIcon';
 import { playerMatchesFocus } from '@/features/architect/GMDashboard/postActionHandoff/playerFocus';
@@ -798,6 +802,7 @@ export const CapSheetFull = ({
   const {
     resolvedCapHolds,
     hasGovernedRightsNeedsInput,
+    incompleteEntries,
     governedRightsIncompleteYears,
     planSalaryCapYear,
   } = useGovernedCapHoldResolution({ // eslint-disable-line react-hooks/rules-of-hooks
@@ -808,6 +813,14 @@ export const CapSheetFull = ({
     governedRightsContext,
     currentYear,
   });
+
+  const reportedHolds = governedRightsIncompleteYears.has(planSalaryCapYear)
+    ? governedCapHoldsNeedingInput(teamCapSheet, governedRightsContext, planSalaryCapYear)
+    : [];
+  const reportedAmount = (hold: CapHoldLike) =>
+    toEndYear(hold.season) === planSalaryCapYear
+      ? reportedHolds.find((item) => item.playerId === hold.playerId)?.reportedAmount
+      : undefined;
 
   const { mainFaHolds, sectionHolds } = useMemo(() => {
     // Dedup on VISIBLE rows only: a player who already renders as a roster row
@@ -944,6 +957,7 @@ export const CapSheetFull = ({
 
     const tag = normalizeFAType(rights.freeAgentType || hold.type) || 'UFA';
     const amount = resolvedHoldAmount(entry);
+    const estimate = reportedAmount(hold);
     const rightsAvailable =
       rights.projectionStatus === 'available' ||
       rights.projectionStatus === 'legacy';
@@ -1043,10 +1057,12 @@ export const CapSheetFull = ({
                 key={year}
                 data-testid="cap-sheet-full-rights-needs-input"
                 className="relative flex h-[var(--cap-row-h,24px)] items-center justify-center border-l border-amber-400/20 bg-amber-500/10 px-2"
-                title={rights.unavailableReasons[0] || 'Governed rights inputs are incomplete.'}
+                title="Free-agent rights are unverified. This hold cannot be renounced."
               >
                 <span className="truncate text-[10px] font-semibold text-amber-200">
-                  Needs input
+                  {estimate != null
+                    ? `Est. ${formatCapSheetMoney(estimate)}`
+                    : 'Needs input'}
                 </span>
               </div>
             );
@@ -1154,6 +1170,16 @@ export const CapSheetFull = ({
     resolvedCapHolds,
     waiverAsOfDate,
   ]);
+  // Keep the confirmed yearly totals untouched. For an unverified hold,
+  // use the same current payroll (including reported holds) as the header.
+  const capEstimate = reportedHolds.length
+    ? reportedCapEstimate(
+        reportedHolds,
+        createCanonicalTeamTotalsSnapshot(teamCapSheet, planSalaryCapYear, {
+          asOfDate: waiverAsOfDate,
+        })
+      )
+    : null;
   const hasIncompleteCharges = allYears.some(
     (year) =>
       (yearTotalBreakdowns[year].incompleteRosterResolution?.status ??
@@ -1282,8 +1308,8 @@ export const CapSheetFull = ({
               data-testid="cap-sheet-full-rights-incompatible"
               className="shrink-0 border-b border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100"
             >
-              This Team Plan predates governed rights history. Recreate it to
-              manage free-agent rights.
+              This plan predates free-agent rights records. Recreate it as a new plan to
+              manage those rights. Your saved plan stays unchanged.
             </div>
           ) : null}
           {governedRightsContext &&
@@ -1293,8 +1319,11 @@ export const CapSheetFull = ({
               data-testid="cap-sheet-full-rights-totals-incomplete"
               className="shrink-0 border-b border-amber-400/20 bg-amber-500/5 px-3 py-1.5 text-[11px] text-amber-100"
             >
-              Governed rights inputs are incomplete. Affected holds and totals
-              remain blocked until source/version evidence is supplied.
+              {capEstimate?.detail ?? (
+                <>We can’t verify the cap hold for {incompleteEntries.map(
+                  ({ hold }) => hold.playerName || hold.playerId
+                ).join(', ')}. The affected totals and rights decisions are unavailable.</>
+              )}
             </div>
           ) : null}
           {freeAgentOptions.length > 0 ? (
@@ -1822,7 +1851,7 @@ export const CapSheetFull = ({
                               : `${isPO ? 'Player' : 'Team'} Option`;
                             const optionTitle =
                               optionExposureClassification === 'Needs input'
-                                ? `Needs input: ${governedAvailability?.reasons[0] || 'governed option evidence is incomplete.'}`
+                                ? `${optionLabel} decision unavailable. ${governedAvailability?.reasons[0] || 'The option terms are unverified.'}`
                                 : optionExposureClassification === 'recorded'
                                   ? `${optionLabel} decision recorded`
                                   : optionExposureClassification === 'V1 supported'
@@ -1843,7 +1872,7 @@ export const CapSheetFull = ({
                               player.bio?.displayName ||
                               player.name ||
                               'player'
-                            }, ${year - 1}-${String(year % 100).padStart(2, '0')}`;
+                            }, ${year - 1}-${String(year % 100).padStart(2, '0')}, ${formatCapSheetMoney(rowAmounts.capHit)}`;
 
                             return (
                               <div
@@ -1884,14 +1913,10 @@ export const CapSheetFull = ({
                               >
                                 {twoWayMarker}
                                 {optionExposureClassification === 'Needs input' && (
-                                  <span className="absolute right-1 top-0 text-[7px] font-bold uppercase tracking-wide text-amber-200">
-                                    Needs input
-                                  </span>
+                                  <span aria-hidden="true" className="order-last ml-1 shrink-0 text-[11px] font-bold leading-none text-amber-200">ⓘ</span>
                                 )}
                                 {optionExposureClassification === 'recorded' && (
-                                  <span className="absolute right-1 top-0 text-[7px] font-bold uppercase tracking-wide text-emerald-200">
-                                    Recorded
-                                  </span>
+                                  <span aria-label="Decision recorded" className="order-last ml-1 shrink-0 text-[11px] font-bold leading-none text-emerald-200">✓</span>
                                 )}
                                 <ContractAmountDisplay
                                   capHit={rowAmounts.capHit}
@@ -2074,7 +2099,12 @@ export const CapSheetFull = ({
                               : 'text-white'
                           }`}
                         >
-                          {isRightsTotalIncomplete ||
+                          {year === planSalaryCapYear && capEstimate ? (
+                            <span className="flex flex-col items-center leading-tight" title={capEstimate.detail}>
+                              <span>{formatCapSheetMoney(capEstimate.teamSalary)}</span>
+                              <span className="text-[9px] font-semibold uppercase tracking-wider text-amber-200">Estimated</span>
+                            </span>
+                          ) : isRightsTotalIncomplete ||
                           yearTotalBreakdowns[year].teamSalary === null ? (
                             'Needs input'
                           ) : governedRightsContext && year > planSalaryCapYear ? (
@@ -2161,6 +2191,7 @@ export const CapSheetFull = ({
                 <CapHoldDetailRow
                   key={`${entry.hold.playerId}-${idx}`}
                   entry={entry}
+                  reportedAmount={reportedAmount(entry.hold)}
                   isLegacy={isLegacy}
                   allYears={allYears}
                   gridTemplateColumns={capHoldGridTemplate}

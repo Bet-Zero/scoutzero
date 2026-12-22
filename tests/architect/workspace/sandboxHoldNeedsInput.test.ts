@@ -124,3 +124,43 @@ describe('Team Salary "needs input" from cap holds', () => {
     expect(teamsComplete).toBeGreaterThan(0);
   });
 });
+
+describe('Using a reported cap hold for a planning estimate', () => {
+  const hold = {
+    playerId: 'example',
+    playerName: 'Example',
+    type: 'FA Cap Hold',
+    season: '2026-27',
+    amount: 2_500_000,
+    isSigned: false,
+  };
+  const context = {
+    worldId: 'example-world',
+    teamId: 'SAS',
+    asOfDate: '2026-12-22',
+    worldVersion: 1,
+  };
+  const baseline = { teamCode: 'SAS', season: hold.season, capHolds: [hold] };
+  const reported = (current: object, starting: object | null = baseline, version = 1) =>
+    governedCapHoldsNeedingInput(
+      { capHolds: [current], baseline: starting },
+      { ...context, worldVersion: version },
+      2027
+    )[0]?.reportedAmount;
+
+  it('requires a unique matching amount from this team and season', () => {
+    expect(reported(hold)).toBe(2_500_000);
+    expect(reported(hold, null)).toBeUndefined();
+    expect(reported(hold, { ...baseline, teamCode: 'UTA' })).toBeUndefined();
+    expect(reported(hold, { ...baseline, season: '2025-26' })).toBeUndefined();
+    expect(reported(hold, { ...baseline, capHolds: [hold, hold] })).toBeUndefined();
+    expect(reported(hold, baseline, 0)).toBeUndefined();
+    expect(reported({ ...hold, amount: 1 })).toBeUndefined();
+    expect(reported({ ...hold, active: false })).toBeUndefined();
+    expect(reported({ ...hold, priorTeamOfferCeiling: hold.amount })).toBeUndefined();
+    for (const amount of [0, -1, NaN, null, '2500000']) {
+      const invalid = { ...hold, amount };
+      expect(reported(invalid, { ...baseline, capHolds: [invalid] })).toBeUndefined();
+    }
+  });
+});

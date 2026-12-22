@@ -1,6 +1,6 @@
 import { TeamListFull } from '@/constants/teamList';
 import type { LeagueWorkspace } from './leagueWorkspace';
-import { governedCapHoldsNeedingInput } from '@/features/architect/utils/governedCapHoldNeedsInput';
+import { governedCapHoldsNeedingInput, reportedCapEstimate } from '@/features/architect/utils/governedCapHoldNeedsInput';
 import { taxSalaryMeasuredOnForDisplay } from '@/features/architect/utils/capTotals/projectTaxPosition';
 import {
   createCanonicalTeamTotalsSnapshot,
@@ -60,6 +60,7 @@ export type LeagueViewTeamSummary = {
   code?: string;
   teamName: string;
   teamSalary: number | null;
+  capEstimate?: ReturnType<typeof reportedCapEstimate>;
   apronTeamSalary: number | null;
   taxSalary: number | null;
   /** Set while Tax Salary has no value yet by rule (before the last game). */
@@ -164,6 +165,7 @@ export const loadLeagueTeamSummary = async (
       code: team.code,
       teamName: team.teamName,
       teamSalary: holdsNeedingInput.length > 0 ? null : capTotals.teamSalary,
+      capEstimate: reportedCapEstimate(holdsNeedingInput, capTotals),
       apronTeamSalary: capTotals.apronTeamSalary,
       taxSalary: capTotals.taxSalary,
       // Same rule as the team header: before the last Regular Season game,

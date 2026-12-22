@@ -230,11 +230,19 @@ describe('CapSheetFull — governed option exposure', () => {
       />
     );
 
-    expect(screen.getAllByText('Needs input').length).toBeGreaterThan(0);
+    // The warning sits beside the amount. The complete reason is available
+    // to keyboard and pointer users without covering the salary.
+    expect(screen.getAllByText('ⓘ').length).toBeGreaterThan(0);
     const needsInputCells = document.querySelectorAll(
       '[data-action-exposure-classification="Needs input"]'
     );
     expect(needsInputCells.length).toBeGreaterThanOrEqual(2);
+    for (const cell of needsInputCells) {
+      expect(cell).toHaveTextContent(/\$[0-9,]+/);
+      expect(cell).not.toHaveTextContent('Needs input');
+      expect(cell).toHaveAttribute('aria-label', expect.stringContaining('exact contractual notice deadline'));
+      expect(cell).toHaveAttribute('title', expect.stringContaining('decision unavailable'));
+    }
     expect(needsInputCells[0]).toHaveAttribute(
       'data-needs-input-reason',
       expect.stringContaining('exact contractual notice deadline')

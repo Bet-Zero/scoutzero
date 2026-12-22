@@ -207,8 +207,10 @@ export function deriveCapPosturePanel(
   // Before the last Regular Season game Tax Salary has no value by rule
   // (CBA2-C08.1); that is not missing input.
   const taxMissing = cap.taxSalary === null && !cap.taxSalaryMeasuredOn;
+  const estimate = cap.teamSalary === null ? cap.capEstimate : null;
+  const capSpace = estimate?.capSpace ?? cap.capSpace;
   const relevantBookMissing =
-    cap.teamSalary === null || cap.apronTeamSalary === null || taxMissing;
+    (cap.teamSalary === null && !estimate) || cap.apronTeamSalary === null || taxMissing;
   if (relevantBookMissing) {
     const missing = [
       cap.teamSalary === null ? 'Team Salary' : null,
@@ -232,7 +234,7 @@ export function deriveCapPosturePanel(
   let tone: TrustPanelTone = 'safe';
   let statusLabel = 'Below cap pressure';
   // Default headline (safe team): the cap room it has left.
-  let headlineAmount = cap.capSpace;
+  let headlineAmount = capSpace;
   let headlineCaption = 'cap space';
 
   if (hardCapActive) {
@@ -260,23 +262,25 @@ export function deriveCapPosturePanel(
     statusLabel = 'Over luxury tax';
     headlineAmount = cap.taxSpace;
     headlineCaption = 'over the luxury tax';
-  } else if (cap.isOverCap === true) {
+  } else if (cap.isOverCap === true || (estimate && estimate.capSpace < 0)) {
     tone = 'watch';
     statusLabel = 'Over salary cap';
-    headlineAmount = cap.capSpace;
+    headlineAmount = capSpace;
     headlineCaption = 'over the cap';
   }
 
   return {
     tone,
     statusLabel,
-    detail: `${cap.seasonLabel}: ${formatTrustPanelMoney(cap.capSpace!)} cap space, ${
+    detail: estimate?.detail ?? `${cap.seasonLabel}: ${formatTrustPanelMoney(capSpace!)} cap space, ${
       cap.taxSpace === null && cap.taxSalaryMeasuredOn
         ? `Tax Salary measured ${taxSalaryMeasuredDateLabel(cap.taxSalaryMeasuredOn)}`
         : `${formatTrustPanelMoney(cap.taxSpace!)} tax space`
     }.`,
     headlineAmount,
-    headlineCaption,
+    headlineCaption: estimate && !hardCapActive && !cap.isAboveSecondApron &&
+      !cap.isAtOrAboveFirstApron && !cap.isOverTax
+      ? `${headlineCaption} (est.)` : headlineCaption,
     rosterLabel: deriveRosterLabel(workspace.roster),
     hardCapLabel: hardCapActive ? statusLabel : null,
     hardCapDetail: hardCapActive ? hardCapStatus?.reason || null : null,

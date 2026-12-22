@@ -307,6 +307,37 @@ describe('Full Cap Table governed rights consumer', () => {
     expect(screen.queryByTestId('cap-sheet-full-hold-assumed')).not.toBeInTheDocument();
   });
 
+  it('withholds estimates when the stored total would contradict a verified hold', () => {
+    // The fixture's $999 stored hold differs from the verified Full Bird amount.
+    const otherHold = {
+      ...team.capHolds[0],
+      playerId: 'other-player',
+      playerName: 'Other Player',
+      type: 'FA Cap Hold',
+      amount: 2_500_000,
+    };
+    render(
+      <CapSheetFull
+        teamCapSheet={{
+          ...team,
+          capHolds: [...team.capHolds, otherHold],
+          baseline: {
+            teamCode: team.teamCode,
+            season: otherHold.season,
+            capHolds: [otherHold],
+          },
+        } as never}
+        currentYear={2027}
+        governedRightsContext={governedContext}
+      />
+    );
+    const current = screen.getAllByTestId('cap-sheet-full-total-cell')
+      .find((cell) => cell.getAttribute('data-salary-cap-year') === '2027');
+    expect(current).toHaveTextContent('Needs input');
+    expect(screen.getByTestId('cap-sheet-full-rights-totals-incomplete'))
+      .toHaveTextContent('Other Player');
+  });
+
   it('blocks the row and affected yearly total when governed evidence is missing', () => {
     render(
       <CapSheetFull

@@ -5,7 +5,8 @@
  *          amount yet. The Full Cap Table applies the same rule
  *          (useGovernedCapHoldResolution); the header, Cap Sheet and League
  *          View use this so none of them shows a total the Full Cap Table
- *          refuses.
+ *          refuses. An estimate can be shown separately for an unchanged
+ *          starting hold, without making the confirmed book available.
  *
  * In a saved World or Sandbox, a cap hold for the plan's own Salary Cap Year
  * (or earlier) counts only through its rights history. When that history
@@ -13,6 +14,8 @@
  * published, or the rights were not built), the Season's Team Salary needs
  * input. Later Seasons' holds are projections and are not checked here.
  */
+import type { ComputedTeamCapTotalsSnapshot } from './capTotals/computeTeamCapTotals';
+import { RIGHTS_LEDGER_WORLD_VERSION } from '@/schemas/rightsEventLedger';
 import { resolveFreeAgentRights } from '@/features/architect/utils/freeAgentRights';
 import {
   isDateOnly,
@@ -37,12 +40,17 @@ type HoldLike = {
   season?: string | null;
   type?: string | null;
   isSigned?: boolean | null;
+  active?: boolean;
+  amount?: number;
+  governedContractEventId?: unknown;
+  priorTeamOfferCeiling?: unknown;
 };
 
 export type GovernedHoldNeedsInput = {
   playerId: string;
   playerName: string | null;
   reason: string;
+  reportedAmount?: number;
 };
 
 const seasonEndYear = (season: unknown): number | null => {
@@ -76,6 +84,7 @@ export function governedCapHoldsNeedingInput(
     | {
         capHolds?: readonly unknown[] | null;
         rightsLedger?: RightsEventLedgerPayload | null;
+        baseline?: unknown;
       }
     | null
     | undefined,
@@ -89,6 +98,22 @@ export function governedCapHoldsNeedingInput(
     : fallbackPlanYear;
   if (year > planSalaryCapYear) return [];
 
+  // A reported amount is useful for planning even when the underlying
+  // rights cannot be verified. Require an unchanged, same-team starting
+  // hold. Never use an edited amount or an option-decline ceiling.
+  const baseline = team.baseline as {
+    teamCode?: string;
+    season?: string;
+    capHolds?: HoldLike[];
+  } | null;
+  const season = `${year - 1}-${String(year).slice(-2)}`;
+  const startingHolds =
+    context.worldVersion === RIGHTS_LEDGER_WORLD_VERSION &&
+    context.asOfDate && year === planSalaryCapYear &&
+    projectionDate(context.asOfDate, year) === context.asOfDate &&
+    baseline?.teamCode === context.teamId && baseline?.season === season &&
+    Array.isArray(baseline.capHolds) ? baseline.capHolds : [];
+  let holdsAgree = true;
   const needs: GovernedHoldNeedsInput[] = [];
   for (const raw of team.capHolds ?? []) {
     const hold = raw as HoldLike;
@@ -110,18 +135,39 @@ export function governedCapHoldsNeedingInput(
         worldVersion: context.worldVersion,
       },
     } as Parameters<typeof resolveFreeAgentRights>[1]);
+    // The snapshot uses the stored amounts. Don't quote it as an estimate
+    // if that would contradict a verified row or count a renounced hold.
+    if (hold.active !== false && (
+      rights.projectionStatus === 'renounced' ||
+      (rights.projectionStatus === 'available' && rights.capHoldAmount !== hold.amount)
+    )) holdsAgree = false;
     if (
       rights.projectionStatus !== 'available' &&
       rights.projectionStatus !== 'renounced'
     ) {
+      const matches = startingHolds.filter((item) =>
+        item?.playerId === playerId && item.season === season
+      );
+      const original = matches.length === 1 ? matches[0] : undefined;
+      const reported = rights.projectionStatus === 'needs-input' &&
+        playerId && hold.type === 'FA Cap Hold' && hold.season === season &&
+        hold.active !== false && hold.governedContractEventId == null &&
+        hold.priorTeamOfferCeiling == null && typeof hold.amount === 'number' &&
+        Number.isSafeInteger(hold.amount) && hold.amount > 0 &&
+        original?.type === hold.type && original.amount === hold.amount &&
+        original.active !== false && !original.isSigned &&
+        original.governedContractEventId == null && original.priorTeamOfferCeiling == null;
       needs.push({
         playerId,
         playerName: hold.playerName ?? null,
+        ...(reported ? { reportedAmount: hold.amount } : {}),
         reason: rights.unavailableReasons[0] || 'Rights unavailable',
       });
     }
   }
-  return needs;
+  return holdsAgree ? needs : needs.map(({ playerId, playerName, reason }) =>
+    ({ playerId, playerName, reason })
+  );
 }
 
 /** Plain sentence for a "Needs input" Team Salary. */
@@ -134,4 +180,32 @@ export function describeCapHoldsNeedingInput(
       ? names.join(' and ')
       : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
   return `Team Salary needs input: the cap hold for ${who} has no confirmed amount yet.`;
+}
+
+/** Display only. The confirmed books, cap room and action gates stay unchanged. */
+export function reportedCapEstimate(
+  needs: readonly GovernedHoldNeedsInput[],
+  totals: ComputedTeamCapTotalsSnapshot
+) {
+  if (
+    !needs.length ||
+    new Set(needs.map((hold) => hold.playerId)).size !== needs.length ||
+    totals.teamSalary === null || totals.capSpace === null ||
+    !Number.isFinite(totals.teamSalary) || !Number.isFinite(totals.capSpace) ||
+    !Number.isFinite(totals.capHoldsTotal)
+  ) return null;
+  const holds: string[] = [];
+  let reportedTotal = 0;
+  for (const { playerId, playerName, reportedAmount } of needs) {
+    if (reportedAmount === undefined) return null;
+    reportedTotal += reportedAmount;
+    holds.push(`${playerName || playerId} ($${reportedAmount.toLocaleString('en-US')})`);
+  }
+  if (reportedTotal > totals.capHoldsTotal) return null;
+  const label = holds.length === 1 ? 'the reported cap hold' : 'reported cap holds';
+  return {
+    teamSalary: totals.teamSalary,
+    capSpace: totals.capSpace,
+    detail: `Estimates include ${label} for ${holds.join(', ')}. Moves requiring verified rights remain restricted.`,
+  };
 }
